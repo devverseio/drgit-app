@@ -1,0 +1,15 @@
+default_events:
+  - pull_request
+
+default_permissions:
+  actions: read
+  metadata: read
+  environments: read
+  pull_requests: write
+
+name: Dr. GitHub
+
+url: https://github.com/ScreenTechnicals/dr-github
+
+description: Dr. GitHub is an advanced tool designed to analyze and review your Pull Requests.
+public: true
