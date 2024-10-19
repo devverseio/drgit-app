@@ -1,7 +1,7 @@
 {
   "name": "dr-github-pro",
   "version": "1.0.0",
-  "private": true,
+  "private": false,
   "description": "Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests",
   "keywords": [
     "dr-github"
