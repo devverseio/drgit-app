@@ -6,9 +6,3 @@ export type Report = {
   issueTypes: string[];
   suggestions: string;
 };
-
-export type FileItem = {
-  name: string;
-  path: string;
-  content: string;
-};

@@ -1,26 +1,23 @@
-import { Probot } from "probot";
-import { appConst } from "./common/index.js";
-import { calculateTpm } from "./utils/calculate-tpm.util.js";
+import { Probot } from 'probot';
+import { appConfig } from '~configs';
 import {
+  calculateTpm,
   generateAiReport,
   generateMarkdown,
   getGitHubRepoVariable,
-  getPullRequestFileContents,
-} from "./utils/index.js";
+  getPullRequestFileContents
+} from '~helpers';
 
 export default (app: Probot) => {
   try {
     app.on(
       [
-        "pull_request.opened",
-        "pull_request.synchronize",
-        "pull_request.reopened",
+        'pull_request.opened',
+        'pull_request.synchronize',
+        'pull_request.reopened'
       ],
       async (context) => {
-        const { data } = await getGitHubRepoVariable(
-          appConst.drGitHubOpenAIApiKeyName,
-          context
-        );
+        const { data } = await getGitHubRepoVariable(appConfig.drGitHubOpenAiApiKeyName, context);
         const { value: apiKey } = data;
         const fileContents = await getPullRequestFileContents(context);
         const projectTpm = calculateTpm(fileContents);
@@ -31,7 +28,7 @@ export default (app: Probot) => {
 
         const markdown = generateMarkdown(report);
         const prComment = context.issue({
-          body: markdown,
+          body: markdown
         });
 
         await context.octokit.issues.createComment(prComment);

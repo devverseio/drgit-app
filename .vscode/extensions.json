@@ -1,0 +1,18 @@
+{
+  "recommendations": [
+    "streetsidesoftware.code-spell-checker",
+    "mikestead.dotenv",
+    "dbaeumer.vscode-eslint",
+    "eamodio.gitlens",
+    "esbenp.prettier-vscode",
+    "aaron-bond.better-comments",
+    "gruntfuggly.todo-tree",
+    "meganrogge.template-string-converter",
+    "adamvoss.vscode-languagetool",
+    "adamvoss.vscode-languagetool-en",
+    "tamasfe.even-better-toml",
+    "davidanson.vscode-markdownlint",
+    "wallabyjs.console-ninja",
+    "imgildev.vscode-auto-barrel"
+  ]
+}

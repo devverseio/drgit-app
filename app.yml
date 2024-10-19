@@ -4,12 +4,13 @@ default_events:
 default_permissions:
   actions: read
   metadata: read
+  actions_variables: read
   environments: read
   pull_requests: write
 
-name: Dr. GitHub
+name: Dr. GitHub Pro
 
-url: https://github.com/ScreenTechnicals/dr-github
+url: https://github.com/ScreenTechnicals/dr-github-pro
 
-description: Dr. GitHub is an advanced tool designed to analyze and review your Pull Requests.
+description: Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests.
 public: true

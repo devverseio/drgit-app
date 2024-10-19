@@ -1,0 +1,107 @@
+{
+  "[markdown]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "autoBarrel.formatting.useSingleQuotes": true,
+  "cSpell.enableFiletypes": [
+    "!asciidoc",
+    "!c",
+    "!cpp",
+    "!csharp",
+    "!go",
+    "!handlebars",
+    "!haskell",
+    "!jade",
+    "!java",
+    "!javascriptreact",
+    "!jupyter",
+    "!latex",
+    "!less",
+    "!php",
+    "!pug",
+    "!python",
+    "!restructuredtext",
+    "!rust",
+    "!scala",
+    "!scss",
+    "!swift",
+    "!vue",
+    "!dockercompose",
+    "dotenv",
+    "!git-rebase",
+    "!graphql",
+    "ignore",
+    "log",
+    "!makefile",
+    "!shellscript",
+    "!svg",
+    "!tailwindcss",
+    "toml",
+    "typescript"
+  ],
+  "cSpell.language": "en-US",
+  "cSpell.words": [],
+  "editor.autoClosingQuotes": "always",
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "always",
+    "source.organizeImports": "always"
+  },
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnPaste": true,
+  "editor.formatOnSave": true,
+  "editor.linkedEditing": true,
+  "editor.quickSuggestions": {
+    "strings": true
+  },
+  "eslint.lintTask.enable": true,
+  "eslint.probe": [
+    "javascript",
+    "typescript"
+  ],
+  "files.autoSave": "afterDelay",
+  "files.eol": "\n",
+  "files.exclude": {
+    "**/.git": true,
+    "**/.vscode": true,
+    "**/node_modules": true,
+    "**/dist": true
+  },
+  "files.insertFinalNewline": true,
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/*/**": true,
+    "**/dist/**": true
+  },
+  "git.autoStash": true,
+  "git.autofetch": true,
+  "git.closeDiffOnOperation": true,
+  "git.enableSmartCommit": true,
+  "git.repositoryScanIgnoredFolders": [
+    "node_modules",
+    "dist",
+    ".husky",
+    ".vscode",
+    "types",
+    "src"
+  ],
+  "githubIssues.createIssueTriggers": ["TODO", "BUG", "FIX"],
+  "githubPullRequests.defaultMergeMethod": "squash",
+  "githubPullRequests.ignoredPullRequestBranches": [
+    "main"
+  ],
+  "javascript.suggestionActions.enabled": false,
+  "javascript.updateImportsOnFileMove.enabled": "always",
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true
+  },
+  "todo-tree.filtering.excludeGlobs": ["node_modules", "dist"],
+  "todo-tree.general.automaticGitRefreshInterval": 60,
+  "todo-tree.general.tags": ["BUG", "FIX", "TODO"],
+  "todo-tree.highlights.backgroundColourScheme": ["red", "orange", "blue"],
+  "todo-tree.highlights.foregroundColourScheme": ["white", "white", "white"],
+  "todo-tree.highlights.useColourScheme": true,
+  "typescript.preferences.quoteStyle": "single",
+  "typescript.tsdk": "node_modules/typescript/lib"
+}
