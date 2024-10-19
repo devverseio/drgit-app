@@ -5,7 +5,7 @@ import {
   generateAiReport,
   generateMarkdown,
   getGitHubRepoVariable,
-  getPullRequestFileContents
+  getPullRequestFilesContent
 } from '~helpers';
 
 export default (app: Probot) => {
@@ -17,13 +17,14 @@ export default (app: Probot) => {
         'pull_request.reopened'
       ],
       async (context) => {
-        const { data } = await getGitHubRepoVariable(appConfig.drGitHubOpenAiApiKeyName, context);
-        const { value: apiKey } = data;
-        const fileContents = await getPullRequestFileContents(context);
-        const projectTpm = calculateTpm(fileContents);
-        console.log(`Total Project TPM: ${projectTpm}`);
+        const {
+          data: { value: apiKey }
+        } = await getGitHubRepoVariable(appConfig.drGitHubOpenAiApiKeyName, context);
+        const fileContents = await getPullRequestFilesContent(context);
+        const tpm = calculateTpm(fileContents);
+        console.log(`Pull Request TPM: ${tpm}`);
 
-        const report = await generateAiReport(fileContents, projectTpm, apiKey);
+        const report = await generateAiReport(fileContents, tpm, apiKey);
         console.log(report);
 
         const markdown = generateMarkdown(report);

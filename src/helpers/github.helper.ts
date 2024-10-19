@@ -12,7 +12,7 @@ export const getGitHubRepoVariable = async (
   });
 };
 
-export const getPullRequestFileContents = async ({
+export const getPullRequestFilesContent = async ({
   octokit,
   payload
 }: Context<'pull_request.opened' | 'pull_request.reopened' | 'pull_request.synchronize'>) => {
