@@ -17,7 +17,7 @@ export const generateAiReport = async (contents: FileItem[], projectTpm: number,
     let tpmLength = 0;
 
     const openAi = createOpenAI({
-      apiKey: apiKey,
+      apiKey,
       compatibility: 'strict'
     });
 
@@ -38,7 +38,7 @@ export const generateAiReport = async (contents: FileItem[], projectTpm: number,
             path: file.path,
             quality: 0,
             issues: -1,
-            issueTypes: ['skiped'],
+            issueTypes: ['skipped'],
             suggestions:
               'The file is too large to process. Please split the file into smaller files or increase your api key limit'
           });
@@ -88,7 +88,7 @@ export const generateAiReport = async (contents: FileItem[], projectTpm: number,
             path: file.path,
             quality: 0,
             issues: -1,
-            issueTypes: ['skiped'],
+            issueTypes: ['skipped'],
             suggestions:
               'The file is too large to process. Please split the file into smaller files or increase your api key limit'
           });
@@ -107,9 +107,9 @@ export const generateAiReport = async (contents: FileItem[], projectTpm: number,
 };
 
 export const generateMarkdown = (report: Report[]): string => {
-  const datetime = new Date().toLocaleString();
+  const currentDate = new Date().toLocaleString();
 
-  let markdown = `# Project Report\n\n #### Generated on: ${datetime}\n\n---\n\n`;
+  let markdown = `# Project Report\n\n #### Generated on: ${currentDate}\n\n---\n\n`;
 
   report.forEach((file) => {
     markdown += `## ${file.filename}\n\n`;
