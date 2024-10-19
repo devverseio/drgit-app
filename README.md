@@ -1,6 +1,6 @@
-# dr-github
+# Dr. GitHub Pro
 
-> A GitHub App built with [Probot](https://github.com/probot/probot) that Dr. GitHub is an advanced tool designed to analyze and review your Pull Requests
+> A GitHub App built with [Probot](https://github.com/probot/probot) that Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests
 
 ## Setup
 
@@ -16,18 +16,18 @@ npm start
 
 ```sh
 # 1. Build container
-docker build -t dr-github .
+docker build -t dr-github-pro .
 
 # 2. Start container
-docker run -e APP_ID=<app-id> -e PRIVATE_KEY=<pem-value> dr-github
+docker run -e APP_ID=<app-id> -e PRIVATE_KEY=<pem-value> dr-github-pro
 ```
 
 ## Contributing
 
-If you have suggestions for how dr-github could be improved, or want to report a bug, open an issue! We'd love all and any contributions.
+If you have suggestions for how Dr. GitHub Pro could be improved, or want to report a bug, open an issue! We'd love all and any contributions.
 
 For more, check out the [Contributing Guide](CONTRIBUTING.md).
 
 ## License
 
-[ISC](LICENSE) © 2024 Chinmay Sa
+[ISC](LICENSE) © 2024 Chinmaya Sa
