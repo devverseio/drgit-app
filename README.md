@@ -30,4 +30,4 @@ For more, check out the [Contributing Guide](CONTRIBUTING.md).
 
 ## License
 
-[ISC](LICENSE) © 2024 Chinmaya Sa
+[Creative Commons Attribution-NonCommercial 4.0 International](LICENSE) © 2024 Chinmaya Sa
