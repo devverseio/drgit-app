@@ -25,8 +25,6 @@ export default (app: Probot) => {
         console.log(`Pull Request TPM: ${tpm}`);
 
         const report = await generateAiReport(fileContents, tpm, apiKey);
-        console.log(report);
-
         const markdown = generateMarkdown(report);
         const prComment = context.issue({
           body: markdown

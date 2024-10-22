@@ -109,7 +109,7 @@ export const generateAiReport = async (contents: FileItem[], projectTpm: number,
 export const generateMarkdown = (report: Report[]): string => {
   const currentDate = new Date().toLocaleString();
 
-  let markdown = `# Project Report\n\n #### Generated on: ${currentDate}\n\n---\n\n`;
+  let markdown = `# Report\n\n #### Generated on: ${currentDate}\n\n---\n\n`;
 
   report.forEach((file) => {
     markdown += `## ${file.filename}\n\n`;
@@ -121,14 +121,7 @@ export const generateMarkdown = (report: Report[]): string => {
   });
 
   markdown += `\n\n
-    ## Copyright\n\n
-    Copyright (c) 2024 Chinmaya Sa. All rights reserved.
-  
-    Dr. Github is a CLI tool that examines projects from local directories or GitHub repositories using AI. 
-  
-    This software is licensed under the MIT. See the LICENSE file for details.
-  
-    For more information, visit [https://www.npmjs.com/package/dr-github](https://www.npmjs.com/package/dr-github).
+For more information, [visit here](https://www.npmjs.com/package/dr-github)
     `;
 
   return markdown;
