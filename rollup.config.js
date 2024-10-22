@@ -12,10 +12,7 @@ export default {
   output: {
     dir: 'dist',
     format: 'es',
-    sourcemap: true,
-    entryFileNames: '[name].[hash].js',
-    chunkFileNames: '[name].[hash].js',
-    assetFileNames: '[name].[hash][extname]'
+    sourcemap: true
   },
   plugins: [
     del({ targets: 'dist/*' }),
