@@ -249,4 +249,6 @@ $RECYCLE.BIN/
 # Windows shortcuts
 *.lnk
 
+bundle-visualizer.html
+
 # End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,node,git,windows,macos,linux

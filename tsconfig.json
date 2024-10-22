@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Node",
     "strict": true,
+    "sourceMap": true,
     "strictNullChecks": true,
     "plugins": [],
     "typeRoots": ["types", "./node_modules/@types"],

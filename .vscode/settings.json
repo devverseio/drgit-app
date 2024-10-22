@@ -41,12 +41,17 @@
   ],
   "cSpell.language": "en-US",
   "cSpell.words": [
+    "brotli",
     "Chinmaya",
     "commitlint",
+    "gzipped",
+    "onwarn",
     "openai",
+    "opentelemetry",
     "packagejson",
     "probot",
-    "smee"
+    "smee",
+    "treemap"
   ],
   "editor.autoClosingQuotes": "always",
   "editor.codeActionsOnSave": {
