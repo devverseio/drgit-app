@@ -18,9 +18,7 @@ export default {
     del({ targets: 'dist/*' }),
     alias({
       entries: [
-        { find: '~', replacement: path.resolve('src') },
-        { find: '~types', replacement: path.resolve('src/common/types') }
-      ]
+        { find: '~', replacement: path.resolve('src') }]
     }),
     resolve(),
     commonjs(),
