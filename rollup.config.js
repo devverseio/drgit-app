@@ -18,8 +18,7 @@ export default {
     del({ targets: 'dist/*' }),
     alias({
       entries: [
-        { find: '~configs', replacement: path.resolve('src/configs') },
-        { find: '~helpers', replacement: path.resolve('src/helpers') },
+        { find: '~', replacement: path.resolve('src') },
         { find: '~types', replacement: path.resolve('src/common/types') }
       ]
     }),
