@@ -1,4 +1,4 @@
-import { merge } from 'lodash';
+import _ from 'lodash';
 import { Context } from 'probot';
 import { DrGitHubConfig, FileItem, PrContext } from '~common/types';
 import { appConfig } from '~configs';
@@ -11,7 +11,7 @@ const defaultConfig: DrGitHubConfig = {
 };
 
 const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConfig: T): T => {
-  return merge<T, T>(defaultConfig, userConfig);
+  return _.merge<T, T>(defaultConfig, userConfig);
 };
 
 export const getDrGitHubLabels = (context: Context<PrContext>) => {

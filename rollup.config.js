@@ -43,7 +43,7 @@ export default {
     })
 
   ],
-  external: ['probot'],
+  external: ['probot', 'lodash'],
   onwarn(warning, warn) {
     // Suppress warnings from any file in node_modules
     if (warning.id && warning.id.includes('node_modules')) return;
