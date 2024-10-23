@@ -2,7 +2,7 @@ import tsPlugin from '@typescript-eslint/eslint-plugin';
 import typescriptParser from '@typescript-eslint/parser';
 import jsdoc from 'eslint-plugin-jsdoc';
 import jsonPlugin from 'eslint-plugin-json';
-import prettier from 'eslint-plugin-prettier'; // Import Prettier plugin
+import prettier from 'eslint-plugin-prettier';
 import jsonParser from 'jsonc-eslint-parser';
 
 export default [
