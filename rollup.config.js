@@ -23,11 +23,7 @@ export default {
     resolve(),
     commonjs(),
     typescript({
-      tsconfig: './tsconfig.json',
-      declaration: true,
-      declarationDir: 'dist',
-      noEmitOnError: true,
-      strict: true
+      tsconfig: './tsconfig.json'
     }),
     terser({
       compress: {

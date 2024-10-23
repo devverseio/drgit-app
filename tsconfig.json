@@ -15,6 +15,7 @@
     "strictBindCallApply": true,
     "noImplicitReturns": true,
     "noImplicitAny": false,
+    "noEmitOnError": true,
     "esModuleInterop": true,
     "allowJs": true,
     "skipLibCheck": true,
