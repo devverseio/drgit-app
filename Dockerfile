@@ -1,8 +1,22 @@
-FROM node:20-slim
+FROM oven/bun:latest
+
 WORKDIR /usr/src/app
-COPY package.json package-lock.json ./
-RUN npm ci --production
-RUN npm cache clean --force
-ENV NODE_ENV="production"
+
+COPY package.json bun.lockb ./
+
+RUN bun install
+
 COPY . .
-CMD [ "npm", "start" ]
+
+RUN bun run build
+
+ENV NODE_ENV=production
+
+RUN useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser /usr/src/app
+
+USER appuser
+
+EXPOSE 3000
+
+CMD [ "bun", "start" ]

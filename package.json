@@ -17,7 +17,7 @@
     "format": "prettier --write . && eslint --fix .",
     "lint": "prettier --check . && eslint --fix . && tsc --noEmit",
     "prepare": "husky",
-    "start": "probot run ./dist/index.js",
+    "start": "probot run $(pwd)/dist/index.js",
     "test": "vitest",
     "watch": "rollup -c --watch"
   },
