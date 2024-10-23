@@ -27,7 +27,7 @@ export default {
     }),
     terser({
       compress: {
-        drop_console: false,
+        drop_console: process.env.NODE_ENV === 'production',
         reduce_vars: true
       },
       format: {
