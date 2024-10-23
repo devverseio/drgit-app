@@ -10,13 +10,16 @@
   "license": "ISC",
   "author": "Chinmaya Sa",
   "type": "module",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {
     "build": "rollup -c",
     "format": "prettier --write . && eslint --fix --ext .ts,.js,.json .",
     "lint": "prettier --check . && eslint --ext .ts,.js,.json . && tsc --noEmit",
     "prepare": "husky",
     "start": "probot run ./dist/index.js",
-    "test": "vitest"
+    "test": "vitest",
+    "watch": "rollup -c --watch"
   },
   "dependencies": {
     "probot": "^13.0.1"
