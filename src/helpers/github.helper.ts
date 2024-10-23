@@ -1,26 +1,14 @@
-import _ from 'lodash';
 import { Context } from 'probot';
-import { DrGitHubConfig, FileItem, PrContext } from '~common/types';
+import { defaultDrGitHubConfig } from '~common/consts';
+import { DrGitHubConfig, FileItem } from '~common/types';
 import { appConfig } from '~configs';
+import { mergeConfig } from './dr.helper';
 
-const defaultConfig: DrGitHubConfig = {
-  conventions: '',
-  openAiModel: 'gpt-4o-mini',
-  branches: [],
-  run: 'branches'
+export const getPullRequestLabels = (context: Context<'pull_request'>) => {
+  return context.payload.pull_request.labels;
 };
 
-const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConfig: T): T => {
-  return _.merge<T, T>(defaultConfig, userConfig);
-};
-
-export const getDrGitHubLabels = (context: Context<PrContext>) => {
-  const pullRequest = context.payload.pull_request;
-
-  return pullRequest.labels;
-};
-
-export const getGitHubRepoVariable = async (variableName: string, { octokit, payload }: Context<PrContext>) => {
+export const getGitHubRepoVariable = async (variableName: string, { octokit, payload }: Context<'pull_request'>) => {
   return octokit.actions.getRepoVariable({
     owner: payload.repository.owner.login,
     repo: payload.repository.name,
@@ -28,7 +16,7 @@ export const getGitHubRepoVariable = async (variableName: string, { octokit, pay
   });
 };
 
-export const getDrGitHubConfig = async (context: Context<PrContext>): Promise<DrGitHubConfig> => {
+export const getDrGitHubConfig = async (context: Context<'pull_request'>): Promise<DrGitHubConfig> => {
   try {
     const { owner, repo } = context.repo();
     const response = await context.octokit.repos.getContent({
@@ -50,14 +38,13 @@ export const getDrGitHubConfig = async (context: Context<PrContext>): Promise<Dr
       }
     }
 
-    return mergeConfig(defaultConfig, userConfig);
-  } catch (err) {
-    console.log('Error fetching DrGitHub config: ', err);
-    return defaultConfig;
+    return mergeConfig(defaultDrGitHubConfig, userConfig);
+  } catch {
+    return defaultDrGitHubConfig;
   }
 };
 
-export const getPullRequestFilesContent = async (context: Context<PrContext>) => {
+export const getPullRequestFilesContent = async (context: Context<'pull_request'>) => {
   try {
     const contents: FileItem[] = [];
 

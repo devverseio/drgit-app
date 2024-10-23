@@ -1,7 +1,8 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
+import _ from 'lodash';
 import { z } from 'zod';
-import { FileItem, OpenAiModel, Report } from '~common/types';
+import { DrGitHubConfig, FileItem, OpenAiModel, Report } from '~common/types';
 import { appConfig } from '~configs';
 
 export const calculateTpm = (contents: FileItem[]) => {
@@ -148,4 +149,8 @@ export const estimateTokenCount = (text: string) => {
   const estimatedTokenCount = Math.ceil(totalChars / ratio);
 
   return estimatedTokenCount;
+};
+
+export const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConfig: T): T => {
+  return _.merge<T, T>(defaultConfig, userConfig);
 };
