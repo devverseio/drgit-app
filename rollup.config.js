@@ -27,7 +27,7 @@ export default {
     }),
     terser({
       compress: {
-        drop_console: true,
+        drop_console: false,
         reduce_vars: true
       },
       format: {

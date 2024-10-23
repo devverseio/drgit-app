@@ -1,7 +1,7 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import { z } from 'zod';
-import { FileItem, Report } from '~common/types';
+import { FileItem, OpenAiModel, Report } from '~common/types';
 import { appConfig } from '~configs';
 
 export const calculateTpm = (contents: FileItem[]) => {
@@ -12,7 +12,13 @@ export const calculateTpm = (contents: FileItem[]) => {
   }, 0);
 };
 
-export const generateAiReport = async (contents: FileItem[], projectTpm: number, apiKey: string): Promise<Report[]> => {
+export const generateAiReport = async (
+  contents: FileItem[],
+  projectTpm: number,
+  apiKey: string,
+  model?: OpenAiModel,
+  conventions?: string
+): Promise<Report[]> => {
   try {
     let tpmLength = 0;
 
@@ -56,10 +62,14 @@ export const generateAiReport = async (contents: FileItem[], projectTpm: number,
         }
 
         try {
+          const isModel = model && ['gpt-3.5-turbo', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4'].includes(model);
           const result = await generateObject({
-            model: openAi((appConfig.drGitHubOpenAiModelName as string).split(' ')[0]),
-            system:
-              'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
+            model: openAi(isModel ? model : (appConfig.drGitHubOpenAiModelName as string).split(' ')[0]),
+            system: conventions?.length
+              ? `
+             This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${conventions}
+              `
+              : 'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
             prompt: `Filename: ${file.name} \nPath: ${file.path}\n \n Content:\n${file.content}`,
             schema: z.object({
               filename: z.string().describe('The name of the file'),
