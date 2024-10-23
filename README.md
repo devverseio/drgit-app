@@ -1,33 +1,84 @@
-# Dr. GitHub Pro
+# 🌟 Dr. GitHub Pro
 
-> A GitHub App built with [Probot](https://github.com/probot/probot) that Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests
+> A powerful GitHub App built with [Probot](https://github.com/probot/probot) designed to enhance your development workflow by leveraging OpenAI to analyze and review your Pull Requests.
 
-## Setup
+---
 
-```sh
-# Install dependencies
-npm install
+## 🚀 Overview
 
-# Run the bot
-npm start
+Dr. GitHub Pro analyzes your code changes through branches and pull requests, linting the modified files or the entire source code. It provides insights on:
+
+- 🐞 **Bugs**
+- 💡 **Improvements**
+- ⚙️ **Linting Issues**
+- 🔒 **Security Vulnerabilities**
+
+Harness the power of AI to ensure your code is clean, efficient, and secure!
+
+---
+
+## 🛠️ Setup
+
+To get started with Dr. GitHub Pro, follow these steps:
+
+### 1. Install Dependencies
+
+Make sure you have Node.js installed, then run the following command:
+
+```bash
+bun i
 ```
 
-## Docker
+### 2. Build the app
 
-```sh
-# 1. Build container
-docker build -t dr-github-pro .
+Build the app using:
 
-# 2. Start container
-docker run -e APP_ID=<app-id> -e PRIVATE_KEY=<pem-value> dr-github-pro
+```bash
+bun run build
 ```
 
-## Contributing
+### 3. Run the app
 
-If you have suggestions for how Dr. GitHub Pro could be improved, or want to report a bug, open an issue! We'd love all and any contributions.
+Start the app using:
 
-For more, check out the [Contributing Guide](CONTRIBUTING.md).
+```bash
+bun start
+```
 
-## License
+---
 
-[Creative Commons Attribution-NonCommercial 4.0 International](LICENSE) © 2024 Chinmaya Sa
+## 🐳 Docker Setup
+
+You can also run Dr. GitHub Pro using Docker. Follow these instructions:
+
+### 1. Build the Container
+
+Ask for environment variables and put them inside `.env` file then run this command:
+
+```bash
+docker-compose up --build
+```
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions to Dr. GitHub Pro! If you have suggestions for improvements or wish to report a bug, please open an issue. We value all forms of contributions.
+
+For more details, check out our [Contributing Guide](CONTRIBUTING.md).
+
+---
+
+## 📜 License
+
+This repository is **not licensed**. You may not use, copy, modify, or distribute this code without my explicit permission.
+
+---
+
+## 💬 Support
+
+If you have any questions or need further assistance, feel free to open an issue or reach out to us!
+
+---
+
+Thank you for using Dr. GitHub Pro! We hope it enhances your coding experience. Happy coding! 🎉
