@@ -1,6 +1,5 @@
-import { Label } from '@octokit/webhooks-types';
 import { Context } from 'probot';
-import { DrGitHubConfig } from '~common/types';
+import { DrGitHubConfig, FileItem, Report } from '~common/types';
 import { appConfig } from '~configs';
 import {
   calculateTpm,
@@ -19,64 +18,76 @@ export class PullRequestHandler {
 
   async handle(context: Context) {
     try {
-      const apiKey = await this.configService.getApiKey(context);
+      const [apiKey, drGitHubConfig] = await Promise.all([
+        this.configService.getApiKey(context),
+        this.configService.getDrGitHubConfig(context)]);
+
       if (!apiKey) {
-        await this.commentService.createComment(
-          context,
-          `Please set the \`${appConfig.openAi.apiKeyName}\` repository variable`
-        );
-        return;
+        return this.createApiKeyMissingComment(context);
       }
 
-      const labels = getPullRequestLabels(context);
-      const drGitHubConfig = await this.configService.getDrGitHubConfig(context);
-      const shouldSkip = this.shouldSkipProcessing(drGitHubConfig, labels, context);
-      if (shouldSkip) {
-        await this.commentService.createComment(context, this.getSkipComment(context));
-        return;
+      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
+        return this.commentService.createComment(context, this.getSkipComment(context));
       }
 
-      const fileContents = await getPullRequestFilesContent(context);
+      const fileContents = await this.fetchPullRequestFiles(context);
       if (fileContents.hasError) {
         throw new Error(fileContents.errorMessage);
       }
 
-      const tpm = calculateTpm(fileContents.data);
-      const report = await generateAiReport(
-        fileContents.data,
-        tpm,
-        apiKey,
-        drGitHubConfig.openAiModel,
-        drGitHubConfig.conventions
-      );
+      const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig);
       if (report.hasError) {
         throw new Error(report.errorMessage);
       }
 
-      const markdown = generateMarkdown(report.data);
+      const markdown = this.generateMarkdown(report.data);
       await this.commentService.createComment(context, markdown);
     } catch (err: any) {
-      // TODO: Handle error, potentially log it or notify users
+      this.handleError(err, context);
     }
   }
 
-  private shouldSkipProcessing(
-    drGitHubConfig: DrGitHubConfig,
-    labels: Label[],
-    context: Context<'pull_request'>
-  ): boolean {
+  private async createApiKeyMissingComment(context: Context): Promise<void> {
+    await this.commentService.createComment(
+      context,
+      `Please set the \`${appConfig.openAi.apiKeyName}\` repository variable`
+    );
+  }
+
+  private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+    const labels = getPullRequestLabels(context);
     const drGitHubLabelExists = labels.some((label) => {
       return label.name === appConfig.github.labelName;
     });
-    const shouldSkipOnBranches =
+
+    const isBranchSkipping = this.shouldSkipOnBranches(drGitHubConfig, context);
+    const isLabelSkipping = drGitHubConfig.run === 'labels' && !drGitHubLabelExists;
+
+    return isBranchSkipping || isLabelSkipping;
+  }
+
+  private shouldSkipOnBranches(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+    return (
       drGitHubConfig.run === 'branches' &&
       !!drGitHubConfig.branches?.length &&
       !drGitHubConfig.branches.some((branch) => {
         return new RegExp(branch).test(context.payload.pull_request.head.ref);
-      });
-    const shouldSkipOnLabels = drGitHubConfig.run === 'labels' && !drGitHubLabelExists;
+      })
+    );
+  }
 
-    return shouldSkipOnBranches || shouldSkipOnLabels;
+  private fetchPullRequestFiles(context: Context) {
+    return getPullRequestFilesContent(context);
+  }
+
+  private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
+    const tpm = calculateTpm(data);
+
+    return generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
+  }
+
+  private generateMarkdown(reportData: Report[]): string {
+    return generateMarkdown(reportData);
   }
 
   private getSkipComment(context: Context<'pull_request'>): string {
@@ -103,5 +114,10 @@ If you need further assistance, feel free to reach out!
 Best regards,  
 Dr. GitHub
     `;
+  }
+
+  private handleError(err: Error, context: Context): void {
+    // Logging or error handling logic, e.g., notify admin or log to a service
+    console.error('Error processing pull request:', err.message);
   }
 }
