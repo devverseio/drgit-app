@@ -8,7 +8,7 @@ export class ConfigService {
   async getApiKey(context: Context) {
     const {
       data: { value: apiKey }
-    } = await getGitHubRepoVariable(appConfig.drGitHubOpenAiApiKeyName, context);
+    } = await getGitHubRepoVariable(appConfig.openAi.apiKeyName, context);
     return apiKey;
   }
 

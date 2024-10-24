@@ -23,7 +23,7 @@ export const getDrGitHubConfig = async (context: Context<'pull_request'>): Promi
     const response = await context.octokit.repos.getContent({
       owner: owner,
       repo: repo,
-      path: appConfig.drGitHubConfigFileName
+      path: appConfig.github.configFileName
     });
     let userConfig;
 

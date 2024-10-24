@@ -38,7 +38,7 @@ export const generateAiReport = async (
         const contentTpm = estimateTokenCount(file.content ?? '');
         tpmLength += contentTpm;
 
-        if (contentTpm > appConfig.drGitHubMaxOpenAiTpm) {
+        if (contentTpm > appConfig.openAi.maxTpm) {
           console.log(`❌ ${file.path} is skipped as it exceeds the token limit`);
 
           report.push({
@@ -54,8 +54,8 @@ export const generateAiReport = async (
           continue;
         }
 
-        if (projectTpm > appConfig.drGitHubMaxOpenAiTpm) {
-          if (tpmLength > appConfig.drGitHubMaxOpenAiTpm - 2000) {
+        if (projectTpm > appConfig.openAi.maxTpm) {
+          if (tpmLength > appConfig.openAi.maxTpm - 2000) {
             tpmLength = 0;
             await new Promise((resolve) => {
               return setTimeout(resolve, 1000);
@@ -66,7 +66,7 @@ export const generateAiReport = async (
         try {
           const isModel = model && ['gpt-3.5-turbo', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4'].includes(model);
           const result = await generateObject({
-            model: openAi(isModel ? model : (appConfig.drGitHubOpenAiModelName as string).split(' ')[0]),
+            model: openAi(isModel ? model : (appConfig.openAi.modelName as string).split(' ')[0]),
             system: conventions?.length
               ? `
              This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${conventions}

@@ -23,7 +23,7 @@ export class PullRequestHandler {
       if (!apiKey) {
         await this.commentService.createComment(
           context,
-          `Please set the \`${appConfig.drGitHubOpenAiApiKeyName}\` repository variable`
+          `Please set the \`${appConfig.openAi.apiKeyName}\` repository variable`
         );
         return;
       }
@@ -66,7 +66,7 @@ export class PullRequestHandler {
     context: Context<'pull_request'>
   ): boolean {
     const drGitHubLabelExists = labels.some((label) => {
-      return label.name === appConfig.drGitHubLabelName;
+      return label.name === appConfig.github.labelName;
     });
     const shouldSkipOnBranches =
       drGitHubConfig.run === 'branches' &&
