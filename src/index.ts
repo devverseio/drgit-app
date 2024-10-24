@@ -23,10 +23,6 @@ export default (app: Probot) => {
         const {
           data: { value: apiKey }
         } = await getGitHubRepoVariable(appConfig.drGitHubOpenAiApiKeyName, context);
-        const labels = getPullRequestLabels(context);
-        const drGitHubLabelExists = labels.some((label) => {
-          return label.name === appConfig.drGitHubLabelName;
-        });
 
         if (!apiKey) {
           await context.octokit.issues.createComment({
@@ -37,6 +33,11 @@ export default (app: Probot) => {
           });
           return;
         }
+
+        const labels = getPullRequestLabels(context);
+        const drGitHubLabelExists = labels.some((label) => {
+          return label.name === appConfig.drGitHubLabelName;
+        });
 
         const drGitHubConfig = await getDrGitHubConfig(context);
         const shouldSkipOnBranches =
