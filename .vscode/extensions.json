@@ -13,6 +13,7 @@
     "tamasfe.even-better-toml",
     "davidanson.vscode-markdownlint",
     "wallabyjs.console-ninja",
-    "imgildev.vscode-auto-barrel"
+    "imgildev.vscode-auto-barrel",
+    "vitest.explorer"
   ]
 }

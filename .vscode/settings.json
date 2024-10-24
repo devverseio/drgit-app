@@ -44,6 +44,7 @@
     "brotli",
     "Chinmaya",
     "commitlint",
+    "consts",
     "gzipped",
     "onwarn",
     "openai",
