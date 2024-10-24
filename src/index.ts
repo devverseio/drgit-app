@@ -11,8 +11,9 @@ export default (app: Probot) => {
     [
       'pull_request.opened',
       'pull_request.synchronize',
-      'pull_request.reopened',
+      'pull_request.reopened', // TODO This should be removed for production
       'pull_request.labeled'
+
     ],
     async (context) => {
       await pullRequestHandler.handle(context);
