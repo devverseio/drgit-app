@@ -4,12 +4,9 @@ import { InternalErrorCode } from '~common/enums';
 import { DrGitHubConfig, FileItem, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
 import { mergeConfig } from './dr.helper';
+import { handleFileError } from './error.helper';
 
-export const getPullRequestLabels = (context: Context<'pull_request'>) => {
-  return context.payload.pull_request.labels;
-};
-
-export const getGitHubRepoVariable = async (variableName: string, { octokit, payload }: Context<'pull_request'>) => {
+export const getGitHubRepoVariable = (variableName: string, { octokit, payload }: Context<'pull_request'>) => {
   return octokit.actions.getRepoVariable({
     owner: payload.repository.owner.login,
     repo: payload.repository.name,
@@ -17,27 +14,25 @@ export const getGitHubRepoVariable = async (variableName: string, { octokit, pay
   });
 };
 
+export const getFileFromRepo = (owner: string, repo: string, { octokit }: Context<'pull_request'>) => {
+  return octokit.repos.getContent({
+    owner: owner,
+    repo: repo,
+    path: appConfig.github.configFileName
+  });
+};
+
 export const getDrGitHubConfig = async (context: Context<'pull_request'>): Promise<DrGitHubConfig> => {
   try {
     const { owner, repo } = context.repo();
-    const response = await context.octokit.repos.getContent({
-      owner: owner,
-      repo: repo,
-      path: appConfig.github.configFileName
-    });
-    let userConfig;
+    const response = await getFileFromRepo(owner, repo, context);
 
-    if (!Array.isArray(response.data)) {
-      if (response.data.type === 'file') {
-        const fileContent = response.data.content;
+    const userConfig: DrGitHubConfig =
+      !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
+        ? JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'))
+        : {};
 
-        if (fileContent) {
-          const decodedContent = Buffer.from(fileContent, 'base64').toString('utf8');
-          console.log('File content:', JSON.parse(decodedContent));
-          userConfig = JSON.parse(decodedContent);
-        }
-      }
-    }
+    // TODO Validate user defined config file
 
     return mergeConfig(defaultDrGitHubConfig, userConfig);
   } catch {
@@ -47,8 +42,6 @@ export const getDrGitHubConfig = async (context: Context<'pull_request'>): Promi
 
 export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<ReturnData<FileItem[]>> => {
   try {
-    const contents: FileItem[] = [];
-
     const { owner, name } = context.payload.repository;
     const { sha } = context.payload.pull_request.head;
 
@@ -58,7 +51,7 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
       pull_number: context.payload.pull_request.number
     });
 
-    for (const file of files.data) {
+    const filePromises = files.data.map(async (file) => {
       try {
         const fileContent = await context.octokit.repos.getContent({
           owner: owner.login,
@@ -68,33 +61,25 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
         });
 
         if (fileContent.data && 'content' in fileContent.data) {
-          const content = Buffer.from(fileContent.data.content, 'base64').toString('utf-8');
+          const content: FileItem = {
+            content: Buffer.from(fileContent.data.content, 'base64').toString('utf-8'),
+            name: file.filename,
+            path: file.raw_url
+          };
 
-          if (content) {
-            contents.push({
-              name: file.filename,
-              path: file.raw_url,
-              content
-            });
-          }
+          return content;
         }
+
+        return null;
       } catch (error: any) {
-        return {
-          hasError: true,
-          errorMessage: error.message,
-          errorCode: InternalErrorCode.GET_FILE_CONTENT,
-          stackTrace: error instanceof Error ? error.stack : undefined
-        };
+        throw new Error(`Failed to get content for file: ${file.filename}, error: ${error.message}`);
       }
-    }
+    });
+
+    const contents = (await Promise.all(filePromises)).filter(Boolean) as FileItem[];
 
     return { data: contents, hasError: false };
   } catch (error: any) {
-    return {
-      hasError: true,
-      errorMessage: error.message,
-      errorCode: InternalErrorCode.GET_FILE_CONTENT,
-      stackTrace: error instanceof Error ? error.stack : undefined
-    };
+    return handleFileError(error, InternalErrorCode.GET_FILE_CONTENT);
   }
 };

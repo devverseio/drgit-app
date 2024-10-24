@@ -1,13 +1,7 @@
 import { Context } from 'probot';
-import { DrGitHubConfig, FileItem, Report } from '~common/types';
+import { DrGitHubConfig, FileItem } from '~common/types';
 import { appConfig } from '~configs';
-import {
-  calculateTpm,
-  generateAiReport,
-  generateMarkdown,
-  getPullRequestFilesContent,
-  getPullRequestLabels
-} from '~helpers';
+import { calculateTpm, generateAiReport, generateMarkdown, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService } from '~services';
 
 export class PullRequestHandler {
@@ -30,7 +24,7 @@ export class PullRequestHandler {
         return this.commentService.createComment(context, this.getSkipComment(context));
       }
 
-      const fileContents = await this.fetchPullRequestFiles(context);
+      const fileContents = await getPullRequestFilesContent(context);
       if (fileContents.hasError) {
         throw new Error(fileContents.errorMessage);
       }
@@ -40,7 +34,7 @@ export class PullRequestHandler {
         throw new Error(report.errorMessage);
       }
 
-      const markdown = this.generateMarkdown(report.data);
+      const markdown = generateMarkdown(report.data);
       await this.commentService.createComment(context, markdown);
     } catch (err: any) {
       this.handleError(err, context);
@@ -55,7 +49,7 @@ export class PullRequestHandler {
   }
 
   private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
-    const labels = getPullRequestLabels(context);
+    const { labels } = context.payload.pull_request;
     const drGitHubLabelExists = labels.some((label) => {
       return label.name === appConfig.github.labelName;
     });
@@ -76,18 +70,10 @@ export class PullRequestHandler {
     );
   }
 
-  private fetchPullRequestFiles(context: Context) {
-    return getPullRequestFilesContent(context);
-  }
-
   private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
     const tpm = calculateTpm(data);
 
     return generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
-  }
-
-  private generateMarkdown(reportData: Report[]): string {
-    return generateMarkdown(reportData);
   }
 
   private getSkipComment(context: Context<'pull_request'>): string {

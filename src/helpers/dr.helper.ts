@@ -6,12 +6,22 @@ import { InternalErrorCode } from '~common/enums';
 import { DrGitHubConfig, FileItem, OpenAiModel, Report, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
 
-export const calculateTpm = (contents: FileItem[]) => {
+export const calculateTpm = (contents: FileItem[]): number => {
   return contents.reduce<number>((acc, file) => {
-    const tokenCount = estimateTokenCount(file.content);
-
-    return acc + tokenCount;
+    return acc + estimateTokenCount(file.content);
   }, 0);
+};
+
+const makeSkippedLargeFileReport = (file: FileItem): Report => {
+  return {
+    filename: file.name,
+    path: file.path,
+    quality: 0,
+    issues: -1,
+    issueTypes: ['skipped'],
+    suggestions:
+      'The file is too large to process. Please split the file into smaller files or increase your api key limit'
+  };
 };
 
 export const generateAiReport = async (
@@ -24,55 +34,38 @@ export const generateAiReport = async (
   try {
     let tpmLength = 0;
 
-    const openAi = createOpenAI({
-      apiKey,
-      compatibility: 'strict'
-    });
-
-    console.log(`Total files: ${contents.length}`);
-
-    const report: Report[] = [];
-
-    for (const file of contents) {
-      if (!file.name.match(/\.(png|jpeg|ico)$/i)) {
+    const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
+    const reportPromises: Promise<Report>[] = contents
+      .filter((file) => {
+        return !file.name.match(/\.(png|jpeg|ico)$/i);
+      }) // Filter out non-code files
+      .map(async (file) => {
         const contentTpm = estimateTokenCount(file.content ?? '');
         tpmLength += contentTpm;
 
+        // Check if the file exceeds token limits
         if (contentTpm > appConfig.openAi.maxTpm) {
           console.log(`❌ ${file.path} is skipped as it exceeds the token limit`);
-
-          report.push({
-            filename: file.name,
-            path: file.path,
-            quality: 0,
-            issues: -1,
-            issueTypes: ['skipped'],
-            suggestions:
-              'The file is too large to process. Please split the file into smaller files or increase your api key limit'
-          });
-
-          continue;
+          return makeSkippedLargeFileReport(file);
         }
 
-        if (projectTpm > appConfig.openAi.maxTpm) {
-          if (tpmLength > appConfig.openAi.maxTpm - 2000) {
-            tpmLength = 0;
-            await new Promise((resolve) => {
-              return setTimeout(resolve, 1000);
-            });
-          }
+        // Rate limit logic
+        if (projectTpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
+          tpmLength = 0;
+          await new Promise((resolve) => {
+            return setTimeout(resolve, 1000);
+          }); // Artificial rate limit management
         }
 
         try {
-          const isModel = model && ['gpt-3.5-turbo', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4'].includes(model);
+          const isModelValid =
+            !!model && ['gpt-3.5-turbo', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4'].includes(model);
           const result = await generateObject({
-            model: openAi(isModel ? model : (appConfig.openAi.modelName as string).split(' ')[0]),
+            model: openAi(isModelValid ? model : appConfig.openAi.modelName.split(' ')[0]),
             system: conventions?.length
-              ? `
-             This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${conventions}
-              `
+              ? `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${conventions}`
               : 'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
-            prompt: `Filename: ${file.name} \nPath: ${file.path}\n \n Content:\n${file.content}`,
+            prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
             schema: z.object({
               filename: z.string().describe('The name of the file'),
               path: z.string().describe('The path of the file'),
@@ -91,27 +84,16 @@ export const generateAiReport = async (
             })
           });
 
-          report.push(result.object);
-
           console.log(`✅ ${file.path} checked`);
+
+          return result.object;
         } catch {
-          report.push({
-            filename: file.name,
-            path: file.path,
-            quality: 0,
-            issues: -1,
-            issueTypes: ['skipped'],
-            suggestions:
-              'The file is too large to process. Please split the file into smaller files or increase your api key limit'
-          });
-
           console.log(`❌ ${file.path} is skipped due to an error`);
-
-          continue;
+          return makeSkippedLargeFileReport(file);
         }
-      }
-    }
+      });
 
+    const report = await Promise.all(reportPromises);
     return { data: report, hasError: false };
   } catch (error: any) {
     return {
@@ -126,22 +108,25 @@ export const generateAiReport = async (
 export const generateMarkdown = (report: Report[]): string => {
   const currentDate = new Date().toLocaleString();
 
-  let markdown = `# Report\n\n #### Generated on: ${currentDate}\n\n---\n\n`;
+  const markdown = report
+    .map((file) => {
+      return `
+## ${file.filename}
 
-  report.forEach((file) => {
-    markdown += `## ${file.filename}\n\n`;
-    markdown += `**Path**: [${file.filename}](${file.path})\n\n`;
-    markdown += `**Quality**: ${file.quality}\n\n`;
-    markdown += `**Issues**: ${file.issues}\n\n`;
-    markdown += `**IssueTypes**: ${file.issueTypes}\n\n`;
-    markdown += `**Suggestions**:\n${file.suggestions}\n\n`;
-  });
+**Path**: [${file.filename}](${file.path})
 
-  markdown += `\n\n
-For more information, [visit here](https://www.npmjs.com/package/dr-github)
-    `;
+**Quality**: ${file.quality}
 
-  return markdown;
+**Issues**: ${file.issues}
+
+**IssueTypes**: ${file.issueTypes.join(', ')}
+
+**Suggestions**: ${file.suggestions}
+`;
+    })
+    .join('\n\n');
+
+  return `# Report\n\n#### Generated on: ${currentDate}\n\n---\n\n${markdown}\n\nFor more information, [visit here](https://www.npmjs.com/package/dr-github)\n`;
 };
 
 /**
@@ -149,14 +134,11 @@ For more information, [visit here](https://www.npmjs.com/package/dr-github)
  * @see https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them
  * @see https://platform.openai.com/docs/guides/rate-limits/usage-tiers?context=tier-one
  */
-export const estimateTokenCount = (text: string) => {
-  const ratio = 4;
-  const totalChars = text.length;
-  const estimatedTokenCount = Math.ceil(totalChars / ratio);
-
-  return estimatedTokenCount;
+export const estimateTokenCount = (text: string): number => {
+  const ratio = 4; // Assuming 4 characters per token
+  return Math.ceil(text.length / ratio);
 };
 
 export const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConfig: T): T => {
-  return _.merge<T, T>(defaultConfig, userConfig);
+  return _.merge(defaultConfig, userConfig);
 };
