@@ -13,7 +13,7 @@ export class ConfigService {
     return apiKey;
   }
 
-  async getDrGitHubConfig(context: Context) {
+  getDrGitHubConfig(context: Context) {
     return getDrGitHubConfig(context);
   }
 }
