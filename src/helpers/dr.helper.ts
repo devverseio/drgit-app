@@ -2,7 +2,8 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import _ from 'lodash';
 import { z } from 'zod';
-import { DrGitHubConfig, FileItem, OpenAiModel, Report } from '~common/types';
+import { InternalErrorCode } from '~common/enums';
+import { DrGitHubConfig, FileItem, OpenAiModel, Report, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
 
 export const calculateTpm = (contents: FileItem[]) => {
@@ -19,7 +20,7 @@ export const generateAiReport = async (
   apiKey: string,
   model?: OpenAiModel,
   conventions?: string
-): Promise<Report[]> => {
+): Promise<ReturnData<Report[]>> => {
   try {
     let tpmLength = 0;
 
@@ -111,9 +112,14 @@ export const generateAiReport = async (
       }
     }
 
-    return report;
-  } catch (err: any) {
-    throw new Error('Failed to generate AI report. ' + err.message);
+    return { data: report, hasError: false };
+  } catch (error: any) {
+    return {
+      hasError: true,
+      errorMessage: 'Failed to generate AI report. ' + error.message,
+      errorCode: InternalErrorCode.GENERATE_AI_REPORT,
+      stackTrace: error instanceof Error ? error.stack : undefined
+    };
   }
 };
 

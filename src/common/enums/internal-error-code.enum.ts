@@ -1,0 +1,4 @@
+export enum InternalErrorCode {
+  GENERATE_AI_REPORT = 'GENERATE_AI_REPORT',
+  GET_FILE_CONTENT = 'GET_FILE_CONTENT'
+}

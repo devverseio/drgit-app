@@ -48,11 +48,11 @@ export default (app: Probot) => {
         const shouldSkipOnLabels = drGitHubConfig.run === 'labels' && !drGitHubLabelExists;
 
         if (shouldSkipOnBranches || shouldSkipOnLabels) {
-          // TODO Make a template file for hardcoded messages
           await context.octokit.issues.createComment({
             owner: context.payload.repository.owner.login,
             repo: context.payload.repository.name,
             issue_number: context.payload.pull_request.number,
+            // TODO Make a template file for hardcoded messages
             body: `
 Hello there 👋,
 
@@ -82,17 +82,26 @@ Dr. GitHub
         }
 
         const fileContents = await getPullRequestFilesContent(context);
-        const tpm = calculateTpm(fileContents);
-        console.log(`Pull Request TPM: ${tpm}`);
+
+        if (fileContents.hasError) {
+          throw new Error(fileContents.errorMessage);
+        }
+
+        const tpm = calculateTpm(fileContents.data);
 
         const report = await generateAiReport(
-          fileContents,
+          fileContents.data,
           tpm,
           apiKey,
           drGitHubConfig.openAiModel,
           drGitHubConfig.conventions
         );
-        const markdown = generateMarkdown(report);
+
+        if (report.hasError) {
+          throw new Error(report.errorMessage);
+        }
+
+        const markdown = generateMarkdown(report.data);
         const prComment = context.issue({
           body: markdown
         });
@@ -100,8 +109,7 @@ Dr. GitHub
         await context.octokit.issues.createComment(prComment);
       }
     );
-  } catch (err) {
+  } catch (err: any) {
     // TODO Comment an error message
-    console.log(`Error: ${err}`);
   }
 };

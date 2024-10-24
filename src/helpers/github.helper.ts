@@ -1,6 +1,7 @@
 import { Context } from 'probot';
 import { defaultDrGitHubConfig } from '~common/consts';
-import { DrGitHubConfig, FileItem } from '~common/types';
+import { InternalErrorCode } from '~common/enums';
+import { DrGitHubConfig, FileItem, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
 import { mergeConfig } from './dr.helper';
 
@@ -44,7 +45,7 @@ export const getDrGitHubConfig = async (context: Context<'pull_request'>): Promi
   }
 };
 
-export const getPullRequestFilesContent = async (context: Context<'pull_request'>) => {
+export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<ReturnData<FileItem[]>> => {
   try {
     const contents: FileItem[] = [];
 
@@ -77,15 +78,23 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
             });
           }
         }
-      } catch (error) {
-        console.error(`Error fetching content for file ${file.filename}: `, error);
+      } catch (error: any) {
+        return {
+          hasError: true,
+          errorMessage: error.message,
+          errorCode: InternalErrorCode.GET_FILE_CONTENT,
+          stackTrace: error instanceof Error ? error.stack : undefined
+        };
       }
     }
 
-    return contents;
-  } catch (err) {
-    console.log('Error fetching content for files: ', err);
-
-    return [];
+    return { data: contents, hasError: false };
+  } catch (error: any) {
+    return {
+      hasError: true,
+      errorMessage: error.message,
+      errorCode: InternalErrorCode.GET_FILE_CONTENT,
+      stackTrace: error instanceof Error ? error.stack : undefined
+    };
   }
 };
