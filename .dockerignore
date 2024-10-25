@@ -1,27 +1,16 @@
-**/node_modules/
-**/.git
+# Ignore everything by default
+**
 
-**/README.md
-**/LICENSE
-**/.vscode
-**/npm-debug.log
-**/coverage
-**/.env
-**/.env.example
-**/.editorconfig
-**/.husky
-**/.github
-**/.prettierrc.json
-**/.prettierignore
-**/CODE_OF_CONDUCT.md
-**/eslint.config.js
-**/commitlint.config.cjs
-**/lint-staged.config.cjs
-**/CONTRIBUTING.md
-**/tests/
-**/bundle-visualizer.html
-**/.gitignore
-
-**/*.pem
-
-**/dist
+# Allow specific directories and files
+!src/
+!types/
+!.dockerignore
+!.env
+!app.yml
+!bun.lockb
+!docker-compose.yml
+!Dockerfile
+!package.json
+!README.me
+!rollup.config.js
+!tsconfig.json

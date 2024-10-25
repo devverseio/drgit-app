@@ -46,11 +46,13 @@
     "commitlint",
     "consts",
     "gzipped",
+    "lockb",
     "onwarn",
     "openai",
     "opentelemetry",
     "packagejson",
     "probot",
+    "rollup",
     "smee",
     "treemap"
   ],

@@ -56,7 +56,7 @@ You can also run Dr. GitHub Pro using Docker. Follow these instructions:
 Ask for environment variables and put them inside `.env` file then run this command:
 
 ```bash
-docker-compose up --build
+docker compose up --build -d
 ```
 
 ---
