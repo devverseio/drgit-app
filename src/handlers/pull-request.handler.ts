@@ -45,7 +45,9 @@ export class PullRequestHandler {
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     await this.commentService.createComment(
       context,
-      `Please set the \`${appConfig.openAi.apiKeyName}\` repository variable`
+      `##### ❌ Process has skipped
+
+Please follow the instructions to set the \`${appConfig.openAi.apiKeyName}\` environment variable in your repository.`
     );
   }
 
