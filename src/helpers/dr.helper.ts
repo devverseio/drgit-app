@@ -106,23 +106,23 @@ export const generateAiReport = async (
   }
 };
 
-export const generateMarkdown = (report: Report[]): string => {
+export const generateMarkdown = (reports: Report[]): string => {
   const currentDate = new Date().toLocaleString();
 
-  const markdown = report
-    .map((file) => {
+  const markdown = reports
+    .map((report) => {
       return `
-## ${file.filename}
+## ${report.filename}
 
-**Path**: [${file.filename}](${file.path})
+**Path**: [${report.filename}](${report.path})
 
-**Quality**: ${file.quality}
+**Quality**: ${report.quality}
 
-**Issues**: ${file.issues}
+**Issues**: ${report.issues}
 
-**IssueTypes**: ${file.issueTypes.join(', ')}
+**IssueTypes**: ${report.issueTypes.join(', ')}
 
-**Suggestions**: ${file.suggestions}
+**Suggestions**: ${report.suggestions}
 `;
     })
     .join('\n\n');
@@ -137,6 +137,7 @@ export const generateMarkdown = (report: Report[]): string => {
  */
 export const estimateTokenCount = (text: string): number => {
   const ratio = 4; // Assuming 4 characters per token
+
   return Math.ceil(text.length / ratio);
 };
 
