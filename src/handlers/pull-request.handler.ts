@@ -1,8 +1,9 @@
 import { Context } from 'probot';
-import { DrGitHubConfig, FileItem } from '~common/types';
+import { DrGitHubConfig, FileItem, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
-import { calculateTpm, generateAiReport, generateMarkdown, getPullRequestFilesContent } from '~helpers';
+import { calculateTpm, generateAiReport, generateMarkdown, getPullRequestFilesContent, renderTemplate } from '~helpers';
 import { CommentService, ConfigService } from '~services';
+import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
 export class PullRequestHandler {
   constructor(
@@ -43,12 +44,9 @@ export class PullRequestHandler {
   }
 
   private async createApiKeyMissingComment(context: Context): Promise<void> {
-    await this.commentService.createComment(
-      context,
-      `##### ❌ Process has skipped
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
 
-Please follow the instructions to set the \`${appConfig.openAi.apiKeyName}\` environment variable in your repository.`
-    );
+    await this.commentService.createComment(context, renderTemplate(apiKeyMissingCommentTemplate, replacement));
   }
 
   private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
@@ -80,29 +78,13 @@ Please follow the instructions to set the \`${appConfig.openAi.apiKeyName}\` env
   }
 
   private makeSkipComment(context: Context<'pull_request'>): string {
-    return `
-Hello there 👋,
+    const replacement: TemplateReplacement = {
+      branchName: context.payload.pull_request.head.ref,
+      drGitHubConfigFileName: appConfig.github.configFileName,
+      drGitHubLabelName: appConfig.github.labelName
+    };
 
-Dr. GitHub has skipped the processing of your pull request \`${context.payload.pull_request.head.ref}\` due to the following configuration settings:
-
-### Default Configuration
-If you have not configured the \`dr-github.json\`, the system defaults to the following configuration:
-
-\`\`\`json
-{
-  "branches": [], // No branches specified
-  "run": "branches"
-}
-\`\`\`
-
-### Alternative Configuration
-If you have defined a \`dr-github.json\` file and are utilizing \`run: labels\`, please ensure that you add the \`dr-github\` label to your pull request.
-
-If you need further assistance, feel free to reach out!
-
-Best regards,  
-Dr. GitHub
-    `;
+    return renderTemplate(skipCommentTemplate, replacement);
   }
 
   private handleError(err: Error, context: Context): void {
