@@ -98,7 +98,11 @@ export const generateAiReport = async (
 
     return handleReturnData(report);
   } catch (error: any) {
-    return handleReturnError(error, InternalErrorCode.GENERATE_AI_REPORT);
+    return handleReturnError(
+      error,
+      InternalErrorCode.GENERATE_AI_REPORT,
+      'Failed to generate AI report. ' + error.message
+    );
   }
 };
 

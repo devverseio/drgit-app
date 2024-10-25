@@ -1,10 +1,10 @@
 import { InternalErrorCode } from '~common/enums';
 import { ReturnData } from '~common/types';
 
-export const handleReturnError = (error: any, errorCode: InternalErrorCode): ReturnData<any> => {
+export const handleReturnError = (error: any, errorCode: InternalErrorCode, errorMessage?: string): ReturnData<any> => {
   return {
     hasError: true,
-    errorMessage: error.message,
+    errorMessage: errorMessage ?? error.message,
     errorCode,
     stackTrace: error instanceof Error ? error.stack : undefined
   };
