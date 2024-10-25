@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { InternalErrorCode } from '~common/enums';
 import { DrGitHubConfig, FileItem, OpenAiModel, Report, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
+import { handleReturnData, handleReturnError } from './error.helper';
 
 export const calculateTpm = (contents: FileItem[]): number => {
   return contents.reduce<number>((acc, file) => {
@@ -94,14 +95,10 @@ export const generateAiReport = async (
       });
 
     const report = await Promise.all(reportPromises);
-    return { data: report, hasError: false };
+
+    return handleReturnData(report);
   } catch (error: any) {
-    return {
-      hasError: true,
-      errorMessage: 'Failed to generate AI report. ' + error.message,
-      errorCode: InternalErrorCode.GENERATE_AI_REPORT,
-      stackTrace: error instanceof Error ? error.stack : undefined
-    };
+    return handleReturnError(error, InternalErrorCode.GENERATE_AI_REPORT);
   }
 };
 

@@ -2,7 +2,7 @@ import { Context } from 'probot';
 import { InternalErrorCode } from '~common/enums';
 import { FileItem, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
-import { handleFileError } from './error.helper';
+import { handleReturnData, handleReturnError } from './error.helper';
 
 export const getGitHubRepoVariable = (variableName: string, { octokit, payload }: Context<'pull_request'>) => {
   return octokit.actions.getRepoVariable({
@@ -58,8 +58,8 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
 
     const contents = (await Promise.all(filePromises)).filter(Boolean) as FileItem[];
 
-    return { data: contents, hasError: false };
+    return handleReturnData(contents);
   } catch (error: any) {
-    return handleFileError(error, InternalErrorCode.GET_FILE_CONTENT);
+    return handleReturnError(error, InternalErrorCode.GET_FILE_CONTENT);
   }
 };
