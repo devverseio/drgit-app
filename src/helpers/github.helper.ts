@@ -1,9 +1,7 @@
 import { Context } from 'probot';
-import { defaultDrGitHubConfig } from '~common/consts';
 import { InternalErrorCode } from '~common/enums';
-import { DrGitHubConfig, FileItem, ReturnData } from '~common/types';
+import { FileItem, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
-import { mergeConfig } from './dr.helper';
 import { handleFileError } from './error.helper';
 
 export const getGitHubRepoVariable = (variableName: string, { octokit, payload }: Context<'pull_request'>) => {
@@ -20,24 +18,6 @@ export const getFileFromRepo = (owner: string, repo: string, { octokit }: Contex
     repo: repo,
     path: appConfig.github.configFileName
   });
-};
-
-export const getDrGitHubConfig = async (context: Context<'pull_request'>): Promise<DrGitHubConfig> => {
-  try {
-    const { owner, repo } = context.repo();
-    const response = await getFileFromRepo(owner, repo, context);
-
-    const userConfig: DrGitHubConfig =
-      !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
-        ? JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'))
-        : {};
-
-    // TODO Validate user defined config file
-
-    return mergeConfig(defaultDrGitHubConfig, userConfig);
-  } catch {
-    return defaultDrGitHubConfig;
-  }
 };
 
 export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<ReturnData<FileItem[]>> => {

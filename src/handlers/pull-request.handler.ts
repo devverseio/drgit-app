@@ -14,7 +14,7 @@ export class PullRequestHandler {
     try {
       const [apiKey, drGitHubConfig] = await Promise.all([
         this.configService.getApiKey(context),
-        this.configService.getDrGitHubConfig(context)]);
+        this.configService.getConfig(context)]);
 
       if (!apiKey) {
         return this.createApiKeyMissingComment(context);

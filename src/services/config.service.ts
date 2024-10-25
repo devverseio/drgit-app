@@ -1,6 +1,8 @@
 import { Context, Probot } from 'probot';
+import { defaultDrGitHubConfig } from '~common/consts';
+import { DrGitHubConfig } from '~common/types';
 import { appConfig } from '~configs';
-import { getDrGitHubConfig, getGitHubRepoVariable } from '~helpers';
+import { getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
 
 export class ConfigService {
   constructor(private app: Probot) {}
@@ -13,7 +15,21 @@ export class ConfigService {
     return apiKey;
   }
 
-  getDrGitHubConfig(context: Context) {
-    return getDrGitHubConfig(context);
+  async getConfig(context: Context) {
+    try {
+      const { owner, repo } = context.repo();
+      const response = await getFileFromRepo(owner, repo, context);
+
+      const userConfig: DrGitHubConfig =
+        !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
+          ? JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'))
+          : {};
+
+      // TODO Validate user defined config file
+
+      return mergeConfig(defaultDrGitHubConfig, userConfig);
+    } catch {
+      return defaultDrGitHubConfig;
+    }
   }
 }
