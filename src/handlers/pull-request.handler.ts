@@ -21,7 +21,8 @@ export class PullRequestHandler {
       }
 
       if (this.shouldSkipProcessing(drGitHubConfig, context)) {
-        return this.commentService.createComment(context, this.getSkipComment(context));
+        // TODO Skip creating a comment if the branch is skipped, it's not required
+        return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 
       const fileContents = await getPullRequestFilesContent(context);
@@ -76,7 +77,7 @@ export class PullRequestHandler {
     return generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
   }
 
-  private getSkipComment(context: Context<'pull_request'>): string {
+  private makeSkipComment(context: Context<'pull_request'>): string {
     return `
 Hello there 👋,
 
