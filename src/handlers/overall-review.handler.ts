@@ -56,23 +56,23 @@ export class OverallReviewHandler {
     );
   }
 
-  private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipProcessing(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
     const drGitHubLabelExists = labels.some((label) => {
       return label.name === appConfig.github.labelName;
     });
 
-    const isBranchSkipping = this.shouldSkipOnBranches(drGitHubConfig, context);
-    const isLabelSkipping = drGitHubConfig.run === 'labels' && !drGitHubLabelExists;
+    const isBranchSkipping = this.shouldSkipOnBranches(config, context);
+    const isLabelSkipping = config.run === 'labels' && !drGitHubLabelExists;
 
     return isBranchSkipping || isLabelSkipping;
   }
 
-  private shouldSkipOnBranches(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipOnBranches(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
     return (
-      drGitHubConfig.run === 'branches' &&
-      !!drGitHubConfig.branches?.length &&
-      !drGitHubConfig.branches.some((branch) => {
+      config.run === 'branches' &&
+      !!config.branches?.length &&
+      !config.branches.some((branch) => {
         return new RegExp(branch).test(context.payload.pull_request.head.ref);
       })
     );
@@ -160,7 +160,7 @@ export class OverallReviewHandler {
   private makeSkipComment(context: Context<'pull_request'>): string {
     const replacement: TemplateReplacement = {
       branchName: context.payload.pull_request.head.ref,
-      drGitHubConfigFileName: appConfig.github.configFileName,
+      configFileName: appConfig.github.configFileName,
       drGitHubLabelName: appConfig.github.labelName
     };
 

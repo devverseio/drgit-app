@@ -32,7 +32,7 @@ export class CodeReviewHandler {
 
   async handle(context: Context): Promise<void> {
     try {
-      const [apiKey, drGitHubConfig] = await Promise.all([
+      const [apiKey, config] = await Promise.all([
         this.configService.getApiKey(context),
         this.configService.getConfig(context)]);
 
@@ -40,7 +40,7 @@ export class CodeReviewHandler {
         return this.createApiKeyMissingComment(context);
       }
 
-      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
+      if (this.shouldSkipProcessing(config, context)) {
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 
@@ -55,12 +55,7 @@ export class CodeReviewHandler {
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
-            const result = await this.generateReport(
-              file.content,
-              diff.content,
-              drGitHubConfig.openAiModel,
-              openAiProvider
-            );
+            const result = await this.generateReport(file.content, diff.content, config.openAiModel, openAiProvider);
             this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
           });
         }
@@ -178,23 +173,23 @@ export class CodeReviewHandler {
     );
   }
 
-  private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipProcessing(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
     const drGitHubLabelExists = labels.some((label) => {
       return label.name === appConfig.github.labelName;
     });
 
-    const isBranchSkipping = this.shouldSkipOnBranches(drGitHubConfig, context);
-    const isLabelSkipping = drGitHubConfig.run === 'labels' && !drGitHubLabelExists;
+    const isBranchSkipping = this.shouldSkipOnBranches(config, context);
+    const isLabelSkipping = config.run === 'labels' && !drGitHubLabelExists;
 
     return isBranchSkipping || isLabelSkipping;
   }
 
-  private shouldSkipOnBranches(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipOnBranches(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
     return (
-      drGitHubConfig.run === 'branches' &&
-      !!drGitHubConfig.branches?.length &&
-      !drGitHubConfig.branches.some((branch) => {
+      config.run === 'branches' &&
+      !!config.branches?.length &&
+      !config.branches.some((branch) => {
         return new RegExp(branch).test(context.payload.pull_request.head.ref);
       })
     );
@@ -203,7 +198,7 @@ export class CodeReviewHandler {
   private makeSkipComment(context: Context<'pull_request'>): string {
     const replacement: TemplateReplacement = {
       branchName: context.payload.pull_request.head.ref,
-      drGitHubConfigFileName: appConfig.github.configFileName,
+      configFileName: appConfig.github.configFileName,
       drGitHubLabelName: appConfig.github.labelName
     };
 

@@ -1,5 +1,5 @@
 import { Context } from 'probot';
-import { defaultDrGitHubConfig } from '~common/consts';
+import { defaultConfig } from '~common/consts';
 import { DrGitHubConfig } from '~common/types';
 import { appConfig } from '~configs';
 import { InvalidConfigError } from '~errors';
@@ -30,13 +30,13 @@ export class ConfigService {
         throw new InvalidConfigError();
       }
 
-      return mergeConfig(defaultDrGitHubConfig, userConfig);
+      return mergeConfig(defaultConfig, userConfig);
     } catch (error: any) {
       if (error instanceof InvalidConfigError) {
         throw error;
       }
 
-      return defaultDrGitHubConfig;
+      return defaultConfig;
     }
   }
 
