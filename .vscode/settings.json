@@ -54,6 +54,7 @@
     "probot",
     "rollup",
     "smee",
+    "tiktoken",
     "treemap"
   ],
   "editor.autoClosingQuotes": "always",

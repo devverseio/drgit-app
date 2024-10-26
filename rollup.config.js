@@ -46,6 +46,7 @@ export default {
   external: [
     'probot',
     'lodash',
+    'tiktoken',
     'handlebars'
   ],
   onwarn(warning, warn) {
