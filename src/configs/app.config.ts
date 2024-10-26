@@ -4,7 +4,8 @@ export const appConfig = {
   openAi: {
     apiKeyName: 'DR_GITHUB_OPEN_AI_API_KEY',
     modelName: OpenAiModel.GPT_4_O_MINI,
-    maxTpm: 200000
+    maxTpm: 200000,
+    topP: 0.1
   },
 
   github: {

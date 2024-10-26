@@ -7,7 +7,12 @@ import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, calculateTokens, generateMarkdown, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
+import {
+  apiKeyMissingCommentTemplate,
+  errorOccurredCommentTemplate,
+  richErrorOccurredCommentTemplate,
+  skipCommentTemplate
+} from '~templates';
 
 export class OverallReviewHandler {
   constructor(
@@ -106,9 +111,7 @@ export class OverallReviewHandler {
           try {
             const result = await generateObject({
               model: openAiProvider(config.openAiModel),
-              system: !!config.conventions?.length
-                ? `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${config.conventions}`
-                : 'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
+              system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!config.conventions?.length ? `and also check the following conventions strictly: \n${config.conventions}` : ''}`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
                 filename: z.string().describe('The name of the file'),
@@ -168,20 +171,14 @@ export class OverallReviewHandler {
     if (error instanceof Error) {
       const { message, name, stack } = error;
       const errorCode = (error as any).code || 'N/A';
+      const replacement: TemplateReplacement = { name, message, errorCode, stack: stack || 'No stack trace available' };
 
-      const apiErrorComment = `### ❌ An error occurred
-- **Error Name**: ${name}
-- **Message**: ${message}
-- **Code**: ${errorCode}
-- **Stack Trace**:
-\`\`\`
-${stack || 'No stack trace available'}
-\`\`\`
-`;
-
-      await this.commentService.createComment(context, apiErrorComment);
+      await this.commentService.createComment(
+        context,
+        this.templateService.render(richErrorOccurredCommentTemplate, replacement)
+      );
     } else {
-      await this.commentService.createComment(context, 'An unknown error occurred that is not an instance of Error.');
+      await this.commentService.createComment(context, this.templateService.render(errorOccurredCommentTemplate));
     }
   }
 }

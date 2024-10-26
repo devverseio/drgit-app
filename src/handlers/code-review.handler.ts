@@ -13,7 +13,14 @@ import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { calculateContentTokens, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
+import {
+  apiKeyMissingCommentTemplate,
+  codeReviewPromptTemplate,
+  codeReviewSystemTemplate,
+  errorOccurredCommentTemplate,
+  richErrorOccurredCommentTemplate,
+  skipCommentTemplate
+} from '~templates';
 
 export class CodeReviewHandler {
   constructor(
@@ -211,26 +218,22 @@ export class CodeReviewHandler {
     conventions?: string
   ): Promise<string> {
     const contentTokens = calculateContentTokens(content + ' ' + this.cleanDiffString(diff), model);
+    const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
+    const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
+    const system = this.templateService.render(codeReviewSystemTemplate);
 
     try {
       const result = await generateText({
         model: openAiProvider(model),
-        topP: 0.1, // Limits to the top 10% probability mass
-        // topK: 30, // Considers the top 30 tokens, ensuring a balance of precision and flexibility
-        // temperature: 0.2, // Keeps randomness low for consistent, precise outputs
-        system: `Advanced code review for analyzing pull request diffs with exact and actionable suggestions, focusing on code quality, security, and performance. Provides necessary fixes only within the specified diff, using the markdown diff format for code updates.`,
-        prompt: `Code context: ${content}. Diff to review: ${this.cleanDiffString(diff)}. Analyze the diff and suggest precise improvements, if any, using this markdown format for code changes:
-\`\`\`diff
-+ addition
-- removal
-\`\`\`
-Indicate only necessary changes with clear guidance on what to add and remove.`
+        topP: appConfig.openAi.topP,
+        system,
+        prompt: prompt
       });
 
       return result.text;
-    } catch (err: any) {
+    } catch (error: any) {
       throw new GenerateReportError(
-        `An error occurred while generating the review: ${err.message} and token length: ${contentTokens}`
+        `An error occurred while generating the review: ${error.message} and token length: ${contentTokens}`
       );
     }
   }
@@ -243,20 +246,14 @@ Indicate only necessary changes with clear guidance on what to add and remove.`
     if (error instanceof Error) {
       const { message, name, stack } = error;
       const errorCode = (error as any).code || 'N/A';
+      const replacement: TemplateReplacement = { name, message, errorCode, stack: stack || 'No stack trace available' };
 
-      const apiErrorComment = `### ❌ An error occurred
-- **Error Name**: ${name}
-- **Message**: ${message}
-- **Code**: ${errorCode}
-- **Stack Trace**:
-\`\`\`
-${stack || 'No stack trace available'}
-\`\`\`
-`;
-
-      await this.commentService.createComment(context, apiErrorComment);
+      await this.commentService.createComment(
+        context,
+        this.templateService.render(richErrorOccurredCommentTemplate, replacement)
+      );
     } else {
-      await this.commentService.createComment(context, 'An unknown error occurred that is not an instance of Error.');
+      await this.commentService.createComment(context, this.templateService.render(errorOccurredCommentTemplate));
     }
   }
 }
