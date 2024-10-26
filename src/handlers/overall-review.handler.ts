@@ -1,7 +1,20 @@
+import { createOpenAI } from '@ai-sdk/openai';
+import { generateObject } from 'ai';
 import { Context } from 'probot';
-import { DrGitHubConfig, FileItem, TemplateReplacement } from '~common/types';
+import { z } from 'zod';
+import { openAiModels } from '~common/consts';
+import { InternalErrorCode } from '~common/enums';
+import { DrGitHubConfig, FileItem, OpenAiModel, Report, ReturnData, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
-import { calculateTpm, generateAiReport, generateMarkdown, getPullRequestFilesContent, renderTemplate } from '~helpers';
+import {
+  calculateTpm,
+  estimateTokenCount,
+  generateMarkdown,
+  getPullRequestFilesContent,
+  handleReturnData,
+  handleReturnError,
+  renderTemplate
+} from '~helpers';
 import { CommentService, ConfigService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
@@ -77,7 +90,95 @@ export class OverallReviewHandler {
   private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
     const tpm = calculateTpm(data);
 
-    return generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
+    return this.generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
+  }
+
+  private async generateAiReport(
+    contents: FileItem[],
+    projectTpm: number,
+    apiKey: string,
+    model?: OpenAiModel,
+    conventions?: string
+  ): Promise<ReturnData<Report[]>> {
+    try {
+      let tpmLength = 0;
+
+      const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
+      const reportPromises: Promise<Report>[] = contents
+        .filter((file) => {
+          return !file.name.match(/\.(png|jpeg|ico)$/i);
+        }) // Filter out non-code files
+        .map(async (file) => {
+          const contentTpm = estimateTokenCount(file.content ?? '');
+          tpmLength += contentTpm;
+
+          // Check if the file exceeds token limits
+          if (contentTpm > appConfig.openAi.maxTpm) {
+            return this.makeSkippedLargeFileReport(file);
+          }
+
+          // Rate limit logic
+          if (projectTpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
+            tpmLength = 0;
+            await new Promise((resolve) => {
+              return setTimeout(resolve, 1000);
+            }); // Artificial rate limit management
+          }
+
+          try {
+            const isModelValid = !!model && openAiModels.includes(model);
+            const result = await generateObject({
+              model: openAi(isModelValid ? model : appConfig.openAi.modelName.split(' ')[0]),
+              system: conventions?.length
+                ? `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${conventions}`
+                : 'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
+              prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
+              schema: z.object({
+                filename: z.string().describe('The name of the file'),
+                path: z.string().describe('The path of the file'),
+                quality: z.number().describe('The quality of the file in a scale of 1-10'),
+                issues: z.number().describe('The number of bugs in the file'),
+                issueTypes: z
+                  .array(z.string())
+                  .describe(
+                    "The types of issues: 'critical' | 'ui' | 'security' | 'linting' | 'deprecated apis' | 'minor'"
+                  ),
+                suggestions: z
+                  .string()
+                  .describe(
+                    'Suggestions to improve code quality and fix the issues according to the issues to that respective file and provide codes to fix the issues if needed.'
+                  )
+              })
+            });
+
+            return result.object;
+          } catch {
+            return this.makeSkippedLargeFileReport(file);
+          }
+        });
+
+      const report = await Promise.all(reportPromises);
+
+      return handleReturnData(report);
+    } catch (error: any) {
+      return handleReturnError(
+        error,
+        InternalErrorCode.GENERATE_AI_REPORT,
+        'Failed to generate AI report. ' + error.message
+      );
+    }
+  }
+
+  private makeSkippedLargeFileReport(file: FileItem): Report {
+    return {
+      filename: file.name,
+      path: file.path,
+      quality: 0,
+      issues: -1,
+      issueTypes: ['skipped'],
+      suggestions:
+        'The file is too large to process. Please split the file into smaller files or increase your api key limit'
+    };
   }
 
   private makeSkipComment(context: Context<'pull_request'>): string {
