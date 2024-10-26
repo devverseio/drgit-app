@@ -211,9 +211,16 @@ export class CodeReviewHandler {
 
       const result = await generateText({
         model: openAi(model),
-        system:
-          'This is a code review which has heavy experience in the reviewing pull request and gives necessary fixes, suggestions for the given diff changes by analyzing the given content',
-        prompt: `content: ${content}, diff changes: ${this.cleanDiffString(diff)}`
+        topP: 0.1, // Limits to the top 10% probability mass
+        // topK: 30, // Considers the top 30 tokens, ensuring a balance of precision and flexibility
+        // temperature: 0.2, // Keeps randomness low for consistent, precise outputs
+        system: `Advanced code review for analyzing pull request diffs with exact and actionable suggestions, focusing on code quality, security, and performance. Provides necessary fixes only within the specified diff, using the markdown diff format for code updates.`,
+        prompt: `Code context: ${content}. Diff to review: ${this.cleanDiffString(diff)}. Analyze the diff and suggest precise improvements, if any, using this markdown format for code changes:
+\`\`\`diff
++ addition
+- removal
+\`\`\`
+Indicate only necessary changes with clear guidance on what to add and remove.`
       });
 
       return result.text;
