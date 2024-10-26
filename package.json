@@ -15,6 +15,7 @@
   "scripts": {
     "build": "rollup -c",
     "coverage": "vitest run --coverage",
+    "dev": "bun run build && bun start",
     "format": "prettier --write . && eslint --fix .",
     "lint": "prettier --check . && eslint --fix . && tsc --noEmit",
     "prepare": "husky",
