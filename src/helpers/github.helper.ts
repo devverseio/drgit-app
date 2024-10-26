@@ -1,8 +1,7 @@
 import { Context } from 'probot';
-import { InternalErrorCode } from '~common/enums';
-import { FileItem, ReturnData } from '~common/types';
+import { FileItem } from '~common/types';
 import { appConfig } from '~configs';
-import { handleReturnData, handleReturnError } from './error.helper';
+import { GetFileContentError } from '~errors';
 
 export const getGitHubRepoVariable = (variableName: string, context: Context<'pull_request'>) => {
   const { octokit, payload } = context;
@@ -24,7 +23,7 @@ export const getFileFromRepo = (owner: string, repo: string, context: Context<'p
   });
 };
 
-export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<ReturnData<FileItem[]>> => {
+export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<FileItem[]> => {
   try {
     const { owner, name } = context.payload.repository;
     const { sha } = context.payload.pull_request.head;
@@ -62,8 +61,8 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
 
     const contents = (await Promise.all(filePromises)).filter(Boolean) as FileItem[];
 
-    return handleReturnData(contents);
-  } catch (error: any) {
-    return handleReturnError(error, InternalErrorCode.GET_FILE_CONTENT);
+    return contents;
+  } catch {
+    throw new GetFileContentError();
   }
 };

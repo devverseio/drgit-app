@@ -1,9 +1,9 @@
 import { Context, Probot } from 'probot';
 import { defaultDrGitHubConfig } from '~common/consts';
-import { InternalErrorCode } from '~common/enums';
-import { DrGitHubConfig, ReturnData } from '~common/types';
+import { DrGitHubConfig } from '~common/types';
 import { appConfig } from '~configs';
-import { getFileFromRepo, getGitHubRepoVariable, handleReturnData, handleReturnError, mergeConfig } from '~helpers';
+import { InvalidConfigError } from '~errors';
+import { getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
 
 export class ConfigService {
   constructor(private app: Probot) {}
@@ -15,7 +15,7 @@ export class ConfigService {
     return apiKey;
   }
 
-  async getConfig(context: Context): Promise<ReturnData<DrGitHubConfig>> {
+  async getConfig(context: Context): Promise<DrGitHubConfig> {
     try {
       const { owner, repo } = context.repo();
       const response = await getFileFromRepo(owner, repo, context);
@@ -26,12 +26,12 @@ export class ConfigService {
           : {};
 
       if (!this.validateUserConfig) {
-        return handleReturnError(new Error('Invalid configuration'), InternalErrorCode.INVALID_CONFIG);
+        throw new InvalidConfigError();
       }
 
-      return handleReturnData(mergeConfig(defaultDrGitHubConfig, userConfig));
+      return mergeConfig(defaultDrGitHubConfig, userConfig);
     } catch {
-      return handleReturnData(defaultDrGitHubConfig);
+      return defaultDrGitHubConfig;
     }
   }
 

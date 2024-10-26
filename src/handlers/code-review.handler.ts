@@ -1,18 +1,17 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { InternalErrorCode } from '~common/enums';
 import {
   CombinedLineGroup,
   DiffLine,
   DiffPosition,
   DrGitHubConfig,
   OpenAiModel,
-  ReturnData,
   TemplateReplacement
 } from '~common/types';
 import { appConfig } from '~configs';
-import { getPullRequestFilesContent, handleReturnData, handleReturnError, renderTemplate } from '~helpers';
+import { DiffError } from '~errors';
+import { getPullRequestFilesContent, renderTemplate } from '~helpers';
 import { CommentService, ConfigService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
@@ -28,43 +27,27 @@ export class CodeReviewHandler {
         this.configService.getApiKey(context),
         this.configService.getConfig(context)]);
 
-      if (drGitHubConfig.hasError) {
-        throw new Error(drGitHubConfig.errorMessage);
-      }
-
       if (!apiKey) {
         return this.createApiKeyMissingComment(context);
       }
 
-      if (this.shouldSkipProcessing(drGitHubConfig.data, context)) {
+      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
         // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 
       const fileContents = await getPullRequestFilesContent(context);
-      if (fileContents.hasError) {
-        throw new Error(fileContents.errorMessage);
-      }
 
       const diffPositions = await this.getDiffPositions(context);
 
-      if (diffPositions.hasError) {
-        throw new Error(diffPositions.errorMessage);
-      }
-
-      fileContents.data.map(async (file) => {
-        const combinedDiff = diffPositions.data.find((diffFile) => {
+      fileContents.map(async (file) => {
+        const combinedDiff = diffPositions.find((diffFile) => {
           return diffFile?.path === file.name;
         })?.positions;
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
-            const result = await this.generateAiReview(
-              file.content,
-              diff.content,
-              apiKey,
-              drGitHubConfig.data.openAiModel
-            );
+            const result = await this.generateAiReview(file.content, diff.content, apiKey, drGitHubConfig.openAiModel);
             this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
           });
         }
@@ -74,7 +57,7 @@ export class CodeReviewHandler {
     }
   }
 
-  private async getDiffPositions(context: Context<'pull_request'>): Promise<ReturnData<DiffPosition[]>> {
+  private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
     const { owner, repo } = context.repo();
     const pullRequestNumber = context.payload.pull_request.number;
 
@@ -113,9 +96,9 @@ export class CodeReviewHandler {
         })
         .filter(Boolean);
 
-      return handleReturnData(diffPositions);
-    } catch (error: any) {
-      return handleReturnError(error, InternalErrorCode.DIFF, 'Error fetching diff positions.');
+      return diffPositions;
+    } catch {
+      throw new DiffError('Error fetching diff positions');
     }
   }
 

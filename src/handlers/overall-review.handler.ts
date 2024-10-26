@@ -3,16 +3,14 @@ import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { openAiModels } from '~common/consts';
-import { InternalErrorCode } from '~common/enums';
-import { DrGitHubConfig, FileItem, OpenAiModel, Report, ReturnData, TemplateReplacement } from '~common/types';
+import { DrGitHubConfig, FileItem, OpenAiModel, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
+import { GenerateAiReportError } from '~errors';
 import {
   calculateTpm,
   estimateTokenCount,
   generateMarkdown,
   getPullRequestFilesContent,
-  handleReturnData,
-  handleReturnError,
   renderTemplate
 } from '~helpers';
 import { CommentService, ConfigService } from '~services';
@@ -30,32 +28,20 @@ export class OverallReviewHandler {
         this.configService.getApiKey(context),
         this.configService.getConfig(context)]);
 
-      if (drGitHubConfig.hasError) {
-        throw new Error(drGitHubConfig.errorMessage);
-      }
-
       if (!apiKey) {
         return this.createApiKeyMissingComment(context);
       }
 
-      if (this.shouldSkipProcessing(drGitHubConfig.data, context)) {
+      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
         // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 
       const fileContents = await getPullRequestFilesContent(context);
 
-      if (fileContents.hasError) {
-        throw new Error(fileContents.errorMessage);
-      }
+      const report = await this.generateReport(fileContents, apiKey, drGitHubConfig);
 
-      const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig.data);
-
-      if (report.hasError) {
-        throw new Error(report.errorMessage);
-      }
-
-      const markdown = generateMarkdown(report.data);
+      const markdown = generateMarkdown(report);
 
       await this.commentService.createComment(context, markdown);
     } catch (err: any) {
@@ -103,7 +89,7 @@ export class OverallReviewHandler {
     apiKey: string,
     model?: OpenAiModel,
     conventions?: string
-  ): Promise<ReturnData<Report[]>> {
+  ): Promise<Report[]> {
     try {
       let tpmLength = 0;
 
@@ -163,13 +149,9 @@ export class OverallReviewHandler {
 
       const report = await Promise.all(reportPromises);
 
-      return handleReturnData(report);
+      return report;
     } catch (error: any) {
-      return handleReturnError(
-        error,
-        InternalErrorCode.GENERATE_AI_REPORT,
-        'Failed to generate AI report. ' + error.message
-      );
+      throw new GenerateAiReportError(`Failed to generate AI report. ${error.message}`);
     }
   }
 
