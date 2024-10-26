@@ -1,6 +1,5 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText } from 'ai';
-import Handlebars from 'handlebars';
 import { Context } from 'probot';
 import {
   CombinedLineGroup,
@@ -13,13 +12,14 @@ import {
 import { appConfig } from '~configs';
 import { DiffError } from '~errors';
 import { getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService } from '~services';
+import { CommentService, ConfigService, TemplateService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
 export class CodeReviewHandler {
   constructor(
     private commentService: CommentService,
-    private configService: ConfigService
+    private configService: ConfigService,
+    private templateService: TemplateService
   ) {}
 
   async handle(context: Context) {
@@ -160,9 +160,11 @@ export class CodeReviewHandler {
 
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
-    const template = Handlebars.compile(apiKeyMissingCommentTemplate);
 
-    await this.commentService.createComment(context, template(replacement));
+    await this.commentService.createComment(
+      context,
+      this.templateService.render(apiKeyMissingCommentTemplate, replacement)
+    );
   }
 
   private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
@@ -193,9 +195,8 @@ export class CodeReviewHandler {
       drGitHubConfigFileName: appConfig.github.configFileName,
       drGitHubLabelName: appConfig.github.labelName
     };
-    const template = Handlebars.compile(skipCommentTemplate);
 
-    return template(replacement);
+    return this.templateService.render(skipCommentTemplate, replacement);
   }
 
   private async generateAiReview(
