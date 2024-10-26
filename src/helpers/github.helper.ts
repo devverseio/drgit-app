@@ -35,28 +35,24 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
     });
 
     const filePromises = files.data.map(async (file) => {
-      try {
-        const fileContent = await context.octokit.repos.getContent({
-          owner: owner.login,
-          repo: name,
-          path: file.filename,
-          ref: sha
-        });
+      const fileContent = await context.octokit.repos.getContent({
+        owner: owner.login,
+        repo: name,
+        path: file.filename,
+        ref: sha
+      });
 
-        if (fileContent.data && 'content' in fileContent.data) {
-          const content: FileItem = {
-            content: Buffer.from(fileContent.data.content, 'base64').toString('utf-8'),
-            name: file.filename,
-            path: file.raw_url
-          };
+      if (fileContent.data && 'content' in fileContent.data) {
+        const content: FileItem = {
+          content: Buffer.from(fileContent.data.content, 'base64').toString('utf-8'),
+          name: file.filename,
+          path: file.raw_url
+        };
 
-          return content;
-        }
-
-        return null;
-      } catch (error: any) {
-        throw new Error(`Failed to get content for file: ${file.filename}, error: ${error.message}`);
+        return content;
       }
+
+      return null;
     });
 
     const contents = (await Promise.all(filePromises)).filter(Boolean) as FileItem[];

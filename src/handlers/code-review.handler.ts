@@ -21,7 +21,7 @@ export class CodeReviewHandler {
     private configService: ConfigService
   ) {}
 
-  async handle(context: Context) {
+  async handle(context: Context): Promise<void> {
     try {
       const [apiKey, drGitHubConfig] = await Promise.all([
         this.configService.getApiKey(context),
@@ -52,8 +52,8 @@ export class CodeReviewHandler {
           });
         }
       });
-    } catch (err: any) {
-      this.handleError(err, context);
+    } catch (error) {
+      this.handleError(error, context);
     }
   }
 
@@ -74,17 +74,16 @@ export class CodeReviewHandler {
             return [];
           }
 
-          const lines = file.patch.split('\n');
-          const positions: { path: string; line: number; content: string }[] = [];
-
-          lines.forEach((line, index) => {
+          const positions = file.patch.split('\n').flatMap<DiffLine>((line, index) => {
             if (line.startsWith('+') && !line.startsWith('+++')) {
-              positions.push({
+              return {
                 path: file.filename,
                 line: index + 1,
                 content: line.slice(1)
-              });
+              };
             }
+
+            return [];
           });
 
           const combinedPositions = this.combineConsecutiveLines(positions);
@@ -105,7 +104,7 @@ export class CodeReviewHandler {
   private combineConsecutiveLines(data: DiffLine[]): CombinedLineGroup[] {
     let result: CombinedLineGroup[] = [];
 
-    if (data.length === 0) {
+    if (!data.length) {
       return result;
     } // Return empty if there's no data
 
@@ -218,10 +217,24 @@ export class CodeReviewHandler {
     return input.replace(/^'|\+$/g, '').trim();
   }
 
-  private async handleError(err: any, context: Context) {
-    const { message, status } = err;
-    const apiErrorComment = `An error occurred with the following details:\n- Message: ${message}\n- Status Code: ${status}`;
+  private async handleError(error: unknown, context: Context): Promise<void> {
+    if (error instanceof Error) {
+      const { message, name, stack } = error;
+      const errorCode = (error as any).code || 'N/A';
 
-    await this.commentService.createComment(context, apiErrorComment);
+      const apiErrorComment = `### ❌ An error occurred
+- **Error Name**: ${name}
+- **Message**: ${message}
+- **Code**: ${errorCode}
+- **Stack Trace**:
+\`\`\`
+${stack || 'No stack trace available'}
+\`\`\`
+`;
+
+      await this.commentService.createComment(context, apiErrorComment);
+    } else {
+      await this.commentService.createComment(context, 'An unknown error occurred that is not an instance of Error.');
+    }
   }
 }
