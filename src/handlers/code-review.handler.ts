@@ -34,7 +34,6 @@ export class CodeReviewHandler {
       }
 
       if (this.shouldSkipProcessing(drGitHubConfig, context)) {
-        // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 

@@ -28,7 +28,6 @@ export class OverallReviewHandler {
       }
 
       if (this.shouldSkipProcessing(config, context)) {
-        // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 
