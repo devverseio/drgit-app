@@ -30,11 +30,15 @@ export class OverallReviewHandler {
         this.configService.getApiKey(context),
         this.configService.getConfig(context)]);
 
+      if (drGitHubConfig.hasError) {
+        throw new Error(drGitHubConfig.errorMessage);
+      }
+
       if (!apiKey) {
         return this.createApiKeyMissingComment(context);
       }
 
-      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
+      if (this.shouldSkipProcessing(drGitHubConfig.data, context)) {
         // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
@@ -45,7 +49,7 @@ export class OverallReviewHandler {
         throw new Error(fileContents.errorMessage);
       }
 
-      const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig);
+      const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig.data);
 
       if (report.hasError) {
         throw new Error(report.errorMessage);

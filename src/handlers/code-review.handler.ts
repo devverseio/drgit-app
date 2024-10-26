@@ -28,11 +28,15 @@ export class CodeReviewHandler {
         this.configService.getApiKey(context),
         this.configService.getConfig(context)]);
 
+      if (drGitHubConfig.hasError) {
+        throw new Error(drGitHubConfig.errorMessage);
+      }
+
       if (!apiKey) {
         return this.createApiKeyMissingComment(context);
       }
 
-      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
+      if (this.shouldSkipProcessing(drGitHubConfig.data, context)) {
         // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
@@ -55,7 +59,12 @@ export class CodeReviewHandler {
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
-            const result = await this.generateAiReview(file.content, diff.content, apiKey, drGitHubConfig.openAiModel);
+            const result = await this.generateAiReview(
+              file.content,
+              diff.content,
+              apiKey,
+              drGitHubConfig.data.openAiModel
+            );
             this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
           });
         }
@@ -65,7 +74,7 @@ export class CodeReviewHandler {
     }
   }
 
-  private async getDiffPositions(context: Context<'pull_request'>): Promise<ReturnData<(DiffPosition | null)[]>> {
+  private async getDiffPositions(context: Context<'pull_request'>): Promise<ReturnData<DiffPosition[]>> {
     const { owner, repo } = context.repo();
     const pullRequestNumber = context.payload.pull_request.number;
 
@@ -77,30 +86,30 @@ export class CodeReviewHandler {
       });
 
       const diffPositions = files.data
-        .map((file) => {
-          if (file.patch) {
-            const lines = file.patch.split('\n');
-            const positions: { path: string; line: number; content: string }[] = [];
-
-            lines.forEach((line, index) => {
-              if (line.startsWith('+') && !line.startsWith('+++')) {
-                positions.push({
-                  path: file.filename,
-                  line: index + 1,
-                  content: line.slice(1)
-                });
-              }
-            });
-
-            const combinedPositions = this.combineConsecutiveLines(positions);
-
-            return {
-              path: file.filename,
-              positions: combinedPositions
-            };
+        .flatMap((file) => {
+          if (!file.patch) {
+            return [];
           }
 
-          return null;
+          const lines = file.patch.split('\n');
+          const positions: { path: string; line: number; content: string }[] = [];
+
+          lines.forEach((line, index) => {
+            if (line.startsWith('+') && !line.startsWith('+++')) {
+              positions.push({
+                path: file.filename,
+                line: index + 1,
+                content: line.slice(1)
+              });
+            }
+          });
+
+          const combinedPositions = this.combineConsecutiveLines(positions);
+
+          return {
+            path: file.filename,
+            positions: combinedPositions
+          };
         })
         .filter(Boolean);
 
@@ -222,12 +231,14 @@ export class CodeReviewHandler {
     return result.text;
   }
 
-  private cleanDiffString(input: string) {
+  private cleanDiffString(input: string): string {
     return input.replace(/^'|\+$/g, '').trim();
   }
 
-  private handleError(err: Error, context: Context): void {
-    // Logging or error handling logic, e.g., notify admin or log to a service
-    console.error('Error processing pull request:', err.message);
+  private async handleError(err: any, context: Context) {
+    const { message, status } = err;
+    const apiErrorComment = `An error occurred with the following details:\n- Message: ${message}\n- Status Code: ${status}`;
+
+    await this.commentService.createComment(context, apiErrorComment);
   }
 }
