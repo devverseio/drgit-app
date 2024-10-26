@@ -1,7 +1,15 @@
 import { Context } from 'probot';
 import { DrGitHubConfig, FileItem, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
-import { calculateTpm, generateAiReport, generateMarkdown, getPullRequestFilesContent, renderTemplate } from '~helpers';
+import {
+  calculateTpm,
+  generateAiReport,
+  generateMarkdown,
+  genereteAiReview,
+  getDiffPositions,
+  getPullRequestFilesContent,
+  renderTemplate
+} from '~helpers';
 import { CommentService, ConfigService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
@@ -31,6 +39,20 @@ export class PullRequestHandler {
         throw new Error(fileContents.errorMessage);
       }
 
+      const diffPositions = await getDiffPositions(context);
+
+      fileContents.data.map(async (file) => {
+        const combinedDiff = diffPositions.find((diffFile) => {
+          return diffFile?.path === file.name;
+        })?.positions;
+
+        if (combinedDiff) {
+          combinedDiff.forEach(async (diff) => {
+            const result = await genereteAiReview(file.content, diff.content, apiKey, 'gpt-4o-mini');
+            this.commentService.createReview(context, result, file.name, diff.endingDiffPosition);
+          });
+        }
+      });
       const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig);
       if (report.hasError) {
         throw new Error(report.errorMessage);
@@ -70,6 +92,8 @@ export class PullRequestHandler {
       })
     );
   }
+
+  private async generateReviews() {}
 
   private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
     const tpm = calculateTpm(data);
