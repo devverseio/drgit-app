@@ -1,1 +1,9 @@
-export const openAiModels = ['gpt-3.5-turbo', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4'] as const;
+import { OpenAiModel } from '~common/enums';
+
+export const openAiModels = [
+  OpenAiModel.GPT_3_5_TURBO,
+  OpenAiModel.GPT_4,
+  OpenAiModel.GPT_4_O,
+  OpenAiModel.GPT_4_O_MINI,
+  OpenAiModel.GPT_4_TURBO
+] as const;

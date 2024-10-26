@@ -44,7 +44,7 @@ export class PullRequestHandler {
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
-            const result = await generateAiReview(file.content, diff.content, apiKey, 'gpt-4o-mini');
+            const result = await generateAiReview(file.content, diff.content, apiKey, drGitHubConfig.openAiModel);
             this.commentService.createReview(context, result, file.name, diff.endingDiffPosition);
           });
         }
