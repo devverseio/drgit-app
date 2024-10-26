@@ -1,4 +1,4 @@
-import { Context, Probot } from 'probot';
+import { Context } from 'probot';
 import { defaultDrGitHubConfig } from '~common/consts';
 import { DrGitHubConfig } from '~common/types';
 import { appConfig } from '~configs';
@@ -6,7 +6,7 @@ import { InvalidConfigError } from '~errors';
 import { getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
 
 export class ConfigService {
-  constructor(private app: Probot) {}
+  constructor() {}
 
   async getApiKey(context: Context): Promise<string> {
     const {
@@ -25,17 +25,21 @@ export class ConfigService {
           ? JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'))
           : {};
 
-      if (!this.validateUserConfig) {
+      if (!this.validateUserConfig(userConfig)) {
         throw new InvalidConfigError();
       }
 
       return mergeConfig(defaultDrGitHubConfig, userConfig);
-    } catch {
+    } catch (error: any) {
+      if (error instanceof InvalidConfigError) {
+        throw error;
+      }
+
       return defaultDrGitHubConfig;
     }
   }
 
-  private validateUserConfig(userConfig: DrGitHubConfig) {
+  private validateUserConfig(userConfig: DrGitHubConfig): boolean {
     // TODO Validate user defined config file
 
     return true;

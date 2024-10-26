@@ -1,7 +1,7 @@
-import { Context, Probot } from 'probot';
+import { Context } from 'probot';
 
 export class CommentService {
-  constructor(private app: Probot) {}
+  constructor() {}
 
   async createComment(context: Context<'pull_request'>, comment: string) {
     const { octokit, payload } = context;

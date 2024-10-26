@@ -103,13 +103,12 @@ export class CodeReviewHandler {
   }
 
   private combineConsecutiveLines(data: DiffLine[]): CombinedLineGroup[] {
-    let result: CombinedLineGroup[] = [];
-
     if (!data.length) {
-      return result;
-    } // Return empty if there's no data
+      return [];
+    }
 
-    let tempGroup: CombinedLineGroup = {
+    let result: CombinedLineGroup[] = [];
+    let combinedLineGroup: CombinedLineGroup = {
       startDiffPosition: data[0].line,
       endDiffPosition: data[0].line,
       content: ''
@@ -120,39 +119,40 @@ export class CodeReviewHandler {
 
       // Initialize the content of the first line with a code block
       if (index === 0) {
-        tempGroup.content += `\`\`\`\`\ndiff\n`;
+        combinedLineGroup.content += `\`\`\`\`\ndiff\n`;
       }
 
       if (index > 0) {
         const prevLine = data[index - 1];
 
         if (currentLine.line === prevLine.line + 1) {
-          tempGroup.endDiffPosition = currentLine.line;
-          tempGroup.content += `\n${currentLine.content}`;
+          combinedLineGroup.endDiffPosition = currentLine.line;
+          combinedLineGroup.content += `\n${currentLine.content}`;
         } else {
           // Close the previous code block
-          tempGroup.content += '\n```\n';
-          result.push(tempGroup);
+          combinedLineGroup.content += '\n```\n';
+          result.push(combinedLineGroup);
 
           // Start a new group
-          tempGroup = {
+          combinedLineGroup = {
             startDiffPosition: currentLine.line,
             endDiffPosition: currentLine.line,
             content: ''
           };
 
           // Start a new code block for the new line
-          tempGroup.content += `\`\`\`diff\n${currentLine.content}`;
+          combinedLineGroup.content += `\`\`\`diff\n${currentLine.content}`;
         }
       } else {
         // If it's the first line, add its content directly
-        tempGroup.content += currentLine.content;
+        combinedLineGroup.content += currentLine.content;
       }
     }
 
     // Close the last code block and push the final group
-    tempGroup.content += `\\n\`\`\\n`;
-    result.push(tempGroup);
+    combinedLineGroup.content += `\\n\`\`\\n`;
+
+    result.push(combinedLineGroup);
 
     return result;
   }
