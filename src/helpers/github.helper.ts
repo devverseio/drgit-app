@@ -4,7 +4,9 @@ import { FileItem, ReturnData } from '~common/types';
 import { appConfig } from '~configs';
 import { handleReturnData, handleReturnError } from './error.helper';
 
-export const getGitHubRepoVariable = (variableName: string, { octokit, payload }: Context<'pull_request'>) => {
+export const getGitHubRepoVariable = (variableName: string, context: Context<'pull_request'>) => {
+  const { octokit, payload } = context;
+
   return octokit.actions.getRepoVariable({
     owner: payload.repository.owner.login,
     repo: payload.repository.name,
@@ -12,7 +14,9 @@ export const getGitHubRepoVariable = (variableName: string, { octokit, payload }
   });
 };
 
-export const getFileFromRepo = (owner: string, repo: string, { octokit }: Context<'pull_request'>) => {
+export const getFileFromRepo = (owner: string, repo: string, context: Context<'pull_request'>) => {
+  const { octokit } = context;
+
   return octokit.repos.getContent({
     owner: owner,
     repo: repo,
