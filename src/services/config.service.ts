@@ -1,4 +1,4 @@
-import { Context, Probot } from 'probot';
+import { Context } from 'probot';
 import { defaultDrGitHubConfig } from '~common/consts';
 import { DrGitHubConfig } from '~common/types';
 import { appConfig } from '~configs';
@@ -6,7 +6,7 @@ import { InvalidConfigError } from '~errors';
 import { getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
 
 export class ConfigService {
-  constructor(private app: Probot) {}
+  constructor() {}
 
   async getApiKey(context: Context): Promise<string> {
     const {

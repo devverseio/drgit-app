@@ -3,8 +3,8 @@ import { CodeReviewHandler } from '~handlers';
 import { CommentService, ConfigService } from '~services';
 
 export default (app: Probot) => {
-  const commentService = new CommentService(app);
-  const configService = new ConfigService(app);
+  const commentService = new CommentService();
+  const configService = new ConfigService();
   const codeReviewHandler = new CodeReviewHandler(commentService, configService);
   // const overallReviewHandler = new OverallReviewHandler(commentService, configService);
 
