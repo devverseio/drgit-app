@@ -1,24 +1,25 @@
-import { createOpenAI } from '@ai-sdk/openai';
+import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { DrGitHubConfig, FileItem, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
-import { GenerateAiReportError } from '~errors';
+import { GenerateReportError } from '~errors';
 import { calculateContentTokens, calculateTokens, generateMarkdown, getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService, TemplateService } from '~services';
+import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
 export class OverallReviewHandler {
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
-    private templateService: TemplateService
+    private templateService: TemplateService,
+    private openAiService: OpenAiService
   ) {}
 
   async handle(context: Context): Promise<void> {
     try {
-      const [apiKey, drGitHubConfig] = await Promise.all([
+      const [apiKey, config] = await Promise.all([
         this.configService.getApiKey(context),
         this.configService.getConfig(context)]);
 
@@ -26,15 +27,14 @@ export class OverallReviewHandler {
         return this.createApiKeyMissingComment(context);
       }
 
-      if (this.shouldSkipProcessing(drGitHubConfig, context)) {
+      if (this.shouldSkipProcessing(config, context)) {
         // TODO Skip creating a comment if the branch is skipped, it's not required
         return this.commentService.createComment(context, this.makeSkipComment(context));
       }
 
       const fileContents = await getPullRequestFilesContent(context);
-
-      const report = await this.generateReport(fileContents, apiKey, drGitHubConfig);
-
+      const openAiProvider = this.openAiService.createProvider(apiKey);
+      const report = await this.generateReport(fileContents, config, openAiProvider);
       const markdown = generateMarkdown(report);
 
       await this.commentService.createComment(context, markdown);
@@ -74,23 +74,16 @@ export class OverallReviewHandler {
     );
   }
 
-  private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig): Promise<Report[]> {
-    const tpm = calculateTokens(data, drGitHubConfig.openAiModel);
-
-    return this.generateAiReport(data, tpm, apiKey, drGitHubConfig);
-  }
-
-  private async generateAiReport(
-    contents: FileItem[],
-    tpm: number,
-    apiKey: string,
-    config: DrGitHubConfig
+  private async generateReport(
+    content: FileItem[],
+    config: DrGitHubConfig,
+    openAiProvider: OpenAIProvider
   ): Promise<Report[]> {
     try {
+      const tpm = calculateTokens(content, config.openAiModel);
       let tpmLength = 0;
 
-      const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
-      const reportPromises: Promise<Report>[] = contents
+      const reportPromises: Promise<Report>[] = content
         .filter((file) => {
           return !file.name.match(/\.(png|jpeg|ico)$/i);
         }) // Filter out non-code files
@@ -113,7 +106,7 @@ export class OverallReviewHandler {
 
           try {
             const result = await generateObject({
-              model: openAi(config.openAiModel),
+              model: openAiProvider(config.openAiModel),
               system: !!config.conventions?.length
                 ? `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${config.conventions}`
                 : 'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
@@ -146,7 +139,7 @@ export class OverallReviewHandler {
 
       return report;
     } catch (error: any) {
-      throw new GenerateAiReportError(`Failed to generate AI report. ${error.message}`);
+      throw new GenerateReportError(`Failed to generate AI report. ${error.message}`);
     }
   }
 

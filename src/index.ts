@@ -1,13 +1,14 @@
 import { Probot } from 'probot';
 import { CodeReviewHandler } from '~handlers';
-import { CommentService, ConfigService, TemplateService } from '~services';
+import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
 export default (app: Probot) => {
   const commentService = new CommentService();
   const configService = new ConfigService();
   const templateService = new TemplateService();
-  const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService);
-  // const overallReviewHandler = new OverallReviewHandler(commentService, configService, templateService);
+  const openAiService = new OpenAiService();
+  const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService, openAiService);
+  // const overallReviewHandler = new OverallReviewHandler(commentService, configService, templateService, openAiService);
 
   app.on(
     [

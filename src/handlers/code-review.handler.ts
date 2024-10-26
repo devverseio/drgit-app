@@ -1,4 +1,4 @@
-import { createOpenAI } from '@ai-sdk/openai';
+import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import {
@@ -10,16 +10,17 @@ import {
   TemplateReplacement
 } from '~common/types';
 import { appConfig } from '~configs';
-import { DiffError, GenerateAiReportError } from '~errors';
+import { DiffError, GenerateReportError } from '~errors';
 import { calculateContentTokens, getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService, TemplateService } from '~services';
+import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
 export class CodeReviewHandler {
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
-    private templateService: TemplateService
+    private templateService: TemplateService,
+    private openAiService: OpenAiService
   ) {}
 
   async handle(context: Context): Promise<void> {
@@ -38,8 +39,8 @@ export class CodeReviewHandler {
       }
 
       const fileContents = await getPullRequestFilesContent(context);
-
       const diffPositions = await this.getDiffPositions(context);
+      const openAiProvider = this.openAiService.createProvider(apiKey);
 
       fileContents.map(async (file) => {
         const combinedDiff = diffPositions.find((diffFile) => {
@@ -48,7 +49,12 @@ export class CodeReviewHandler {
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
-            const result = await this.generateAiReview(file.content, diff.content, apiKey, drGitHubConfig.openAiModel);
+            const result = await this.generateAiReview(
+              file.content,
+              diff.content,
+              drGitHubConfig.openAiModel,
+              openAiProvider
+            );
             this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
           });
         }
@@ -201,16 +207,15 @@ export class CodeReviewHandler {
   private async generateAiReview(
     content: string,
     diff: string,
-    apiKey: string,
     model: OpenAiModel,
+    openAiProvider: OpenAIProvider,
     conventions?: string
   ): Promise<string> {
     const contentTokens = calculateContentTokens(content + ' ' + this.cleanDiffString(diff), model);
-    try {
-      const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
 
+    try {
       const result = await generateText({
-        model: openAi(model),
+        model: openAiProvider(model),
         topP: 0.1, // Limits to the top 10% probability mass
         // topK: 30, // Considers the top 30 tokens, ensuring a balance of precision and flexibility
         // temperature: 0.2, // Keeps randomness low for consistent, precise outputs
@@ -225,7 +230,7 @@ Indicate only necessary changes with clear guidance on what to add and remove.`
 
       return result.text;
     } catch (err: any) {
-      throw new GenerateAiReportError(
+      throw new GenerateReportError(
         `An error occurred while generating the review: ${err.message} and token length: ${contentTokens}`
       );
     }
