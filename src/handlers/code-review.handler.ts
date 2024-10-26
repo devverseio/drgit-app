@@ -48,7 +48,7 @@ export class CodeReviewHandler {
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
-            const result = await this.generateAiReview(
+            const result = await this.generateReport(
               file.content,
               diff.content,
               drGitHubConfig.openAiModel,
@@ -203,7 +203,7 @@ export class CodeReviewHandler {
     return this.templateService.render(skipCommentTemplate, replacement);
   }
 
-  private async generateAiReview(
+  private async generateReport(
     content: string,
     diff: string,
     model: OpenAiModel,
