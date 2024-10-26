@@ -10,8 +10,8 @@ import {
   TemplateReplacement
 } from '~common/types';
 import { appConfig } from '~configs';
-import { DiffError } from '~errors';
-import { getPullRequestFilesContent } from '~helpers';
+import { DiffError, GenerateAiReportError } from '~errors';
+import { calculateContentTokens, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, TemplateService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
@@ -202,19 +202,26 @@ export class CodeReviewHandler {
     content: string,
     diff: string,
     apiKey: string,
-    model?: OpenAiModel,
+    model: OpenAiModel,
     conventions?: string
   ): Promise<string> {
-    const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
+    const contentTokens = calculateContentTokens(content + ' ' + this.cleanDiffString(diff), model);
+    try {
+      const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
 
-    const result = await generateText({
-      model: openAi(model || appConfig.openAi.modelName),
-      system:
-        'This is a code review which has heavy experience in the reviewing pull request and gives necessary fixes, suggestions for the given diff changes by analyzing the given content',
-      prompt: `content: ${content}, diff changes: ${this.cleanDiffString(diff)}`
-    });
+      const result = await generateText({
+        model: openAi(model),
+        system:
+          'This is a code review which has heavy experience in the reviewing pull request and gives necessary fixes, suggestions for the given diff changes by analyzing the given content',
+        prompt: `content: ${content}, diff changes: ${this.cleanDiffString(diff)}`
+      });
 
-    return result.text;
+      return result.text;
+    } catch (err: any) {
+      throw new GenerateAiReportError(
+        `An error occurred while generating the review: ${err.message} and token length: ${contentTokens}`
+      );
+    }
   }
 
   private cleanDiffString(input: string): string {
