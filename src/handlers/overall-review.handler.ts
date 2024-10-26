@@ -1,5 +1,6 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
+import Handlebars from 'handlebars';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { openAiModels } from '~common/consts';
@@ -12,8 +13,7 @@ import {
   generateMarkdown,
   getPullRequestFilesContent,
   handleReturnData,
-  handleReturnError,
-  renderTemplate
+  handleReturnError
 } from '~helpers';
 import { CommentService, ConfigService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
@@ -65,8 +65,9 @@ export class OverallReviewHandler {
 
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
+    const template = Handlebars.compile(apiKeyMissingCommentTemplate);
 
-    await this.commentService.createComment(context, renderTemplate(apiKeyMissingCommentTemplate, replacement));
+    await this.commentService.createComment(context, template(replacement));
   }
 
   private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
@@ -191,8 +192,9 @@ export class OverallReviewHandler {
       drGitHubConfigFileName: appConfig.github.configFileName,
       drGitHubLabelName: appConfig.github.labelName
     };
+    const template = Handlebars.compile(skipCommentTemplate);
 
-    return renderTemplate(skipCommentTemplate, replacement);
+    return template(replacement);
   }
 
   private handleError(err: Error, context: Context): void {
