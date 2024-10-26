@@ -3,7 +3,7 @@ import { defaultDrGitHubConfig } from '~common/consts';
 import { DrGitHubConfig } from '~common/types';
 import { appConfig } from '~configs';
 import { InvalidConfigError } from '~errors';
-import { getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
+import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
 
 export class ConfigService {
   constructor() {}
@@ -23,7 +23,7 @@ export class ConfigService {
 
       const userConfig: DrGitHubConfig =
         !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
-          ? JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'))
+          ? JSON.parse(decodeBase64ToText(response.data.content))
           : {};
 
       if (!this.validateUserConfig(userConfig)) {

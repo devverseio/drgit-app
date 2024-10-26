@@ -2,6 +2,7 @@ import { Context } from 'probot';
 import { FileItem } from '~common/types';
 import { appConfig } from '~configs';
 import { GetFileContentError } from '~errors';
+import { decodeBase64ToText } from './string.helper';
 
 export const getGitHubRepoVariable = (variableName: string, context: Context<'pull_request'>) => {
   const { octokit, payload } = context;
@@ -44,7 +45,7 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
 
       if (fileContent.data && 'content' in fileContent.data) {
         const content: FileItem = {
-          content: Buffer.from(fileContent.data.content, 'base64').toString('utf-8'),
+          content: decodeBase64ToText(fileContent.data.content),
           name: file.filename,
           path: file.raw_url
         };
