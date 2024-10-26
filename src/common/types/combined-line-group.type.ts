@@ -1,5 +1,5 @@
 export type CombinedLineGroup = {
-  startingDiffPosition: number;
-  endingDiffPosition: number;
+  startDiffPosition: number;
+  endDiffPosition: number;
   content: string;
 };

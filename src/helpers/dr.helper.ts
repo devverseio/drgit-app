@@ -187,6 +187,7 @@ export const getDiffPositions = async (
             positions: combinedPositions
           };
         }
+
         return null;
       })
       .filter(Boolean);
@@ -209,24 +210,24 @@ export const combineConsecutiveLines = (data: DiffLine[]): CombinedLineGroup[] =
   } // Return empty if there's no data
 
   let tempGroup: CombinedLineGroup = {
-    startingDiffPosition: data[0].line,
-    endingDiffPosition: data[0].line,
+    startDiffPosition: data[0].line,
+    endDiffPosition: data[0].line,
     content: ''
   };
 
-  for (let i = 0; i < data.length; i++) {
-    const currentLine = data[i];
+  for (let index = 0; index < data.length; index++) {
+    const currentLine = data[index];
 
     // Initialize the content of the first line with a code block
-    if (i === 0) {
+    if (index === 0) {
       tempGroup.content += `\`\`\`\`\ndiff\n`;
     }
 
-    if (i > 0) {
-      const prevLine = data[i - 1];
+    if (index > 0) {
+      const prevLine = data[index - 1];
 
       if (currentLine.line === prevLine.line + 1) {
-        tempGroup.endingDiffPosition = currentLine.line;
+        tempGroup.endDiffPosition = currentLine.line;
         tempGroup.content += `\n${currentLine.content}`;
       } else {
         // Close the previous code block
@@ -235,8 +236,8 @@ export const combineConsecutiveLines = (data: DiffLine[]): CombinedLineGroup[] =
 
         // Start a new group
         tempGroup = {
-          startingDiffPosition: currentLine.line,
-          endingDiffPosition: currentLine.line,
+          startDiffPosition: currentLine.line,
+          endDiffPosition: currentLine.line,
           content: ''
         };
 
