@@ -1,7 +1,9 @@
+import { OpenAiModel } from '~common/enums';
+
 export const appConfig = {
   openAi: {
     apiKeyName: 'DR_GITHUB_OPEN_AI_API_KEY',
-    modelName: 'gpt-4o-mini',
+    modelName: OpenAiModel.GPT_4_O_MINI,
     maxTpm: 200000
   },
 
