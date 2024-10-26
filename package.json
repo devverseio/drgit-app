@@ -15,7 +15,7 @@
   "scripts": {
     "build": "rollup -c",
     "coverage": "vitest run --coverage",
-    "dev": "bun run build && sh -c 'source .env && concurrently --name \"START\" \"bun start\" --name \"SMEE\" \"smee -u $WEBHOOK_PROXY_URL\"'",
+    "dev": "bun run build && sh -c 'source .env && concurrently --names \"START,SMEE\" \"bun start\" \"smee -u $WEBHOOK_PROXY_URL\"'",
     "format": "prettier --write . && eslint --fix .",
     "lint": "prettier --check . && eslint --fix . && tsc --noEmit",
     "prepare": "husky",
