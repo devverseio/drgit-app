@@ -11,14 +11,15 @@ import {
 } from '~common/types';
 import { appConfig } from '~configs';
 import { DiffError } from '~errors';
-import { getPullRequestFilesContent, renderTemplate } from '~helpers';
-import { CommentService, ConfigService } from '~services';
+import { getPullRequestFilesContent } from '~helpers';
+import { CommentService, ConfigService, TemplateService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
 export class CodeReviewHandler {
   constructor(
     private commentService: CommentService,
-    private configService: ConfigService
+    private configService: ConfigService,
+    private templateService: TemplateService
   ) {}
 
   async handle(context: Context): Promise<void> {
@@ -159,7 +160,10 @@ export class CodeReviewHandler {
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
 
-    await this.commentService.createComment(context, renderTemplate(apiKeyMissingCommentTemplate, replacement));
+    await this.commentService.createComment(
+      context,
+      this.templateService.render(apiKeyMissingCommentTemplate, replacement)
+    );
   }
 
   private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
@@ -191,7 +195,7 @@ export class CodeReviewHandler {
       drGitHubLabelName: appConfig.github.labelName
     };
 
-    return renderTemplate(skipCommentTemplate, replacement);
+    return this.templateService.render(skipCommentTemplate, replacement);
   }
 
   private async generateAiReview(
