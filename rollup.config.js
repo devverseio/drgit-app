@@ -46,7 +46,8 @@ export default {
   external: [
     'probot',
     'lodash',
-    'tiktoken'
+    'tiktoken',
+    'handlebars'
   ],
   onwarn(warning, warn) {
     // Suppress warnings from any file in node_modules

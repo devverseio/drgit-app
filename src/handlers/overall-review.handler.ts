@@ -5,20 +5,15 @@ import { z } from 'zod';
 import { DrGitHubConfig, FileItem, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateAiReportError } from '~errors';
-import {
-  calculateContentTokens,
-  calculateTokens,
-  generateMarkdown,
-  getPullRequestFilesContent,
-  renderTemplate
-} from '~helpers';
-import { CommentService, ConfigService } from '~services';
+import { calculateContentTokens, calculateTokens, generateMarkdown, getPullRequestFilesContent } from '~helpers';
+import { CommentService, ConfigService, TemplateService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
 export class OverallReviewHandler {
   constructor(
     private commentService: CommentService,
-    private configService: ConfigService
+    private configService: ConfigService,
+    private templateService: TemplateService
   ) {}
 
   async handle(context: Context): Promise<void> {
@@ -51,7 +46,10 @@ export class OverallReviewHandler {
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
 
-    await this.commentService.createComment(context, renderTemplate(apiKeyMissingCommentTemplate, replacement));
+    await this.commentService.createComment(
+      context,
+      this.templateService.render(apiKeyMissingCommentTemplate, replacement)
+    );
   }
 
   private shouldSkipProcessing(drGitHubConfig: DrGitHubConfig, context: Context<'pull_request'>): boolean {
@@ -171,7 +169,7 @@ export class OverallReviewHandler {
       drGitHubLabelName: appConfig.github.labelName
     };
 
-    return renderTemplate(skipCommentTemplate, replacement);
+    return this.templateService.render(skipCommentTemplate, replacement);
   }
 
   private async handleError(error: unknown, context: Context): Promise<void> {
