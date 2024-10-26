@@ -12,7 +12,7 @@ import {
   TemplateReplacement
 } from '~common/types';
 import { appConfig } from '~configs';
-import { cleanString, getPullRequestFilesContent, handleReturnData, handleReturnError, renderTemplate } from '~helpers';
+import { getPullRequestFilesContent, handleReturnData, handleReturnError, renderTemplate } from '~helpers';
 import { CommentService, ConfigService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
@@ -203,11 +203,6 @@ export class CodeReviewHandler {
     return renderTemplate(skipCommentTemplate, replacement);
   }
 
-  private handleError(err: Error, context: Context): void {
-    // Logging or error handling logic, e.g., notify admin or log to a service
-    console.error('Error processing pull request:', err.message);
-  }
-
   private async generateAiReview(
     content: string,
     diff: string,
@@ -221,9 +216,18 @@ export class CodeReviewHandler {
       model: openAi(model || appConfig.openAi.modelName),
       system:
         'This is a code review which has heavy experience in the reviewing pull request and gives necessary fixes, suggestions for the given diff changes by analyzing the given content',
-      prompt: `content: ${content}, diff changes: ${cleanString(diff)}`
+      prompt: `content: ${content}, diff changes: ${this.cleanDiffString(diff)}`
     });
 
     return result.text;
+  }
+
+  private cleanDiffString(input: string) {
+    return input.replace(/^'|\+$/g, '').trim();
+  }
+
+  private handleError(err: Error, context: Context): void {
+    // Logging or error handling logic, e.g., notify admin or log to a service
+    console.error('Error processing pull request:', err.message);
   }
 }

@@ -45,7 +45,3 @@ export const estimateTokenCount = (text: string): number => {
 export const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConfig: T): T => {
   return _.merge(defaultConfig, userConfig);
 };
-
-export function cleanString(input: string) {
-  return input.replace(/^'|\+$/g, '').trim();
-}
