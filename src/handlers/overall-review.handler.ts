@@ -17,7 +17,7 @@ export class OverallReviewHandler {
     private templateService: TemplateService
   ) {}
 
-  async handle(context: Context) {
+  async handle(context: Context): Promise<void> {
     try {
       const [apiKey, drGitHubConfig] = await Promise.all([
         this.configService.getApiKey(context),
@@ -39,8 +39,8 @@ export class OverallReviewHandler {
       const markdown = generateMarkdown(report);
 
       await this.commentService.createComment(context, markdown);
-    } catch (err: any) {
-      this.handleError(err, context);
+    } catch (error) {
+      this.handleError(error, context);
     }
   }
 
@@ -75,7 +75,7 @@ export class OverallReviewHandler {
     );
   }
 
-  private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
+  private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig): Promise<Report[]> {
     const tpm = calculateTpm(data);
 
     return this.generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
@@ -175,8 +175,24 @@ export class OverallReviewHandler {
     return this.templateService.render(skipCommentTemplate, replacement);
   }
 
-  private handleError(err: Error, context: Context): void {
-    // Logging or error handling logic, e.g., notify admin or log to a service
-    console.error('Error processing pull request:', err.message);
+  private async handleError(error: unknown, context: Context): Promise<void> {
+    if (error instanceof Error) {
+      const { message, name, stack } = error;
+      const errorCode = (error as any).code || 'N/A';
+
+      const apiErrorComment = `### ❌ An error occurred
+- **Error Name**: ${name}
+- **Message**: ${message}
+- **Code**: ${errorCode}
+- **Stack Trace**:
+\`\`\`
+${stack || 'No stack trace available'}
+\`\`\`
+`;
+
+      await this.commentService.createComment(context, apiErrorComment);
+    } else {
+      await this.commentService.createComment(context, 'An unknown error occurred that is not an instance of Error.');
+    }
   }
 }
