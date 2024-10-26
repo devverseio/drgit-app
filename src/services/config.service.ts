@@ -30,7 +30,11 @@ export class ConfigService {
       }
 
       return mergeConfig(defaultDrGitHubConfig, userConfig);
-    } catch {
+    } catch (error: any) {
+      if (error instanceof InvalidConfigError) {
+        throw error;
+      }
+
       return defaultDrGitHubConfig;
     }
   }
