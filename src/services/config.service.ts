@@ -25,7 +25,7 @@ export class ConfigService {
           ? JSON.parse(Buffer.from(response.data.content, 'base64').toString('utf8'))
           : {};
 
-      if (!this.validateUserConfig) {
+      if (!this.validateUserConfig(userConfig)) {
         throw new InvalidConfigError();
       }
 
