@@ -1,11 +1,12 @@
 import { Probot } from 'probot';
-import { PullRequestHandler } from '~handlers';
+import { CodeReviewHandler } from '~handlers';
 import { CommentService, ConfigService } from '~services';
 
 export default (app: Probot) => {
   const commentService = new CommentService(app);
   const configService = new ConfigService(app);
-  const pullRequestHandler = new PullRequestHandler(commentService, configService);
+  const codeReviewHandler = new CodeReviewHandler(commentService, configService);
+  // const overallReviewHandler = new OverallReviewHandler(commentService, configService);
 
   app.on(
     [
@@ -16,7 +17,10 @@ export default (app: Probot) => {
 
     ],
     async (context) => {
-      await pullRequestHandler.handle(context);
+      await codeReviewHandler.handle(context);
+
+      // TODO Commented for now
+      // await overallReviewHandler.handle(context)
     }
   );
 };

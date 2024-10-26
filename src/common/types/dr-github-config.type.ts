@@ -1,4 +1,4 @@
-import { OpenAiModel } from './models.type';
+import { OpenAiModel } from './open-ai-model.type';
 
 export type DrGitHubConfig = {
   conventions: string;

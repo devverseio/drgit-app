@@ -1,11 +1,11 @@
 import { Context } from 'probot';
-import { DrGitHubConfig, TemplateReplacement } from '~common/types';
+import { DrGitHubConfig, FileItem, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
-import { generateAiReview, getDiffPositions, getPullRequestFilesContent, renderTemplate } from '~helpers';
+import { calculateTpm, generateAiReport, generateMarkdown, getPullRequestFilesContent, renderTemplate } from '~helpers';
 import { CommentService, ConfigService } from '~services';
 import { apiKeyMissingCommentTemplate, skipCommentTemplate } from '~templates';
 
-export class PullRequestHandler {
+export class OverallReviewHandler {
   constructor(
     private commentService: CommentService,
     private configService: ConfigService
@@ -27,38 +27,20 @@ export class PullRequestHandler {
       }
 
       const fileContents = await getPullRequestFilesContent(context);
+
       if (fileContents.hasError) {
         throw new Error(fileContents.errorMessage);
       }
 
-      const diffPositions = await getDiffPositions(context);
+      const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig);
 
-      if (diffPositions.hasError) {
-        throw new Error(diffPositions.errorMessage);
+      if (report.hasError) {
+        throw new Error(report.errorMessage);
       }
 
-      fileContents.data.map(async (file) => {
-        const combinedDiff = diffPositions.data.find((diffFile) => {
-          return diffFile?.path === file.name;
-        })?.positions;
+      const markdown = generateMarkdown(report.data);
 
-        if (combinedDiff) {
-          combinedDiff.forEach(async (diff) => {
-            const result = await generateAiReview(file.content, diff.content, apiKey, drGitHubConfig.openAiModel);
-            this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
-          });
-        }
-      });
-
-      // TODO Commented for now
-
-      // const report = await this.generateReport(fileContents.data, apiKey, drGitHubConfig);
-      // if (report.hasError) {
-      //   throw new Error(report.errorMessage);
-      // }
-
-      // const markdown = generateMarkdown(report.data);
-      // await this.commentService.createComment(context, markdown);
+      await this.commentService.createComment(context, markdown);
     } catch (err: any) {
       this.handleError(err, context);
     }
@@ -92,11 +74,11 @@ export class PullRequestHandler {
     );
   }
 
-  // private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
-  //   const tpm = calculateTpm(data);
+  private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig) {
+    const tpm = calculateTpm(data);
 
-  //   return generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
-  // }
+    return generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
+  }
 
   private makeSkipComment(context: Context<'pull_request'>): string {
     const replacement: TemplateReplacement = {
