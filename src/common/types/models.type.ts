@@ -1,1 +1,3 @@
-export type OpenAiModel = 'gpt-3.5-turbo' | 'gpt-4o' | 'gpt-4o-mini' | 'gpt-4-turbo' | 'gpt-4';
+import { openAiModels } from '~common/consts';
+
+export type OpenAiModel = (typeof openAiModels)[number];

@@ -1,11 +1,20 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject, generateText } from 'ai';
-import { diffLines } from 'diff';
 import _ from 'lodash';
 import { Context } from 'probot';
 import { z } from 'zod';
+import { openAiModels } from '~common/consts';
 import { InternalErrorCode } from '~common/enums';
-import { DrGitHubConfig, FileItem, OpenAiModel, Report, ReturnData } from '~common/types';
+import {
+  CombinedLineGroup,
+  DiffLine,
+  DiffPosition,
+  DrGitHubConfig,
+  FileItem,
+  OpenAiModel,
+  Report,
+  ReturnData
+} from '~common/types';
 import { appConfig } from '~configs';
 import { handleReturnData, handleReturnError } from './error.helper';
 
@@ -48,7 +57,6 @@ export const generateAiReport = async (
 
         // Check if the file exceeds token limits
         if (contentTpm > appConfig.openAi.maxTpm) {
-          console.log(`❌ ${file.path} is skipped as it exceeds the token limit`);
           return makeSkippedLargeFileReport(file);
         }
 
@@ -61,8 +69,7 @@ export const generateAiReport = async (
         }
 
         try {
-          const isModelValid =
-            !!model && ['gpt-3.5-turbo', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4'].includes(model);
+          const isModelValid = !!model && openAiModels.includes(model);
           const result = await generateObject({
             model: openAi(isModelValid ? model : appConfig.openAi.modelName.split(' ')[0]),
             system: conventions?.length
@@ -87,11 +94,8 @@ export const generateAiReport = async (
             })
           });
 
-          console.log(`✅ ${file.path} checked`);
-
           return result.object;
         } catch {
-          console.log(`❌ ${file.path} is skipped due to an error`);
           return makeSkippedLargeFileReport(file);
         }
       });
@@ -147,81 +151,9 @@ export const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConf
   return _.merge(defaultConfig, userConfig);
 };
 
-export const getDiffs = (oldContent: string, newContent: string) => {
-  const diffs = diffLines(oldContent, newContent);
-  console.log('old', oldContent, 'new', newContent);
-
-  return diffs.filter((part) => {
-    return part.added || part.removed;
-  });
-};
-
-export const generateCommentsForDiffs = async (
-  oldFile: FileItem,
-  newFile: FileItem,
-  apiKey: string,
-  model?: OpenAiModel
-): Promise<Report[]> => {
-  try {
-    const openAi = createOpenAI({ apiKey, compatibility: 'strict' });
-    const diffs = getDiffs(oldFile.content, newFile.content);
-    console.log('Diffs', diffs);
-
-    const report: Report[] = [];
-
-    for (const diff of diffs) {
-      try {
-        const result = await generateObject({
-          model: openAi(model || 'gpt-4'),
-          system: 'This is a code review system that analyzes diffs between file versions and provides comments.',
-          prompt: `Filename: ${newFile.name} \n Path: ${newFile.path} \n Diff: \n ${diff.value}`,
-          schema: z.object({
-            filename: z.string().describe('The name of the file'),
-            path: z.string().describe('The path of the file'),
-            diffComment: z.string().describe('AI-generated comment for the diff')
-          })
-        });
-
-        // report.push({
-        //   filename: newFile.name,
-        //   path: newFile.path,
-        //   quality: 0, // Placeholder for now
-        //   issues: -1, // Placeholder
-        //   issueTypes: ['diff'],
-        //   suggestions: result.object.diffComment
-        // });
-
-        console.log('Result', result.object);
-
-        console.log(`✅ Diff in ${newFile.path} reviewed`);
-      } catch (error) {
-        console.log(`❌ Error reviewing diff in ${newFile.path}:`, error);
-      }
-    }
-
-    return report;
-  } catch (err: any) {
-    throw new Error('Failed to generate comments for diffs. ' + err.message);
-  }
-};
-
-export type DiffLine = {
-  line: number;
-  content: string;
-};
-
-export type CombinedLineGroup = {
-  startingDiffPosition: number;
-  endingDiffPosition: number;
-  content: string;
-};
-
-export type DiffPosition = {
-  path: string;
-  positions: CombinedLineGroup[];
-};
-
-export const getDiffPositions = async (context: Context<'pull_request'>): Promise<(DiffPosition | null)[]> => {
+export const getDiffPositions = async (
+  context: Context<'pull_request'>
+): Promise<ReturnData<(DiffPosition | null)[]>> => {
   const { owner, repo } = context.repo();
   const pullRequestNumber = context.payload.pull_request.number;
 
@@ -247,11 +179,9 @@ export const getDiffPositions = async (context: Context<'pull_request'>): Promis
               });
             }
           });
-          // console.log({
-          //   path: file.filename,
-          //   positions
-          // });
+
           const combinedPositions = combineConsecutiveLines(positions);
+
           return {
             path: file.filename,
             positions: combinedPositions
@@ -261,18 +191,13 @@ export const getDiffPositions = async (context: Context<'pull_request'>): Promis
       })
       .filter(Boolean);
 
-    // console.log('Diff positions:', diffPositions);
-
-    return diffPositions;
-  } catch (error) {
-    console.error('Error fetching diff positions:', error);
-    return [];
+    return handleReturnData(diffPositions);
+  } catch (error: any) {
+    return handleReturnError(error, InternalErrorCode.DIFF, 'Error fetching diff positions.');
   }
 };
 
-export function cleanString(input) {
-  // Remove the starting single quote and the trailing plus sign
-  // Match and remove single quote at the start and trailing '+' sign at the end
+export function cleanString(input: string) {
   return input.replace(/^'|\+$/g, '').trim();
 }
 
@@ -331,7 +256,7 @@ export const combineConsecutiveLines = (data: DiffLine[]): CombinedLineGroup[] =
   return result;
 };
 
-export const genereteAiReview = async (
+export const generateAiReview = async (
   content: string,
   diff: string,
   apiKey: string,
@@ -343,9 +268,9 @@ export const genereteAiReview = async (
   const result = await generateText({
     model: openAi(model || appConfig.openAi.modelName),
     system:
-      'This is a code review which has heavy experience in the reviewing pull request and gives necessery fixes, suggesstions for the given diff changes by analyzing the given content',
+      'This is a code review which has heavy experience in the reviewing pull request and gives necessary fixes, suggestions for the given diff changes by analyzing the given content',
     prompt: `content: ${content}, diff changes: ${cleanString(diff)}`
   });
-  // console.log(`Result for diff from ${pos.startingDiffPosition} to ${pos.endingDiffPosition}`);
+
   return result.text;
 };
