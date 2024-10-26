@@ -2,13 +2,12 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { openAiModels } from '~common/consts';
-import { DrGitHubConfig, FileItem, OpenAiModel, Report, TemplateReplacement } from '~common/types';
+import { DrGitHubConfig, FileItem, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateAiReportError } from '~errors';
 import {
-  calculateTpm,
-  estimateTokenCount,
+  calculateContentTokens,
+  calculateTokens,
   generateMarkdown,
   getPullRequestFilesContent,
   renderTemplate
@@ -78,17 +77,16 @@ export class OverallReviewHandler {
   }
 
   private generateReport(data: FileItem[], apiKey: string, drGitHubConfig: DrGitHubConfig): Promise<Report[]> {
-    const tpm = calculateTpm(data);
+    const tpm = calculateTokens(data, drGitHubConfig.openAiModel);
 
-    return this.generateAiReport(data, tpm, apiKey, drGitHubConfig.openAiModel, drGitHubConfig.conventions);
+    return this.generateAiReport(data, tpm, apiKey, drGitHubConfig);
   }
 
   private async generateAiReport(
     contents: FileItem[],
-    projectTpm: number,
+    tpm: number,
     apiKey: string,
-    model?: OpenAiModel,
-    conventions?: string
+    config: DrGitHubConfig
   ): Promise<Report[]> {
     try {
       let tpmLength = 0;
@@ -99,7 +97,7 @@ export class OverallReviewHandler {
           return !file.name.match(/\.(png|jpeg|ico)$/i);
         }) // Filter out non-code files
         .map(async (file) => {
-          const contentTpm = estimateTokenCount(file.content ?? '');
+          const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -108,7 +106,7 @@ export class OverallReviewHandler {
           }
 
           // Rate limit logic
-          if (projectTpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
+          if (tpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
             tpmLength = 0;
             await new Promise((resolve) => {
               return setTimeout(resolve, 1000);
@@ -116,11 +114,10 @@ export class OverallReviewHandler {
           }
 
           try {
-            const isModelValid = !!model && openAiModels.includes(model);
             const result = await generateObject({
-              model: openAi(isModelValid ? model : appConfig.openAi.modelName.split(' ')[0]),
-              system: conventions?.length
-                ? `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${conventions}`
+              model: openAi(config.openAiModel),
+              system: !!config.conventions?.length
+                ? `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues and also check the following conventions strictly: \n${config.conventions}`
                 : 'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
