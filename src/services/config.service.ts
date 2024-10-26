@@ -39,7 +39,7 @@ export class ConfigService {
     }
   }
 
-  private validateUserConfig(userConfig: DrGitHubConfig) {
+  private validateUserConfig(userConfig: DrGitHubConfig): boolean {
     // TODO Validate user defined config file
 
     return true;
