@@ -1,4 +1,5 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { SupportedOpenAiModel } from '~common/enums';
@@ -31,11 +32,13 @@ export class CodeReviewHandler {
         this.configService.getConfig(context)]);
 
       if (!apiKey) {
-        return this.createApiKeyMissingComment(context);
+        await this.createApiKeyMissingComment(context);
+        return;
       }
 
       if (this.shouldSkipProcessing(config, context)) {
-        return this.commentService.createComment(context, this.makeSkipComment(context));
+        await this.commentService.createComment(context, this.makeSkipComment(context));
+        return;
       }
 
       const fileContents = await getPullRequestFilesContent(context);
@@ -43,14 +46,13 @@ export class CodeReviewHandler {
       const openAiProvider = this.openAiService.createProvider(apiKey);
 
       fileContents.map(async (file) => {
-        const combinedDiff = diffPositions.find((diffFile) => {
-          return diffFile?.path === file.name;
-        })?.positions;
+        const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
 
         if (combinedDiff) {
           combinedDiff.forEach(async (diff) => {
             const result = await this.generateReport(file.content, diff.content, config.openAiModel, openAiProvider);
-            this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
+
+            await this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
           });
         }
       });
@@ -158,10 +160,12 @@ export class CodeReviewHandler {
     return result;
   }
 
-  private async createApiKeyMissingComment(context: Context): Promise<void> {
+  private async createApiKeyMissingComment(
+    context: Context
+  ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
 
-    await this.commentService.createComment(
+    return this.commentService.createComment(
       context,
       this.templateService.render(apiKeyMissingCommentTemplate, replacement)
     );
@@ -169,9 +173,7 @@ export class CodeReviewHandler {
 
   private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
-    const drGitHubLabelExists = labels.some((label) => {
-      return label.name === appConfig.github.labelName;
-    });
+    const drGitHubLabelExists = labels.some((label) => label.name === appConfig.github.labelName);
 
     const isBranchSkipping = this.shouldSkipOnBranches(config, context);
     const isLabelSkipping = config.run === 'labels' && !drGitHubLabelExists;
@@ -183,9 +185,7 @@ export class CodeReviewHandler {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
-      !config.branches.some((branch) => {
-        return new RegExp(branch).test(context.payload.pull_request.head.ref);
-      })
+      !config.branches.some((branch) => new RegExp(branch).test(context.payload.pull_request.head.ref))
     );
   }
 
@@ -203,8 +203,8 @@ export class CodeReviewHandler {
     content: string,
     diff: string,
     model: SupportedOpenAiModel,
-    openAiProvider: OpenAIProvider,
-    conventions?: string
+    openAiProvider: OpenAIProvider
+    // conventions?: string
   ): Promise<string> {
     const contentTokens = calculateContentTokens(content + ' ' + this.cleanDiffString(diff), model);
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
@@ -220,9 +220,11 @@ export class CodeReviewHandler {
       });
 
       return result.text;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
+
       throw new GenerateReportError(
-        `An error occurred while generating the review: ${error.message} and token length: ${contentTokens}`
+        `An error occurred while generating the review: ${errorMessage} and token length: ${contentTokens}`
       );
     }
   }
@@ -234,8 +236,7 @@ export class CodeReviewHandler {
   private async handleError(error: unknown, context: Context): Promise<void> {
     if (error instanceof Error) {
       const { message, name, stack } = error;
-      const errorCode = (error as any).code || 'N/A';
-      const replacement: TemplateReplacement = { name, message, errorCode, stack: stack || 'No stack trace available' };
+      const replacement: TemplateReplacement = { name, message, stack: stack || 'No stack trace available' };
 
       await this.commentService.createComment(
         context,

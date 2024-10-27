@@ -7,15 +7,28 @@ import jsonParser from 'jsonc-eslint-parser';
 
 export default [
   {
-    files: ['**/*.json'],
+    files: ['**/*.{js,ts,json}'],
     languageOptions: {
       ecmaVersion: 'latest',
-      sourceType: 'module',
+      sourceType: 'module'
+    },
+    plugins: {
+      prettier
+    },
+    rules: {
+      'prettier/prettier': 'warn',
+      curly: 'warn',
+      'arrow-body-style': ['warn', 'as-needed'],
+      'no-console': 'warn'
+    }
+  },
+  {
+    files: ['**/*.json'],
+    languageOptions: {
       parser: jsonParser
     },
     plugins: {
-      json: jsonPlugin.configs['recommended-with-comments-legacy'],
-      prettier
+      json: jsonPlugin
     },
     rules: {
       'prettier/prettier': 'warn'
@@ -24,45 +37,27 @@ export default [
   {
     files: ['**/*.ts'],
     languageOptions: {
-      parser: typescriptParser,
-      ecmaVersion: 'latest',
-      sourceType: 'module'
+      parser: typescriptParser
     },
     plugins: {
       '@typescript-eslint': tsPlugin,
-      jsdoc: jsdoc.configs['recommended-typescript'],
-      prettier
+      jsdoc
     },
     rules: {
-      'arrow-body-style': ['warn', 'always'],
-      'no-param-reassign': 'off',
+      '@typescript-eslint/explicit-function-return-type': 'warn',
+      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-unused-vars': ['warn', { vars: 'all', args: 'after-used', ignoreRestSiblings: true }],
+      'no-param-reassign': 'error',
       'class-methods-use-this': 'off',
       'no-underscore-dangle': 'error',
-      '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/explicit-module-boundary-types': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
-      'no-console': 'warn',
-      curly: 'warn',
-      '@typescript-eslint/no-unused-vars': ['warn', { vars: 'all', args: 'after-used', ignoreRestSiblings: true }],
-      'array-element-newline': 'off',
-      'jsdoc/require-jsdoc': 'off',
-      'jsdoc/require-param': 'off',
-      'jsdoc/require-returns': 'off',
-      'jsdoc/check-param-names': 'off',
-      'default-case': 'off',
-      'consistent-return': 'off',
-      'prettier/prettier': 'warn'
+      'consistent-return': 'warn',
+      'jsdoc/require-jsdoc': 'warn',
+      'jsdoc/require-param': 'warn',
+      'jsdoc/require-returns': 'warn'
     }
   },
   {
     files: ['**/*.js'],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module'
-    },
-    plugins: {
-      prettier
-    },
     rules: {
       'prettier/prettier': 'warn'
     }

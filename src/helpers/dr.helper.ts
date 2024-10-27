@@ -30,8 +30,8 @@ export const generateMarkdown = (reports: Report[]): string => {
   const currentDate = new Date().toLocaleString();
 
   const markdown = reports
-    .map((report) => {
-      return `
+    .map(
+      (report) => `
 ## ${report.filename}
 
 **Path**: [${report.filename}](${report.path})
@@ -43,13 +43,11 @@ export const generateMarkdown = (reports: Report[]): string => {
 **IssueTypes**: ${report.issueTypes.join(', ')}
 
 **Suggestions**: ${report.suggestions}
-`;
-    })
+`
+    )
     .join('\n\n');
 
   return `# Report\n\n#### Generated on: ${currentDate}\n\n---\n\n${markdown}\n\nFor more information, [visit here](https://www.npmjs.com/package/dr-github)\n`;
 };
 
-export const mergeConfig = <T extends Config>(defaultConfig: T, userConfig: T): T => {
-  return _.merge(defaultConfig, userConfig);
-};
+export const mergeConfig = <T extends Config>(defaultConfig: T, userConfig: T): T => _.merge(defaultConfig, userConfig);

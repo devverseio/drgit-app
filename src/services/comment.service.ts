@@ -1,12 +1,16 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 
 export class CommentService {
   constructor() {}
 
-  async createComment(context: Context<'pull_request'>, comment: string) {
+  createComment(
+    context: Context<'pull_request'>,
+    comment: string
+  ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
     const { octokit, payload } = context;
 
-    await octokit.issues.createComment({
+    return octokit.issues.createComment({
       owner: payload.repository.owner.login,
       repo: payload.repository.name,
       issue_number: payload.pull_request.number,
@@ -14,10 +18,15 @@ export class CommentService {
     });
   }
 
-  async createReview(context: Context<'pull_request'>, comment: string, path: string, position: number) {
+  createReview(
+    context: Context<'pull_request'>,
+    comment: string,
+    path: string,
+    position: number
+  ): Promise<RestEndpointMethodTypes['pulls']['createReviewComment']['response']> {
     const { octokit, payload } = context;
 
-    await octokit.pulls.createReviewComment({
+    return octokit.pulls.createReviewComment({
       owner: payload.repository.owner.login,
       repo: payload.repository.name,
       pull_number: payload.pull_request.number,

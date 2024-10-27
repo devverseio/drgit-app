@@ -47,14 +47,22 @@ export default {
     'probot',
     'lodash',
     'tiktoken',
-    'handlebars'
+    'handlebars',
+    '@octokit/plugin-rest-endpoint-methods',
+    '@ai-sdk/openai',
+    'ai',
+    'zod'
   ],
   onwarn(warning, warn) {
     // Suppress warnings from any file in node_modules
-    if (warning.id && warning.id.includes('node_modules')) return;
+    if (warning.id && warning.id.includes('node_modules')) {
+      return;
+    }
 
     // Suppress circular dependencies
-    if (warning.code === 'CIRCULAR_DEPENDENCY') return;
+    if (warning.code === 'CIRCULAR_DEPENDENCY') {
+      return;
+    }
 
     // Use Rollup's default warning handler for everything else
     warn(warning);

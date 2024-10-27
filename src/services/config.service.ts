@@ -31,7 +31,7 @@ export class ConfigService {
       }
 
       return mergeConfig(defaultConfig, userConfig);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof InvalidConfigError) {
         throw error;
       }

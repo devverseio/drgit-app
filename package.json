@@ -31,7 +31,7 @@
   "scripts": {
     "build": "rollup -c",
     "coverage": "vitest run --coverage",
-    "dev": "bun run build && sh -c 'source .env && concurrently --names \"START,SMEE\" \"bun start\" \"smee -u $WEBHOOK_PROXY_URL\"'",
+    "dev": "bun run build && sh -c 'source .env && concurrently --names \"PROBOT,SMEE\" \"bun start\" \"smee -u $WEBHOOK_PROXY_URL\"'",
     "format": "prettier --write . && eslint --fix .",
     "lint": "prettier --check . && eslint --fix . && tsc --noEmit",
     "prepare": "husky",
@@ -40,13 +40,15 @@
     "watch": "rollup -c --watch"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^0.0.70",
+    "@octokit/plugin-rest-endpoint-methods": "^13.2.6",
     "handlebars": "^4.7.8",
     "lodash": "^4.17.21",
     "probot": "^13.3.8",
-    "tiktoken": "^1.0.17"
+    "tiktoken": "^1.0.17",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@ai-sdk/openai": "^0.0.70",
     "@commitlint/cli": "^19.5.0",
     "@commitlint/config-conventional": "^19.5.0",
     "@rollup/plugin-alias": "^5.1.1",
@@ -80,8 +82,7 @@
     "smee": "^0.2.0",
     "smee-client": "^2.0.4",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.3",
-    "zod": "^3.23.8"
+    "vitest": "^2.1.3"
   },
   "engines": {
     "node": ">= 18"

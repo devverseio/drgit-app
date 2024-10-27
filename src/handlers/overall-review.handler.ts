@@ -1,4 +1,5 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
@@ -29,11 +30,13 @@ export class OverallReviewHandler {
         this.configService.getConfig(context)]);
 
       if (!apiKey) {
-        return this.createApiKeyMissingComment(context);
+        await this.createApiKeyMissingComment(context);
+        return;
       }
 
       if (this.shouldSkipProcessing(config, context)) {
-        return this.commentService.createComment(context, this.makeSkipComment(context));
+        await this.commentService.createComment(context, this.makeSkipComment(context));
+        return;
       }
 
       const fileContents = await getPullRequestFilesContent(context);
@@ -47,10 +50,12 @@ export class OverallReviewHandler {
     }
   }
 
-  private async createApiKeyMissingComment(context: Context): Promise<void> {
+  private async createApiKeyMissingComment(
+    context: Context
+  ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
 
-    await this.commentService.createComment(
+    return this.commentService.createComment(
       context,
       this.templateService.render(apiKeyMissingCommentTemplate, replacement)
     );
@@ -58,9 +63,7 @@ export class OverallReviewHandler {
 
   private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
-    const drGitHubLabelExists = labels.some((label) => {
-      return label.name === appConfig.github.labelName;
-    });
+    const drGitHubLabelExists = labels.some((label) => label.name === appConfig.github.labelName);
 
     const isBranchSkipping = this.shouldSkipOnBranches(config, context);
     const isLabelSkipping = config.run === 'labels' && !drGitHubLabelExists;
@@ -72,9 +75,7 @@ export class OverallReviewHandler {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
-      !config.branches.some((branch) => {
-        return new RegExp(branch).test(context.payload.pull_request.head.ref);
-      })
+      !config.branches.some((branch) => new RegExp(branch).test(context.payload.pull_request.head.ref))
     );
   }
 
@@ -84,9 +85,7 @@ export class OverallReviewHandler {
       let tpmLength = 0;
 
       const reportPromises: Promise<Report>[] = content
-        .filter((file) => {
-          return !file.name.match(/\.(png|jpeg|ico)$/i);
-        }) // Filter out non-code files
+        .filter((file) => !file.name.match(/\.(png|jpeg|ico)$/i)) // Filter out non-code files
         .map(async (file) => {
           const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
           tpmLength += contentTpm;
@@ -99,9 +98,7 @@ export class OverallReviewHandler {
           // Rate limit logic
           if (tpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
             tpmLength = 0;
-            await new Promise((resolve) => {
-              return setTimeout(resolve, 1000);
-            }); // Artificial rate limit management
+            await new Promise((resolve) => setTimeout(resolve, 1000)); // Artificial rate limit management
           }
 
           try {
@@ -136,8 +133,13 @@ export class OverallReviewHandler {
       const report = await Promise.all(reportPromises);
 
       return report;
-    } catch (error: any) {
-      throw new GenerateReportError(`Failed to generate AI report. ${error.message}`);
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error
+          ? `Failed to generate AI report. ${error.message}`
+          : 'Failed to generate AI report. An unknown error occurred.';
+
+      throw new GenerateReportError(errorMessage);
     }
   }
 
@@ -166,8 +168,7 @@ export class OverallReviewHandler {
   private async handleError(error: unknown, context: Context): Promise<void> {
     if (error instanceof Error) {
       const { message, name, stack } = error;
-      const errorCode = (error as any).code || 'N/A';
-      const replacement: TemplateReplacement = { name, message, errorCode, stack: stack || 'No stack trace available' };
+      const replacement: TemplateReplacement = { name, message, stack: stack || 'No stack trace available' };
 
       await this.commentService.createComment(
         context,

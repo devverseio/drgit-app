@@ -1,10 +1,14 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { FileItem } from '~common/types';
 import { appConfig } from '~configs';
 import { GetFileContentError } from '~errors';
 import { decodeBase64ToText } from './string.helper';
 
-export const getGitHubRepoVariable = (variableName: string, context: Context<'pull_request'>) => {
+export const getGitHubRepoVariable = (
+  variableName: string,
+  context: Context<'pull_request'>
+): Promise<RestEndpointMethodTypes['actions']['getRepoVariable']['response']> => {
   const { octokit, payload } = context;
 
   return octokit.actions.getRepoVariable({
@@ -14,7 +18,11 @@ export const getGitHubRepoVariable = (variableName: string, context: Context<'pu
   });
 };
 
-export const getFileFromRepo = (owner: string, repo: string, context: Context<'pull_request'>) => {
+export const getFileFromRepo = (
+  owner: string,
+  repo: string,
+  context: Context<'pull_request'>
+): Promise<RestEndpointMethodTypes['repos']['getContent']['response']> => {
   const { octokit } = context;
 
   return octokit.repos.getContent({

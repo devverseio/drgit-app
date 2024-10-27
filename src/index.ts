@@ -2,7 +2,7 @@ import { Probot } from 'probot';
 import { CodeReviewHandler } from '~handlers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
-export default (app: Probot) => {
+export default (app: Probot): void => {
   const commentService = new CommentService();
   const configService = new ConfigService();
   const templateService = new TemplateService();
