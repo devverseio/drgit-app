@@ -1,6 +1,6 @@
 import { OpenAiModel } from './open-ai-model.type';
 
-export type DrGitHubConfig = {
+export type Config = {
   conventions: string;
   openAiModel: OpenAiModel;
   branches: string[];

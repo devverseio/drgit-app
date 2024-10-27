@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import { encoding_for_model as encodeForModel, TiktokenModel } from 'tiktoken';
-import { DrGitHubConfig, FileItem, Report } from '~common/types';
+import { Config, FileItem, Report } from '~common/types';
 
 export const calculateTokens = (contents: FileItem[], modelName: TiktokenModel): number => {
   const encoding = encodeForModel(modelName);
@@ -50,6 +50,6 @@ export const generateMarkdown = (reports: Report[]): string => {
   return `# Report\n\n#### Generated on: ${currentDate}\n\n---\n\n${markdown}\n\nFor more information, [visit here](https://www.npmjs.com/package/dr-github)\n`;
 };
 
-export const mergeConfig = <T extends DrGitHubConfig>(defaultConfig: T, userConfig: T): T => {
+export const mergeConfig = <T extends Config>(defaultConfig: T, userConfig: T): T => {
   return _.merge(defaultConfig, userConfig);
 };

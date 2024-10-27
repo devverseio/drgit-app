@@ -1,6 +1,6 @@
 import { Context } from 'probot';
 import { defaultConfig } from '~common/consts';
-import { DrGitHubConfig } from '~common/types';
+import { Config } from '~common/types';
 import { appConfig } from '~configs';
 import { InvalidConfigError } from '~errors';
 import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
@@ -16,12 +16,12 @@ export class ConfigService {
     return apiKey;
   }
 
-  async getConfig(context: Context): Promise<DrGitHubConfig> {
+  async getConfig(context: Context): Promise<Config> {
     try {
       const { owner, repo } = context.repo();
       const response = await getFileFromRepo(owner, repo, context);
 
-      const userConfig: DrGitHubConfig =
+      const userConfig: Config =
         !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
           ? JSON.parse(decodeBase64ToText(response.data.content))
           : {};
@@ -40,7 +40,7 @@ export class ConfigService {
     }
   }
 
-  private validateUserConfig(userConfig: DrGitHubConfig): boolean {
+  private validateUserConfig(userConfig: Config): boolean {
     // TODO Validate user defined config file
 
     return true;

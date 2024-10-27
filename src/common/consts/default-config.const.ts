@@ -1,7 +1,7 @@
 import { OpenAiModel } from '~common/enums';
-import { DrGitHubConfig } from '~common/types';
+import { Config } from '~common/types';
 
-export const defaultConfig: DrGitHubConfig = {
+export const defaultConfig: Config = {
   conventions: '',
   openAiModel: OpenAiModel.GPT_4_O_MINI,
   branches: [],

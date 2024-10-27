@@ -2,7 +2,7 @@ import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { DrGitHubConfig, FileItem, Report, TemplateReplacement } from '~common/types';
+import { Config, FileItem, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, calculateTokens, generateMarkdown, getPullRequestFilesContent } from '~helpers';
@@ -56,7 +56,7 @@ export class OverallReviewHandler {
     );
   }
 
-  private shouldSkipProcessing(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
     const drGitHubLabelExists = labels.some((label) => {
       return label.name === appConfig.github.labelName;
@@ -68,7 +68,7 @@ export class OverallReviewHandler {
     return isBranchSkipping || isLabelSkipping;
   }
 
-  private shouldSkipOnBranches(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipOnBranches(config: Config, context: Context<'pull_request'>): boolean {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
@@ -78,11 +78,7 @@ export class OverallReviewHandler {
     );
   }
 
-  private async generateReport(
-    content: FileItem[],
-    config: DrGitHubConfig,
-    openAiProvider: OpenAIProvider
-  ): Promise<Report[]> {
+  private async generateReport(content: FileItem[], config: Config, openAiProvider: OpenAIProvider): Promise<Report[]> {
     try {
       const tpm = calculateTokens(content, config.openAiModel);
       let tpmLength = 0;

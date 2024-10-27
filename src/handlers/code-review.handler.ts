@@ -1,14 +1,7 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import {
-  CombinedLineGroup,
-  DiffLine,
-  DiffPosition,
-  DrGitHubConfig,
-  OpenAiModel,
-  TemplateReplacement
-} from '~common/types';
+import { CombinedLineGroup, Config, DiffLine, DiffPosition, OpenAiModel, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { calculateContentTokens, getPullRequestFilesContent } from '~helpers';
@@ -173,7 +166,7 @@ export class CodeReviewHandler {
     );
   }
 
-  private shouldSkipProcessing(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
     const drGitHubLabelExists = labels.some((label) => {
       return label.name === appConfig.github.labelName;
@@ -185,7 +178,7 @@ export class CodeReviewHandler {
     return isBranchSkipping || isLabelSkipping;
   }
 
-  private shouldSkipOnBranches(config: DrGitHubConfig, context: Context<'pull_request'>): boolean {
+  private shouldSkipOnBranches(config: Config, context: Context<'pull_request'>): boolean {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
