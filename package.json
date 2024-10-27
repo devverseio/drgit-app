@@ -1,15 +1,31 @@
 {
   "name": "dr-github-pro",
   "version": "1.0.0",
-  "private": false,
+  "private": true,
   "description": "Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests",
   "keywords": [
     "dr-github"
   ],
-  "homepage": "https://github.com/ScreenTechnicals/dr-github-pro",
+  "homepage": "https://github.com/devverse-io/dr-github-pro",
   "license": "ISC",
-  "author": "Chinmaya Sa",
+  "author": {
+    "name": "Chinmaya Sa",
+    "url": "https://github.com/ScreenTechnicals"
+  },
+  "contributors": [
+    {
+      "name": "Alex Eskandari",
+      "url": "https://github.com/meness"
+    }
+  ],
+  "sideEffects": false,
   "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
