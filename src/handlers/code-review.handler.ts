@@ -1,7 +1,8 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { CombinedLineGroup, Config, DiffLine, DiffPosition, OpenAiModel, TemplateReplacement } from '~common/types';
+import { SupportedOpenAiModel } from '~common/enums';
+import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { calculateContentTokens, getPullRequestFilesContent } from '~helpers';
@@ -201,7 +202,7 @@ export class CodeReviewHandler {
   private async generateReport(
     content: string,
     diff: string,
-    model: OpenAiModel,
+    model: SupportedOpenAiModel,
     openAiProvider: OpenAIProvider,
     conventions?: string
   ): Promise<string> {

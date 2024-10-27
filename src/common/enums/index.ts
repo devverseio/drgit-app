@@ -1,1 +1,1 @@
-export * from './open-ai-model.enum';
+export * from './supported-open-ai-model.enum';
