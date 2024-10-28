@@ -42,6 +42,7 @@
   "dependencies": {
     "@ai-sdk/openai": "^0.0.70",
     "@octokit/plugin-rest-endpoint-methods": "^13.2.6",
+    "@octokit/webhooks-types": "^7.6.1",
     "handlebars": "^4.7.8",
     "lodash": "^4.17.21",
     "probot": "^13.3.8",

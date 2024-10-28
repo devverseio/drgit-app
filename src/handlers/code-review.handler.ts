@@ -1,5 +1,6 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
+import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { SupportedOpenAiModel } from '~common/enums';
@@ -173,12 +174,12 @@ export class CodeReviewHandler {
 
   private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
     const { labels } = context.payload.pull_request;
-    const drGitHubLabelExists = labels.some((label) => label.name === appConfig.github.labelName);
 
-    const isBranchSkipping = this.shouldSkipOnBranches(config, context);
-    const isLabelSkipping = config.run === 'labels' && !drGitHubLabelExists;
+    return this.shouldSkipOnBranches(config, context) || this.shouldSkipOnLabel(config, labels);
+  }
 
-    return isBranchSkipping || isLabelSkipping;
+  private shouldSkipOnLabel(config: Config, labels: Label[]): boolean {
+    return config.run === 'labels' && !labels.some((label) => label.name === appConfig.github.labelName);
   }
 
   private shouldSkipOnBranches(config: Config, context: Context<'pull_request'>): boolean {
