@@ -1,1 +1,0 @@
-export const codeReviewSystemTemplate = `Advanced code review for analyzing pull request diffs with exact and actionable suggestions, focusing on code quality, security, and performance. Provides necessary fixes only within the specified diff, using the markdown diff format for code updates.`;
