@@ -11,7 +11,7 @@ on:
       - staging
 
 jobs:
-  format-and-lint:
+  lint:
     runs-on: ubuntu-latest
 
     steps:
@@ -33,9 +33,6 @@ jobs:
         with:
           path: ~/.bun/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb') }}
-
-      - name: Run `bun format`
-        run: bun format
 
       - name: Run `bun lint`
         run: bun lint
