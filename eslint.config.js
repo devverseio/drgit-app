@@ -3,11 +3,13 @@ import typescriptParser from '@typescript-eslint/parser';
 import jsdoc from 'eslint-plugin-jsdoc';
 import jsonPlugin from 'eslint-plugin-json';
 import prettier from 'eslint-plugin-prettier';
+import yamlPlugin from 'eslint-plugin-yaml';
 import jsonParser from 'jsonc-eslint-parser';
+import yamlParser from 'yaml-eslint-parser';
 
 export default [
   {
-    files: ['**/*.{js,ts,json}'],
+    files: ['**/*.{js,ts,json,yml}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module'
@@ -29,9 +31,6 @@ export default [
     },
     plugins: {
       json: jsonPlugin
-    },
-    rules: {
-      'prettier/prettier': 'warn'
     }
   },
   {
@@ -57,10 +56,18 @@ export default [
     }
   },
   {
-    files: ['**/*.js'],
-    rules: {
-      'prettier/prettier': 'warn'
+    files: [
+      '**/*.yml'
+    ],
+    languageOptions: {
+      parser: yamlParser // Use yaml-eslint-parser for YAML files
+    },
+    plugins: {
+      yaml: yamlPlugin
     }
+  },
+  {
+    files: ['**/*.js']
   },
   {
     ignores: ['node_modules', 'dist']

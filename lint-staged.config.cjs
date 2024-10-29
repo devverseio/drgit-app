@@ -1,5 +1,5 @@
 module.exports = {
-  '*.{ts,js,json}': [
+  '*.{ts,js,json,yml}': [
     'eslint --cache',
     'prettier --check'
   ],
