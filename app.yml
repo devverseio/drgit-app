@@ -1,3 +1,11 @@
+name: Dr. GitHub Pro
+
+url: https://github.com/devverse-io/dr-github-pro
+
+description: Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests.
+
+public: true
+
 default_events:
   - pull_request
 
@@ -8,9 +16,4 @@ default_permissions:
   environments: read
   pull_requests: write
 
-name: Dr. GitHub Pro
-
-url: https://github.com/ScreenTechnicals/dr-github-pro
-
-description: Dr. GitHub Pro is an advanced tool designed to analyze and review your Pull Requests.
-public: true
+version: 1.0.0
