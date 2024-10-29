@@ -33,7 +33,7 @@
     "coverage": "vitest run --coverage",
     "dev": "bun run build && sh -c 'source .env && concurrently --names \"PROBOT,SMEE\" \"bun start\" \"smee -u $WEBHOOK_PROXY_URL\"'",
     "format": "prettier --write . && eslint --fix .",
-    "lint": "prettier --check . && eslint --fix . && tsc --noEmit",
+    "lint": "prettier --check . && eslint . && tsc --noEmit",
     "prepare": "husky",
     "start": "probot run $(pwd)/dist/index.js",
     "test": "vitest",

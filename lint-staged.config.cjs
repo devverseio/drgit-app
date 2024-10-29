@@ -1,4 +1,7 @@
 module.exports = {
-  '*.{ts,js,json}': ['eslint --cache --fix', 'prettier --write'],
+  '*.{ts,js,json}': [
+    'eslint --cache',
+    'prettier --check'
+  ],
   '*.{md}': ['prettier --write']
 };
