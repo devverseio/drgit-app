@@ -27,11 +27,11 @@
   },
   "exclude": [
     "node_modules",
-    "dist"
+    "dist",
+    "tests"
   ],
   "include": [
     "src",
-    "types",
-    "tests"
+    "types"
   ]
 }

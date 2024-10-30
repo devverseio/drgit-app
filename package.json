@@ -39,7 +39,8 @@
     "prepare": "husky",
     "start": "probot run $(pwd)/dist/index.js",
     "test": "vitest",
-    "watch": "rollup -c --watch"
+    "watch": "rollup -c --watch",
+    "workflow:ci": "act push --action-offline-mode --container-architecture linux/amd64 -P ubuntu-latest=node:latest"
   },
   "dependencies": {
     "@ai-sdk/openai": "^0.0.70",
@@ -91,6 +92,6 @@
     "yaml-eslint-parser": "^1.2.3"
   },
   "engines": {
-    "node": ">= 18"
+    "node": ">= 22"
   }
 }
