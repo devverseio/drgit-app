@@ -7,7 +7,7 @@ export class CommentService {
 
   createComment(
     context: Context<'pull_request'>,
-    comment: string
+    body: string
   ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
     const {
       octokit,
@@ -18,13 +18,13 @@ export class CommentService {
       owner: repository.owner.login,
       repo: repository.name,
       issue_number: pull_request.number,
-      body: comment
+      body
     });
   }
 
   createReview(
     context: Context<'pull_request'>,
-    comment: string,
+    body: string,
     path: string,
     position: number
   ): Promise<RestEndpointMethodTypes['pulls']['createReviewComment']['response']> {
@@ -37,7 +37,7 @@ export class CommentService {
       owner: repository.owner.login,
       repo: repository.name,
       pull_number: pull_request.number,
-      body: comment,
+      body,
       path,
       position,
       commit_id: pull_request.head.sha
