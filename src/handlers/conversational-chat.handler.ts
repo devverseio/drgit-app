@@ -20,9 +20,9 @@ export class ConversationalChatHandler {
     const { comment } = context.payload;
 
     // TODO Figure out how to get the bot name
-    const botName = 'dr-github-pro[bot]';
+    const app = await context.octokit.apps.getAuthenticated();
 
-    if (comment.in_reply_to_id && comment.user.login !== botName) {
+    if (comment.in_reply_to_id && comment.user.node_id !== app.data.node_id) {
       console.log('New Comment:', comment);
       console.log('Pull Number:', context.payload.pull_request.number, 'Comment ID:', comment.id);
       console.log('USER: ', comment.user);
