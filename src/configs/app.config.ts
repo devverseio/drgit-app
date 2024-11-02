@@ -7,6 +7,7 @@ export const appConfig = {
 
   github: {
     labelName: 'dr-github',
-    configFileName: 'dr-github.json'
+    configFileName: 'dr-github.json',
+    botname: 'dr-github-pro[bot]'
   }
 };

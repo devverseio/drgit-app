@@ -2,6 +2,6 @@
 - **Error Name**: {{name}}
 - **Message**: {{message}}
 - **Stack Trace**:
-\`\`\`
+```
 {{stack}}
-\`\`\`
+```

@@ -8,6 +8,7 @@ public: true
 
 default_events:
   - pull_request
+  - pull_request_review_comment
 
 default_permissions:
   actions: read
