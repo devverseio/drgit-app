@@ -22,7 +22,7 @@ export class ConversationalChatHandler {
     const app = await context.octokit.apps.getAuthenticated();
     // const botname = app.data.slug + '[bot]'; // TODO: This should be used to check if the comment is from the bot
 
-    if (!config.autoReply && !comment.body.startsWith('@dr-github-pro')) {
+    if (!config.autoReply && !comment.body.match(/@dr-github-pro/g)) {
       return;
     }
 
