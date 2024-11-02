@@ -1,4 +1,5 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
+import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 
 export class CommentService {
@@ -34,6 +35,23 @@ export class CommentService {
       path,
       position,
       commit_id: payload.pull_request.head.sha
+    });
+  }
+
+  async createReplyForReview(
+    context: Context<'pull_request_review_comment'>,
+    body: string,
+    comment: PullRequestReviewComment
+  ): Promise<RestEndpointMethodTypes['pulls']['createReplyForReviewComment']['response']> {
+    const { octokit, payload } = context;
+    const { id } = comment;
+
+    return octokit.pulls.createReplyForReviewComment({
+      owner: payload.repository.owner.login,
+      repo: payload.repository.name,
+      pull_number: payload.pull_request.number,
+      comment_id: id,
+      body
     });
   }
 }
