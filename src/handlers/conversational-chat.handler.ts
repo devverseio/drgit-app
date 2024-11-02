@@ -19,7 +19,6 @@ export class ConversationalChatHandler {
 
     const { comment } = context.payload;
 
-    // TODO Figure out how to get the bot name
     const app = await context.octokit.apps.getAuthenticated();
 
     if (comment.in_reply_to_id && comment.user.node_id !== app.data.node_id) {
