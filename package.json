@@ -19,7 +19,7 @@
     }
   ],
   "sideEffects": [
-    "src/templates/*.md"
+    "src/templates/**/*.md"
   ],
   "type": "module",
   "exports": {

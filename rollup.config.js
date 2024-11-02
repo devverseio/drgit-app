@@ -21,7 +21,7 @@ export default {
       entries: [
         { find: '~', replacement: path.resolve('src') }]
     }),
-    string({ include: 'src/templates/*.md' }),
+    string({ include: 'src/templates/**/*.md' }),
     resolve(),
     commonjs(),
     typescript({

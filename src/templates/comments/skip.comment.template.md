@@ -8,8 +8,8 @@ If you have not configured the `{{configFileName}}`, the system defaults to the 
 
 ```json
 {
-"branches": [], // No branches specified
-"run": "branches"
+  "branches": [], // No branches specified
+  "run": "branches"
 }
 ```
 
