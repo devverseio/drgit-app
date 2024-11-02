@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { Context } from 'probot';
 import { TemplateReplacement } from '~common/types';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { replyForReviewComment } from '~templates';
+import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
 
 export class ConversationalChatHandler {
   constructor(
@@ -22,30 +22,24 @@ export class ConversationalChatHandler {
     const app = await context.octokit.apps.getAuthenticated();
 
     if (comment.in_reply_to_id && comment.user.node_id !== app.data.node_id) {
-      console.log('New Comment:', comment);
-      console.log('Pull Number:', context.payload.pull_request.number, 'Comment ID:', comment.id);
-      console.log('USER: ', comment.user);
-
       const parentComment = await context.octokit.pulls.getReviewComment({
         owner: context.payload.repository.owner.login,
         repo: context.payload.repository.name,
         comment_id: comment.in_reply_to_id
       });
 
-      console.log('Parent Comment Body:', parentComment.data.body);
+      const systemReplacement: TemplateReplacement = { body: parentComment.data.body };
+      const system = this.templateService.render(replyForReviewSystem, systemReplacement);
+
+      const promptReplacement: TemplateReplacement = { username: comment.user.login, body: comment.body };
+      const prompt = this.templateService.render(replyForReviewPrompt, promptReplacement);
 
       const openAiProvider = this.openAiService.createProvider(apiKey);
       const replyMessage = await generateText({
         // topP: appConfig.openAi.topP,
-        system: `This is Dr. GitHub's Conversational Chat with you. Ask whatever you want regarding the context given by Dr. GitHub: 
-        ${parentComment.data.body}
-        
-        output format(reply in proper markdown format):
-        @<username>,
-        <message>
-        `,
+        system,
         model: openAiProvider(config.openAiModel),
-        prompt: `username:${comment.user.login}, question by the user: ${comment.body}`
+        prompt
       });
 
       const replacement: TemplateReplacement = { response: replyMessage.text };
