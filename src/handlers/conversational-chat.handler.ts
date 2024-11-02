@@ -36,13 +36,13 @@ export class ConversationalChatHandler {
 
   private async shouldReply(context: Context<'pull_request_review_comment'>, config: Config): Promise<boolean> {
     const { comment } = context.payload;
-    const slug = await this.appService.getAppSlug(context);
-
-    if (!this.mentionRegex && slug) {
-      this.mentionRegex = new RegExp(`@${slug}`, 'g');
+    if (!this.mentionRegex) {
+      const slug = await this.appService.getAppSlug(context);
+      if (slug) {
+        this.mentionRegex = new RegExp(`@${slug}`, 'g');
+      }
     }
-
-    return config.autoReply || this.mentionRegex?.test(comment.body) || false;
+    return config.autoReply || !!this.mentionRegex?.test(comment.body);
   }
 
   private async generateReplyMessage(
@@ -66,9 +66,11 @@ export class ConversationalChatHandler {
     repository: Repository,
     commentId: number
   ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
+    const { owner, name } = repository;
+
     return context.octokit.pulls.getReviewComment({
-      owner: repository.owner.login,
-      repo: repository.name,
+      owner: owner.login,
+      repo: name,
       comment_id: commentId
     });
   }
