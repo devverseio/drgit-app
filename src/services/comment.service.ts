@@ -9,12 +9,15 @@ export class CommentService {
     context: Context<'pull_request'>,
     comment: string
   ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const { octokit, payload } = context;
+    const {
+      octokit,
+      payload: { repository, pull_request }
+    } = context;
 
     return octokit.issues.createComment({
-      owner: payload.repository.owner.login,
-      repo: payload.repository.name,
-      issue_number: payload.pull_request.number,
+      owner: repository.owner.login,
+      repo: repository.name,
+      issue_number: pull_request.number,
       body: comment
     });
   }
@@ -25,16 +28,19 @@ export class CommentService {
     path: string,
     position: number
   ): Promise<RestEndpointMethodTypes['pulls']['createReviewComment']['response']> {
-    const { octokit, payload } = context;
+    const {
+      octokit,
+      payload: { repository, pull_request }
+    } = context;
 
     return octokit.pulls.createReviewComment({
-      owner: payload.repository.owner.login,
-      repo: payload.repository.name,
-      pull_number: payload.pull_request.number,
+      owner: repository.owner.login,
+      repo: repository.name,
+      pull_number: pull_request.number,
       body: comment,
       path,
       position,
-      commit_id: payload.pull_request.head.sha
+      commit_id: pull_request.head.sha
     });
   }
 
@@ -43,13 +49,16 @@ export class CommentService {
     body: string,
     comment: PullRequestReviewComment
   ): Promise<RestEndpointMethodTypes['pulls']['createReplyForReviewComment']['response']> {
-    const { octokit, payload } = context;
+    const {
+      octokit,
+      payload: { repository, pull_request }
+    } = context;
     const { id } = comment;
 
     return octokit.pulls.createReplyForReviewComment({
-      owner: payload.repository.owner.login,
-      repo: payload.repository.name,
-      pull_number: payload.pull_request.number,
+      owner: repository.owner.login,
+      repo: repository.name,
+      pull_number: pull_request.number,
       comment_id: id,
       body
     });
