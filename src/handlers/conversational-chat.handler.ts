@@ -1,7 +1,7 @@
 import { Context } from 'probot';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
-export class CodeReviewHandler {
+export class ConversationalChatHandler {
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
