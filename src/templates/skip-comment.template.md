@@ -1,4 +1,3 @@
-export const skipCommentTemplate = `
 Hello there 👋,
 
 Dr. GitHub has skipped the processing of your pull request \`{{branchName}}\` due to the following configuration settings:
@@ -22,4 +21,3 @@ If you need further assistance, feel free to reach out!
 
 Best regards,  
 Dr. GitHub
-`;

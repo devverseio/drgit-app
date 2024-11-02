@@ -1,10 +1,11 @@
 import alias from '@rollup/plugin-alias';
 import commonjs from '@rollup/plugin-commonjs';
 import resolve from '@rollup/plugin-node-resolve';
-import typescript from '@rollup/plugin-typescript';
 import path from 'path';
 import del from 'rollup-plugin-delete';
+import { string } from 'rollup-plugin-string';
 import { terser } from 'rollup-plugin-terser';
+import typescript from 'rollup-plugin-typescript2';
 import { visualizer } from 'rollup-plugin-visualizer';
 
 export default {
@@ -20,6 +21,7 @@ export default {
       entries: [
         { find: '~', replacement: path.resolve('src') }]
     }),
+    string({ include: 'src/templates/*.md' }),
     resolve(),
     commonjs(),
     typescript({

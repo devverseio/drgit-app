@@ -9,4 +9,8 @@ export class InternalError extends Error {
 
     Error.captureStackTrace(this, this.constructor);
   }
+
+  toString(): string {
+    return `${this.name}: ${this.message}`;
+  }
 }

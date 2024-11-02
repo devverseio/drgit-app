@@ -45,6 +45,14 @@ Start the app using:
 bun start
 ```
 
+### 4. Development mode
+
+For development, you can use the following command. This will build the app, run Probot, and start the server, providing a smooth development experience:
+
+```bash
+bun dev
+```
+
 ---
 
 ## 🐳 Docker Setup
@@ -53,7 +61,7 @@ You can also run Dr. GitHub Pro using Docker. Follow these instructions:
 
 ### 1. Build the Container
 
-Ask for environment variables and put them inside `.env` file then run this command:
+Ask for environment variables and put them inside the `.env` file, then run this command:
 
 ```bash
 docker compose up --build -d
