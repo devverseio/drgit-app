@@ -7,7 +7,7 @@ import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement 
 import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   codeReviewPromptTemplate,
@@ -22,7 +22,8 @@ export class CodeReviewHandler {
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
-    private openAiService: OpenAiService
+    private openAiService: OpenAiService,
+    private appService: AppService
   ) {}
 
   async handle(context: Context<'pull_request'>): Promise<void> {
@@ -36,8 +37,13 @@ export class CodeReviewHandler {
         return;
       }
 
-      if (this.shouldSkipProcessing(config, context)) {
-        await this.commentService.createComment(context, this.makeSkipComment(context));
+      const shouldSkipProcess = await this.shouldSkipProcess(context, config);
+
+      if (shouldSkipProcess) {
+        const body = await this.makeSkipComment(context);
+
+        await this.commentService.createComment(context, body);
+
         return;
       }
 
@@ -179,17 +185,19 @@ export class CodeReviewHandler {
     );
   }
 
-  private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
+  private async shouldSkipProcess(context: Context<'pull_request'>, config: Config): Promise<boolean> {
     const { labels } = context.payload.pull_request;
+    const shouldSkipForLabels = await this.shouldSkipForLabels(context, config, labels);
 
-    return this.shouldSkipOnBranches(config, context) || this.shouldSkipOnLabel(config, labels);
+    return this.shouldSkipForBranches(config, context) || shouldSkipForLabels;
   }
 
-  private shouldSkipOnLabel(config: Config, labels: Label[]): boolean {
-    return config.run === 'labels' && !labels.some((label) => label.name === appConfig.github.labelName);
+  private async shouldSkipForLabels(context: Context, config: Config, labels: Label[]): Promise<boolean> {
+    const slug = await this.appService.getAppSlug(context);
+    return config.run === 'labels' && !labels.some((label) => label.name === slug);
   }
 
-  private shouldSkipOnBranches(config: Config, context: Context<'pull_request'>): boolean {
+  private shouldSkipForBranches(config: Config, context: Context<'pull_request'>): boolean {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
@@ -197,11 +205,11 @@ export class CodeReviewHandler {
     );
   }
 
-  private makeSkipComment(context: Context<'pull_request'>): string {
+  private async makeSkipComment(context: Context<'pull_request'>): Promise<string> {
     const replacement: TemplateReplacement = {
       branchName: context.payload.pull_request.head.ref,
       configFileName: appConfig.github.configFileName,
-      drGitHubLabelName: appConfig.github.labelName
+      drGitHubLabelName: await this.appService.getAppSlug(context)
     };
 
     return this.templateService.render(skipCommentTemplate, replacement);

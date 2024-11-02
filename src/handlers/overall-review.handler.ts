@@ -1,5 +1,6 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
+import { Label } from '@octokit/webhooks-types';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
@@ -7,7 +8,7 @@ import { Config, FileItem, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, calculateTokens, generateMarkdown, getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
@@ -20,7 +21,8 @@ export class OverallReviewHandler {
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
-    private openAiService: OpenAiService
+    private openAiService: OpenAiService,
+    private appService: AppService
   ) {}
 
   async handle(context: Context): Promise<void> {
@@ -34,8 +36,13 @@ export class OverallReviewHandler {
         return;
       }
 
-      if (this.shouldSkipProcessing(config, context)) {
-        await this.commentService.createComment(context, this.makeSkipComment(context));
+      const shouldSkipProcess = await this.shouldSkipProcess(context, config);
+
+      if (shouldSkipProcess) {
+        const body = await this.makeSkipComment(context);
+
+        await this.commentService.createComment(context, body);
+
         return;
       }
 
@@ -61,17 +68,20 @@ export class OverallReviewHandler {
     );
   }
 
-  private shouldSkipProcessing(config: Config, context: Context<'pull_request'>): boolean {
+  private async shouldSkipProcess(context: Context<'pull_request'>, config: Config): Promise<boolean> {
     const { labels } = context.payload.pull_request;
-    const drGitHubLabelExists = labels.some((label) => label.name === appConfig.github.labelName);
+    const shouldSkipForLabels = await this.shouldSkipForLabels(context, config, labels);
 
-    const isBranchSkipping = this.shouldSkipOnBranches(config, context);
-    const isLabelSkipping = config.run === 'labels' && !drGitHubLabelExists;
-
-    return isBranchSkipping || isLabelSkipping;
+    return this.shouldSkipForBranches(config, context) || shouldSkipForLabels;
   }
 
-  private shouldSkipOnBranches(config: Config, context: Context<'pull_request'>): boolean {
+  private async shouldSkipForLabels(context: Context, config: Config, labels: Label[]): Promise<boolean> {
+    const slug = await this.appService.getAppSlug(context);
+
+    return config.run === 'labels' && !labels.some((label) => label.name === slug);
+  }
+
+  private shouldSkipForBranches(config: Config, context: Context<'pull_request'>): boolean {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
@@ -155,11 +165,11 @@ export class OverallReviewHandler {
     };
   }
 
-  private makeSkipComment(context: Context<'pull_request'>): string {
+  private async makeSkipComment(context: Context<'pull_request'>): Promise<string> {
     const replacement: TemplateReplacement = {
       branchName: context.payload.pull_request.head.ref,
       configFileName: appConfig.github.configFileName,
-      drGitHubLabelName: appConfig.github.labelName
+      drGitHubLabelName: await this.appService.getAppSlug(context)
     };
 
     return this.templateService.render(skipCommentTemplate, replacement);

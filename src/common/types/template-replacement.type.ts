@@ -1,1 +1,1 @@
-export type TemplateReplacement = Record<string, string>;
+export type TemplateReplacement = Record<string, string | undefined>;
