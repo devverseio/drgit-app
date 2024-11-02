@@ -37,9 +37,16 @@ export class ConversationalChatHandler {
 
       const openAiProvider = this.openAiService.createProvider(apiKey);
       const replyMessage = await generateText({
-        system: 'github',
+        // topP: appConfig.openAi.topP,
+        system: `This is Dr. GitHub's Conversational Chat with you. Ask whatever you want regarding the context given by Dr. GitHub: 
+        ${parentComment.data.body}
+        
+        output format(reply in proper markdown format):
+        @<username>,
+        <message>
+        `,
         model: openAiProvider(config.openAiModel),
-        prompt: parentComment.data.body
+        prompt: `username:${comment.user.login}, question by the user: ${comment.body}`
       });
 
       const replacement: TemplateReplacement = { response: replyMessage.text };
