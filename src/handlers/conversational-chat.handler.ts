@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { TemplateReplacement } from '~common/types';
+import { appConfig } from '~configs';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
 
@@ -18,10 +19,14 @@ export class ConversationalChatHandler {
       this.configService.getConfig(context)]);
 
     const { comment } = context.payload;
-
     const app = await context.octokit.apps.getAuthenticated();
+    // const botname = app.data.slug + '[bot]'; // TODO: This should be used to check if the comment is from the bot
 
-    if (comment.in_reply_to_id && comment.user.node_id !== app.data.node_id) {
+    if (!config.autoReply && !comment.body.startsWith('@dr-github-pro')) {
+      return;
+    }
+
+    if (comment.in_reply_to_id && comment.user.login !== appConfig.github.botname) {
       const parentComment = await context.octokit.pulls.getReviewComment({
         owner: context.payload.repository.owner.login,
         repo: context.payload.repository.name,
