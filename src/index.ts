@@ -24,9 +24,7 @@ export default (app: Probot): void => {
       'pull_request.labeled'
 
     ],
-    async (context) => {
-      await codeReviewHandler.handle(context);
-    }
+    (context) => codeReviewHandler.handle(context)
   );
 
   const conversationalChatHandler = new ConversationalChatHandler(
@@ -37,7 +35,7 @@ export default (app: Probot): void => {
     appService
   );
 
-  app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], async (context) => {
-    await conversationalChatHandler.handle(context);
-  });
+  app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], (context) =>
+    conversationalChatHandler.handle(context)
+  );
 };

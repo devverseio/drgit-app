@@ -36,12 +36,14 @@ export class ConversationalChatHandler {
 
   private async shouldReply(context: Context<'pull_request_review_comment'>, config: Config): Promise<boolean> {
     const { comment } = context.payload;
+
     if (!this.mentionRegex) {
       const slug = await this.appService.getAppSlug(context);
       if (slug) {
         this.mentionRegex = new RegExp(`@${slug}`, 'g');
       }
     }
+
     return config.autoReply || !!this.mentionRegex?.test(comment.body);
   }
 
@@ -58,6 +60,7 @@ export class ConversationalChatHandler {
     }
 
     const parentComment = await this.fetchComment(context, repository, comment.in_reply_to_id);
+
     return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
   }
 
