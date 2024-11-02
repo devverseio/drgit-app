@@ -205,7 +205,6 @@ export class CodeReviewHandler {
     diff: string,
     model: SupportedOpenAiModel,
     openAiProvider: OpenAIProvider
-    // conventions?: string
   ): Promise<string> {
     const contentTokens = calculateContentTokens(content + ' ' + this.cleanDiffString(diff), model);
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };

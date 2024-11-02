@@ -1,16 +1,20 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
+import { PullRequestReviewComment, Repository } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { TemplateReplacement } from '~common/types';
-import { appConfig } from '~configs';
-import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { Config, TemplateReplacement } from '~common/types';
+import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
 
 export class ConversationalChatHandler {
+  private mentionRegex?: RegExp;
+
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
-    private openAiService: OpenAiService
+    private openAiService: OpenAiService,
+    private appService: AppService
   ) {}
 
   async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
@@ -18,40 +22,75 @@ export class ConversationalChatHandler {
       this.configService.getApiKey(context),
       this.configService.getConfig(context)]);
 
-    const { comment } = context.payload;
-    const app = await context.octokit.apps.getAuthenticated();
-    // const botname = app.data.slug + '[bot]'; // TODO: This should be used to check if the comment is from the bot
+    const shouldReply = await this.shouldReply(context, config);
 
-    if (!config.autoReply && !comment.body.match(/@dr-github-pro/g)) {
+    if (!shouldReply) {
       return;
     }
 
-    if (comment.in_reply_to_id && comment.user.login !== appConfig.github.botname) {
-      const parentComment = await context.octokit.pulls.getReviewComment({
-        owner: context.payload.repository.owner.login,
-        repo: context.payload.repository.name,
-        comment_id: comment.in_reply_to_id
-      });
-
-      const systemReplacement: TemplateReplacement = { body: parentComment.data.body };
-      const system = this.templateService.render(replyForReviewSystem, systemReplacement);
-
-      const promptReplacement: TemplateReplacement = { username: comment.user.login, body: comment.body };
-      const prompt = this.templateService.render(replyForReviewPrompt, promptReplacement);
-
-      const openAiProvider = this.openAiService.createProvider(apiKey);
-      const replyMessage = await generateText({
-        // topP: appConfig.openAi.topP,
-        system,
-        model: openAiProvider(config.openAiModel),
-        prompt
-      });
-
-      const replacement: TemplateReplacement = { response: replyMessage.text };
-
-      const body = this.templateService.render(replyForReviewComment, replacement);
-
-      await this.commentService.createReplyForReview(context, body, comment);
+    const replyMessage = await this.generateReplyMessage(context, apiKey, config.openAiModel);
+    if (replyMessage) {
+      await this.commentService.createReplyForReview(context, replyMessage, context.payload.comment);
     }
+  }
+
+  private async shouldReply(context: Context<'pull_request_review_comment'>, config: Config): Promise<boolean> {
+    const { comment } = context.payload;
+    const slug = await this.appService.getAppSlug(context);
+
+    if (!this.mentionRegex && slug) {
+      this.mentionRegex = new RegExp(`@${slug}`, 'g');
+    }
+
+    return config.autoReply || this.mentionRegex?.test(comment.body) || false;
+  }
+
+  private async generateReplyMessage(
+    context: Context<'pull_request_review_comment'>,
+    apiKey: string,
+    model: string
+  ): Promise<string | null> {
+    const { comment, repository } = context.payload;
+    const appNodeId = await this.appService.getAppNodeId(context);
+
+    if (!comment.in_reply_to_id || comment.user.node_id === appNodeId) {
+      return null;
+    }
+
+    const parentComment = await this.fetchComment(context, repository, comment.in_reply_to_id);
+    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
+  }
+
+  private async fetchComment(
+    context: Context<'pull_request_review_comment'>,
+    repository: Repository,
+    commentId: number
+  ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
+    return context.octokit.pulls.getReviewComment({
+      owner: repository.owner.login,
+      repo: repository.name,
+      comment_id: commentId
+    });
+  }
+
+  private async buildReplyContent(
+    apiKey: string,
+    model: string,
+    parentCommentBody: string,
+    comment: PullRequestReviewComment
+  ): Promise<string> {
+    const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
+      system: { body: parentCommentBody },
+      prompt: { username: comment.user.login, body: comment.body }
+    };
+
+    const openAiProvider = this.openAiService.createProvider(apiKey);
+    const replyMessage = await generateText({
+      system: this.templateService.render(replyForReviewSystem, replacements.system),
+      model: openAiProvider(model),
+      prompt: this.templateService.render(replyForReviewPrompt, replacements.prompt)
+    });
+
+    return this.templateService.render(replyForReviewComment, { response: replyMessage.text });
   }
 }

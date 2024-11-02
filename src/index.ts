@@ -1,14 +1,8 @@
 import { Probot } from 'probot';
 import { CodeReviewHandler, ConversationalChatHandler } from '~handlers';
-import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
 export default (app: Probot): void => {
-  const commentService = new CommentService();
-  const configService = new ConfigService();
-  const templateService = new TemplateService();
-  const openAiService = new OpenAiService();
-  const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService, openAiService);
-
   app.on(
     [
       'pull_request.opened',
@@ -18,6 +12,12 @@ export default (app: Probot): void => {
 
     ],
     async (context) => {
+      const commentService = new CommentService();
+      const configService = new ConfigService();
+      const templateService = new TemplateService();
+      const openAiService = new OpenAiService();
+      const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService, openAiService);
+
       await codeReviewHandler.handle(context);
     }
   );
@@ -27,11 +27,13 @@ export default (app: Probot): void => {
     const configService = new ConfigService();
     const templateService = new TemplateService();
     const openAiService = new OpenAiService();
+    const appService = new AppService();
     const codeReviewHandler = new ConversationalChatHandler(
       commentService,
       configService,
       templateService,
-      openAiService
+      openAiService,
+      appService
     );
 
     await codeReviewHandler.handle(context);
