@@ -218,6 +218,7 @@ export class CodeReviewHandler {
         topP: appConfig.openAi.topP,
         system,
         prompt: prompt
+        // messages: []
       });
 
       return result.text;

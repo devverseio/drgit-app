@@ -1,3 +1,5 @@
+import { createOpenAI } from '@ai-sdk/openai';
+import { generateText } from 'ai';
 import { Probot } from 'probot';
 import { CodeReviewHandler } from '~handlers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
@@ -52,7 +54,22 @@ export default (app: Probot): void => {
       console.log('Pull Number:', context.payload.pull_request.number, 'Comment ID:', newComment.id);
       console.log('USER: ', newComment.user);
 
-      const replyMessage = 'Thank you for your response! Your feedback is valuable.';
+      const parentComment = await context.octokit.pulls.getReviewComment({
+        owner: context.payload.repository.owner.login,
+        repo: context.payload.repository.name,
+        comment_id: newComment.in_reply_to_id
+      });
+
+      console.log('Parent Comment Body:', parentComment.data.body);
+      const openAiModel = createOpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+        compatibility: 'strict'
+      })
+      const replyMessage = await generateText({
+        system: 'github',
+        model: ,
+        prompt: parentComment.data.body
+      });
 
       await context.octokit.pulls.createReplyForReviewComment({
         owner: context.payload.repository.owner.login,
