@@ -77,16 +77,24 @@ For more details, check out our [Contributing Guide](CONTRIBUTING.md).
 
 ---
 
+## 🤝 Contributing
+
+We welcome contributions! If you have suggestions for improvements or wish to report a bug, please open an issue. Contributions of all kinds are valued.
+
+For more information, check out our [Contributing Guide](CONTRIBUTING.md).
+
+---
+
 ## 📜 License
 
-This repository is **not licensed**. You may not use, copy, modify, or distribute this code without my explicit permission.
+This repository is **not licensed**. You may not use, copy, modify, or distribute this code without explicit permission.
 
 ---
 
 ## 💬 Support
 
-If you have any questions or need further assistance, feel free to open an issue or reach out to us!
+If you have questions or need help, please feel free to open an issue or reach out!
 
 ---
 
-Thank you for using Dr. GitHub! We hope it enhances your coding experience. Happy coding! 🎉
+Thank you for developing Dr. GitHub!
