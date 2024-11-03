@@ -10,8 +10,6 @@ COPY . .
 
 RUN bun run build
 
-ENV NODE_ENV=production
-
 RUN useradd --create-home --shell /bin/bash appuser \
     && chown -R appuser /usr/src/app
 
