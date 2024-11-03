@@ -1,12 +1,12 @@
 {
-  "name": "dr-github",
+  "name": "drgithub",
   "version": "1.0.0",
   "private": true,
   "description": "Dr. GitHub is an advanced tool designed to analyze and review your Pull Requests",
   "keywords": [
-    "dr-github"
+    "drgithub"
   ],
-  "homepage": "https://github.com/devverse-io/dr-github-pro",
+  "homepage": "https://github.com/devverseio/drgithub",
   "license": "UNLICENSED",
   "author": {
     "name": "Chinmaya Sa",
