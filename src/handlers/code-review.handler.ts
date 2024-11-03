@@ -18,6 +18,8 @@ import {
 } from '~templates';
 
 export class CodeReviewHandler {
+  private context!: Context<'pull_request'>;
+
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
@@ -27,28 +29,30 @@ export class CodeReviewHandler {
   ) {}
 
   async handle(context: Context<'pull_request'>): Promise<void> {
+    this.context = context;
+
     try {
       const [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
+        this.configService.getApiKey(this.context),
+        this.configService.getConfig(this.context)]);
 
       if (!apiKey) {
-        await this.createApiKeyMissingComment(context);
+        await this.createApiKeyMissingComment(this.context);
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(context, config);
+      const shouldSkipProcess = await this.shouldSkipProcess(config);
 
       if (shouldSkipProcess) {
-        const body = await this.makeSkipComment(context);
+        const body = await this.makeSkipComment();
 
-        await this.commentService.createComment(context, body);
+        await this.commentService.createComment(this.context, body);
 
         return;
       }
 
-      const fileContents = await getPullRequestFilesContent(context);
-      const diffPositions = await this.getDiffPositions(context);
+      const fileContents = await getPullRequestFilesContent(this.context);
+      const diffPositions = await this.getDiffPositions();
       const openAiProvider = this.openAiService.createProvider(apiKey);
 
       await Promise.all(
@@ -65,7 +69,7 @@ export class CodeReviewHandler {
                   openAiProvider
                 );
 
-                return this.commentService.createReview(context, result, file.name, diff.endDiffPosition);
+                return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
               })
             );
           }
@@ -74,16 +78,16 @@ export class CodeReviewHandler {
         })
       );
     } catch (error) {
-      this.handleError(error, context);
+      this.handleError(error);
     }
   }
 
-  private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
-    const { owner, repo } = context.repo();
-    const pullRequestNumber = context.payload.pull_request.number;
+  private async getDiffPositions(): Promise<DiffPosition[]> {
+    const { owner, repo } = this.context.repo();
+    const pullRequestNumber = this.context.payload.pull_request.number;
 
     try {
-      const files = await context.octokit.pulls.listFiles({
+      const files = await this.context.octokit.pulls.listFiles({
         owner,
         repo,
         pull_number: pullRequestNumber
@@ -186,31 +190,31 @@ export class CodeReviewHandler {
     );
   }
 
-  private async shouldSkipProcess(context: Context<'pull_request'>, config: Config): Promise<boolean> {
-    const { labels } = context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(context, config, labels);
+  private async shouldSkipProcess(config: Config): Promise<boolean> {
+    const { labels } = this.context.payload.pull_request;
+    const shouldSkipForLabels = await this.shouldSkipForLabels(config, labels);
 
-    return this.shouldSkipForBranches(config, context) || shouldSkipForLabels;
+    return this.shouldSkipForBranches(config) || shouldSkipForLabels;
   }
 
-  private async shouldSkipForLabels(context: Context, config: Config, labels: Label[]): Promise<boolean> {
-    const slug = await this.appService.getAppSlug(context);
+  private async shouldSkipForLabels(config: Config, labels: Label[]): Promise<boolean> {
+    const slug = await this.appService.getAppSlug(this.context);
     return config.run === 'labels' && !labels.some((label) => label.name === slug);
   }
 
-  private shouldSkipForBranches(config: Config, context: Context<'pull_request'>): boolean {
+  private shouldSkipForBranches(config: Config): boolean {
     return (
       config.run === 'branches' &&
       !!config.branches?.length &&
-      !config.branches.some((branch) => new RegExp(branch).test(context.payload.pull_request.head.ref))
+      !config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
     );
   }
 
-  private async makeSkipComment(context: Context<'pull_request'>): Promise<string> {
+  private async makeSkipComment(): Promise<string> {
     const replacement: TemplateReplacement = {
-      branchName: context.payload.pull_request.head.ref,
+      branchName: this.context.payload.pull_request.head.ref,
       configFileName: appConfig.github.configFileName,
-      drGitHubLabelName: await this.appService.getAppSlug(context)
+      drGitHubLabelName: await this.appService.getAppSlug(this.context)
     };
 
     return this.templateService.render(skipCommentTemplate, replacement);
@@ -245,7 +249,7 @@ export class CodeReviewHandler {
     return input.replace(/^'|\+$/g, '').trim();
   }
 
-  private async handleError(error: unknown, context: Context): Promise<void> {
+  private async handleError(error: unknown): Promise<void> {
     if (error instanceof Error) {
       const replacement: TemplateReplacement = {
         name: error.name,
@@ -253,11 +257,11 @@ export class CodeReviewHandler {
         stack: error.stack || 'No stack trace available'
       };
       await this.commentService.createComment(
-        context,
+        this.context,
         this.templateService.render(richErrorOccurredCommentTemplate, replacement)
       );
     } else {
-      await this.commentService.createComment(context, this.templateService.render(errorOccurredCommentTemplate));
+      await this.commentService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
     }
   }
 }

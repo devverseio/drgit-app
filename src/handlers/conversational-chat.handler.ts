@@ -8,6 +8,7 @@ import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } fro
 
 export class ConversationalChatHandler {
   private mentionRegex?: RegExp;
+  private context!: Context<'pull_request_review_comment'>;
 
   constructor(
     private commentService: CommentService,
@@ -18,27 +19,29 @@ export class ConversationalChatHandler {
   ) {}
 
   async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
-    const [apiKey, config] = await Promise.all([
-      this.configService.getApiKey(context),
-      this.configService.getConfig(context)]);
+    this.context = context;
 
-    const shouldReply = await this.shouldReply(context, config);
+    const [apiKey, config] = await Promise.all([
+      this.configService.getApiKey(this.context),
+      this.configService.getConfig(this.context)]);
+
+    const shouldReply = await this.shouldReply(config);
 
     if (!shouldReply) {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(context, apiKey, config.openAiModel);
+    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel);
     if (replyMessage) {
-      await this.commentService.createReplyForReview(context, replyMessage, context.payload.comment);
+      await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }
   }
 
-  private async shouldReply(context: Context<'pull_request_review_comment'>, config: Config): Promise<boolean> {
-    const { comment } = context.payload;
+  private async shouldReply(config: Config): Promise<boolean> {
+    const { comment } = this.context.payload;
 
     if (!this.mentionRegex) {
-      const slug = await this.appService.getAppSlug(context);
+      const slug = await this.appService.getAppSlug(this.context);
 
       if (slug) {
         this.mentionRegex = new RegExp(`@${slug}`, 'g');
@@ -48,31 +51,26 @@ export class ConversationalChatHandler {
     return config.autoReply || !!this.mentionRegex?.test(comment.body);
   }
 
-  private async generateReplyMessage(
-    context: Context<'pull_request_review_comment'>,
-    apiKey: string,
-    model: string
-  ): Promise<string | null> {
-    const { comment, repository } = context.payload;
-    const appNodeId = await this.appService.getAppNodeId(context);
+  private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
+    const { comment, repository } = this.context.payload;
+    const appNodeId = await this.appService.getAppNodeId(this.context);
 
     if (!comment.in_reply_to_id || comment.user.node_id === appNodeId) {
       return null;
     }
 
-    const parentComment = await this.fetchComment(context, repository, comment.in_reply_to_id);
+    const parentComment = await this.fetchComment(repository, comment.in_reply_to_id);
 
     return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
   }
 
   private async fetchComment(
-    context: Context<'pull_request_review_comment'>,
     repository: Repository,
     commentId: number
   ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
     const { owner, name } = repository;
 
-    return context.octokit.pulls.getReviewComment({
+    return this.context.octokit.pulls.getReviewComment({
       owner: owner.login,
       repo: name,
       comment_id: commentId
