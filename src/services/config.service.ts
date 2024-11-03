@@ -40,7 +40,7 @@ export class ConfigService {
     }
   }
 
-  private validateUserConfig(userConfig: Config): boolean {
+  private validateUserConfig(_userConfig: Config): boolean {
     // TODO Validate user defined config file
 
     return true;

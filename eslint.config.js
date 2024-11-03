@@ -45,14 +45,23 @@ export default [
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['warn', { vars: 'all', args: 'after-used', ignoreRestSiblings: true }],
       'no-param-reassign': 'error',
       'class-methods-use-this': 'off',
       'no-underscore-dangle': 'error',
       'consistent-return': 'warn',
       'jsdoc/require-jsdoc': 'warn',
       'jsdoc/require-param': 'warn',
-      'jsdoc/require-returns': 'warn'
+      'jsdoc/require-returns': 'warn',
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        {
+          vars: 'all',
+          args: 'after-used',
+          ignoreRestSiblings: true,
+          varsIgnorePattern: '^_',
+          argsIgnorePattern: '^_'
+        }
+      ]
     }
   },
   {

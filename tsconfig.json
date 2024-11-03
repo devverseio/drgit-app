@@ -6,15 +6,15 @@
     "strict": true,
     "sourceMap": true,
     "strictNullChecks": true,
-    "plugins": [],
-    "typeRoots": ["types", "./node_modules/@types"],
-    "baseUrl": "./",
-    "paths": {
-      "~*": ["./src/*"]
-    },
+    "strictFunctionTypes": true,
     "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
     "noImplicitReturns": true,
-    "noImplicitAny": false,
+    "noImplicitAny": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
     "noEmitOnError": true,
     "esModuleInterop": true,
     "allowJs": false,
@@ -24,7 +24,12 @@
     "declaration": true,
     "declarationDir": "dist",
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "typeRoots": ["types", "./node_modules/@types"],
+    "baseUrl": "./",
+    "paths": {
+      "~*": ["./src/*"]
+    }
   },
   "exclude": [
     "node_modules",

@@ -10,7 +10,7 @@ export class InternalError extends Error {
     Error.captureStackTrace(this, this.constructor);
   }
 
-  toString(): string {
+  override toString(): string {
     return `${this.name}: ${this.message}`;
   }
 }
