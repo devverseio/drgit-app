@@ -39,6 +39,7 @@ export class ConversationalChatHandler {
 
     if (!this.mentionRegex) {
       const slug = await this.appService.getAppSlug(context);
+
       if (slug) {
         this.mentionRegex = new RegExp(`@${slug}`, 'g');
       }
