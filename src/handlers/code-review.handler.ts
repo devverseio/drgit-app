@@ -54,6 +54,7 @@ export class CodeReviewHandler {
       await Promise.all(
         fileContents.flatMap(async (file) => {
           const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
+
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
