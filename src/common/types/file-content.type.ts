@@ -1,4 +1,4 @@
-export type FileItem = {
+export type FileContent = {
   name: string;
   path: string;
   content: string;

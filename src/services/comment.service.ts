@@ -63,4 +63,22 @@ export class CommentService {
       body
     });
   }
+
+  async updateComment(
+    context: Context<'pull_request'>,
+    commentId: number,
+    body: string
+  ): Promise<RestEndpointMethodTypes['issues']['updateComment']['response']> {
+    const {
+      octokit,
+      payload: { repository }
+    } = context;
+
+    return octokit.issues.updateComment({
+      owner: repository.owner.login,
+      repo: repository.name,
+      comment_id: commentId,
+      body
+    });
+  }
 }

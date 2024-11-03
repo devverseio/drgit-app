@@ -1,4 +1,4 @@
-# 🌟 Dr. GitHub Pro
+# 🌟 Dr. GitHub
 
 > A powerful GitHub App built with [Probot](https://github.com/probot/probot) designed to enhance your development workflow by leveraging OpenAI to analyze and review your Pull Requests.
 
@@ -6,7 +6,7 @@
 
 ## 🚀 Overview
 
-Dr. GitHub Pro analyzes your code changes through branches and pull requests, linting the modified files or the entire source code. It provides insights on:
+Dr. GitHub analyzes your code changes through branches and pull requests, linting the modified files or the entire source code. It provides insights on:
 
 - 🐞 **Bugs**
 - 💡 **Improvements**
@@ -19,7 +19,7 @@ Harness the power of AI to ensure your code is clean, efficient, and secure!
 
 ## 🛠️ Setup
 
-To get started with Dr. GitHub Pro, follow these steps:
+To get started with Dr. GitHub, follow these steps:
 
 ### 1. Install Dependencies
 
@@ -57,7 +57,7 @@ bun dev
 
 ## 🐳 Docker Setup
 
-You can also run Dr. GitHub Pro using Docker. Follow these instructions:
+You can also run Dr. GitHub using Docker. Follow these instructions:
 
 ### 1. Build the Container
 
@@ -71,7 +71,7 @@ docker compose up --build -d
 
 ## 🤝 Contributing
 
-We welcome contributions to Dr. GitHub Pro! If you have suggestions for improvements or wish to report a bug, please open an issue. We value all forms of contributions.
+We welcome contributions to Dr. GitHub! If you have suggestions for improvements or wish to report a bug, please open an issue. We value all forms of contributions.
 
 For more details, check out our [Contributing Guide](CONTRIBUTING.md).
 
@@ -89,4 +89,4 @@ If you have any questions or need further assistance, feel free to open an issue
 
 ---
 
-Thank you for using Dr. GitHub Pro! We hope it enhances your coding experience. Happy coding! 🎉
+Thank you for using Dr. GitHub! We hope it enhances your coding experience. Happy coding! 🎉

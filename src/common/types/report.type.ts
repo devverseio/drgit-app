@@ -1,5 +1,5 @@
 export type Report = {
-  filename: string;
+  name: string;
   path: string;
   quality: number;
   issues: number;

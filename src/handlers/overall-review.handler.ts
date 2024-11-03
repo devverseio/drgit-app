@@ -4,10 +4,16 @@ import { Label } from '@octokit/webhooks-types';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { Config, FileItem, Report, TemplateReplacement } from '~common/types';
+import { Config, FileContent, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
-import { calculateContentTokens, calculateTokens, generateMarkdown, getPullRequestFilesContent } from '~helpers';
+import {
+  calculateContentTokens,
+  calculateTokens,
+  generateMarkdown,
+  getPullRequestFilesContent,
+  isTextContent
+} from '~helpers';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
@@ -91,14 +97,18 @@ export class OverallReviewHandler {
     );
   }
 
-  private async generateReport(content: FileItem[], config: Config, openAiProvider: OpenAIProvider): Promise<Report[]> {
+  private async generateReport(
+    fileContents: FileContent[],
+    config: Config,
+    openAiProvider: OpenAIProvider
+  ): Promise<Report[]> {
     try {
-      const tpm = calculateTokens(content, config.openAiModel);
+      const tpm = calculateTokens(fileContents, config.openAiModel);
       let tpmLength = 0;
 
-      const reportPromises: Promise<Report>[] = content
-        .filter((file) => !file.name.match(/\.(png|jpeg|ico)$/i)) // Filter out non-code files
-        .map(async (file) => {
+      const reportPromises = fileContents
+        .filter((file) => isTextContent(file.content))
+        .map<Promise<Report>>(async (file) => {
           const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
           tpmLength += contentTpm;
 
@@ -119,7 +129,7 @@ export class OverallReviewHandler {
               system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!config.conventions?.length ? `and also check the following conventions strictly: \n${config.conventions}` : ''}`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
-                filename: z.string().describe('The name of the file'),
+                name: z.string().describe('The name of the file'),
                 path: z.string().describe('The path of the file'),
                 quality: z.number().describe('The quality of the file in a scale of 1-10'),
                 issues: z.number().describe('The number of bugs in the file'),
@@ -155,10 +165,10 @@ export class OverallReviewHandler {
     }
   }
 
-  private makeSkippedLargeFileReport(file: FileItem): Report {
+  private makeSkippedLargeFileReport(fileContent: FileContent): Report {
     return {
-      filename: file.name,
-      path: file.path,
+      name: fileContent.name,
+      path: fileContent.path,
       quality: 0,
       issues: -1,
       issueTypes: ['skipped'],
