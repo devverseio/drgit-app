@@ -1,11 +1,11 @@
 import _ from 'lodash';
 import { encoding_for_model as encodeForModel, TiktokenModel } from 'tiktoken';
-import { Config, FileItem, Report } from '~common/types';
+import { Config, FileContent, Report } from '~common/types';
 
-export const calculateTokens = (contents: FileItem[], modelName: TiktokenModel): number => {
+export const calculateTokens = (fileContents: FileContent[], modelName: TiktokenModel): number => {
   const encoding = encodeForModel(modelName);
 
-  const tokens = contents.reduce<number>((acc, file) => {
+  const tokens = fileContents.reduce<number>((acc, file) => {
     const tokens = encoding.encode(file.content);
     return acc + tokens.length;
   }, 0);
@@ -32,9 +32,9 @@ export const generateMarkdown = (reports: Report[]): string => {
   const markdown = reports
     .map(
       (report) => `
-## ${report.filename}
+## ${report.name}
 
-**Path**: [${report.filename}](${report.path})
+**Path**: [${report.name}](${report.path})
 
 **Quality**: ${report.quality}
 

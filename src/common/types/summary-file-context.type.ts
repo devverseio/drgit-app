@@ -1,7 +1,5 @@
 export type SummaryFileContext = {
-  filename: string;
+  name: string;
   path: string;
   context: string;
 };
-
-export type Summary = string;

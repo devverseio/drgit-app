@@ -233,7 +233,7 @@ export class CodeReviewHandler {
     try {
       const result = await generateText({
         model: openAiProvider(model),
-        topP: appConfig.openAi.topP,
+        topP: appConfig.openAi.codeReviewTopP,
         system,
         prompt
       });

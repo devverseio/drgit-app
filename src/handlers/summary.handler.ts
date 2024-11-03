@@ -4,16 +4,18 @@ import { Label } from '@octokit/webhooks-types';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { Config, FileItem, Summary, SummaryFileContext, TemplateReplacement } from '~common/types';
+import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
-import { calculateContentTokens, calculateTokens, getPullRequestFilesContent } from '~helpers';
+import { calculateContentTokens, calculateTokens, getPullRequestFilesContent, isTextContent } from '~helpers';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate,
-  skipCommentTemplate
+  skipCommentTemplate,
+  summaryCommentTemplate,
+  summarySystemTemplate
 } from '~templates';
 
 export class SummaryHandler {
@@ -37,6 +39,7 @@ export class SummaryHandler {
 
       if (!apiKey) {
         await this.createApiKeyMissingComment();
+
         return;
       }
 
@@ -52,33 +55,30 @@ export class SummaryHandler {
 
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
-      const summaryContext = await this.generateFileContext(fileContents, config, openAiProvider);
-      const summary = await this.generateSummary(summaryContext, config, openAiProvider);
-      const existingCommentId = await this.findExistingSummaryCommentId(context);
+      const summaryFileContexts = await this.generateFileContexts(fileContents, config, openAiProvider);
+      const summary = await this.generateSummary(summaryFileContexts, config, openAiProvider);
+      const existingCommentId = await this.findExistingSummaryCommentId();
 
-      const summaryBody = `
-## Summary by Dr. GitHub
-${summary}
-
----
-Last updated at ${new Date().toString()}
-     `;
+      const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
+        summary,
+        updatedAt: new Date().toString()
+      });
 
       if (existingCommentId) {
-        await this.commentService.updateComment(context, existingCommentId, summaryBody);
+        await this.commentService.updateComment(context, existingCommentId, summaryCommentBody);
       } else {
-        await this.commentService.createComment(context, summaryBody);
+        await this.commentService.createComment(context, summaryCommentBody);
       }
     } catch (error) {
       this.handleError(error);
     }
   }
 
-  async findExistingSummaryCommentId(context: Context<'pull_request'>): Promise<number | null> {
+  private async findExistingSummaryCommentId(): Promise<number | undefined> {
     const {
       octokit,
       payload: { repository, pull_request }
-    } = context;
+    } = this.context;
 
     const { data: comments } = await octokit.issues.listComments({
       owner: repository.owner.login,
@@ -86,8 +86,10 @@ Last updated at ${new Date().toString()}
       issue_number: pull_request.number
     });
 
+    // FIX This should be handled automatically or use a better way to detect
     const summaryComment = comments.find((comment) => comment.body?.includes('## Summary by Dr. GitHub'));
-    return summaryComment ? summaryComment.id : null;
+
+    return summaryComment?.id;
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
@@ -120,29 +122,30 @@ Last updated at ${new Date().toString()}
     );
   }
 
-  private async generateFileContext(
-    content: FileItem[],
+  private async generateFileContexts(
+    fileContents: FileContent[],
     config: Config,
     openAiProvider: OpenAIProvider
   ): Promise<SummaryFileContext[]> {
     try {
-      const tpm = calculateTokens(content, config.openAiModel);
+      const tpm = calculateTokens(fileContents, config.openAiModel);
       let tpmLength = 0;
 
-      const reportPromises: Promise<SummaryFileContext>[] = content
-        .filter((file) => !file.name.match(/\.(png|jpeg|ico)$/i)) // Filter out non-code files
-        .map(async (file) => {
+      const reportPromises = fileContents
+        .filter((file) => isTextContent(file.content))
+        .map<Promise<SummaryFileContext>>(async (file) => {
           const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
           if (contentTpm > appConfig.openAi.maxTpm) {
-            return this.makeSkippedLargeFileReport(file);
+            return this.makeSkippedLargeFileContext(file);
           }
 
           // Rate limit logic
           if (tpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
             tpmLength = 0;
+
             await new Promise((resolve) => setTimeout(resolve, 1000)); // Artificial rate limit management
           }
 
@@ -153,7 +156,7 @@ Last updated at ${new Date().toString()}
               system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
-                filename: z.string().describe('The name of the file'),
+                name: z.string().describe('The name of the file'),
                 path: z.string().describe('The path of the file'),
                 context: z.string().describe('The context of the file')
               })
@@ -161,7 +164,7 @@ Last updated at ${new Date().toString()}
 
             return result.object;
           } catch {
-            return this.makeSkippedLargeFileReport(file);
+            return this.makeSkippedLargeFileContext(file);
           }
         });
 
@@ -179,33 +182,32 @@ Last updated at ${new Date().toString()}
   }
 
   private async generateSummary(
-    summaryContext: SummaryFileContext[],
+    summaryContexts: SummaryFileContext[],
     config: Config,
     openAiProvider: OpenAIProvider
-  ): Promise<Summary> {
+  ): Promise<string> {
     try {
-      const filesContext = summaryContext.map((file) => file.path + ': ' + file.context).join('\n');
+      const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
-        topP: 0.3,
+        topP: appConfig.openAi.summaryTopP,
         model: openAiProvider(config.openAiModel),
-        system: `This is a Summary Maker AI system which generates summary for the Pull Requet based on the context of the changedFiles data.
-        output format:
-        <summary>
-        `,
-        prompt: `Context of all files changed: ${filesContext}`
+        system: this.templateService.render(summarySystemTemplate),
+        prompt: this.templateService.render(summarySystemTemplate, { context: filesContext })
       });
 
       return result.text;
     } catch {
-      return 'No Summary available';
+      return 'No summary available';
     }
   }
 
-  private makeSkippedLargeFileReport(file: FileItem): SummaryFileContext {
+  private makeSkippedLargeFileContext(fileContent: FileContent): SummaryFileContext {
+    const { name, path } = fileContent;
+
     return {
-      filename: file.name,
-      path: file.path,
-      context: 'Skipped due to api rate limits.'
+      name,
+      path,
+      context: "Skipped due to the API's rate limitation."
     };
   }
 

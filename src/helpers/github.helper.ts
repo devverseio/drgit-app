@@ -1,6 +1,6 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
-import { FileItem } from '~common/types';
+import { FileContent } from '~common/types';
 import { appConfig } from '~configs';
 import { GetFileContentError } from '~errors';
 import { decodeBase64ToText } from './string.helper';
@@ -32,7 +32,7 @@ export const getFileFromRepo = (
   });
 };
 
-export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<FileItem[]> => {
+export const getPullRequestFilesContent = async (context: Context<'pull_request'>): Promise<FileContent[]> => {
   try {
     const { owner, name } = context.payload.repository;
     const { sha } = context.payload.pull_request.head;
@@ -44,27 +44,27 @@ export const getPullRequestFilesContent = async (context: Context<'pull_request'
     });
 
     const filePromises = files.data.map(async (file) => {
-      const fileContent = await context.octokit.repos.getContent({
+      const content = await context.octokit.repos.getContent({
         owner: owner.login,
         repo: name,
         path: file.filename,
         ref: sha
       });
 
-      if (fileContent.data && 'content' in fileContent.data) {
-        const content: FileItem = {
-          content: decodeBase64ToText(fileContent.data.content),
+      if (content.data && 'content' in content.data) {
+        const fileContent: FileContent = {
+          content: decodeBase64ToText(content.data.content),
           name: file.filename,
           path: file.raw_url
         };
 
-        return content;
+        return fileContent;
       }
 
       return null;
     });
 
-    const contents = (await Promise.all(filePromises)).filter(Boolean) as FileItem[];
+    const contents = (await Promise.all(filePromises)).filter(Boolean) as FileContent[];
 
     return contents;
   } catch {

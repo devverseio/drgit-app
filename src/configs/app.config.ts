@@ -2,7 +2,8 @@ export const appConfig = {
   openAi: {
     apiKeyName: 'DR_GITHUB_OPEN_AI_API_KEY',
     maxTpm: 200000,
-    topP: 0.1
+    codeReviewTopP: 0.1,
+    summaryTopP: 0.3
   },
 
   github: {
