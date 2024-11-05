@@ -6,7 +6,7 @@ import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
 
-export class ConversationalChatHandler {
+export class ChatHandler {
   private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
 
@@ -48,7 +48,7 @@ export class ConversationalChatHandler {
       }
     }
 
-    return config.autoReply || !!this.mentionRegex?.test(comment.body);
+    return config.review.autoReply || !!this.mentionRegex?.test(comment.body);
   }
 
   private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
