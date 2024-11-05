@@ -40,7 +40,7 @@ export class SummaryHandler {
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(config);
+      const shouldSkipProcess = this.shouldSkipProcess(config);
 
       if (shouldSkipProcess) {
         return;
@@ -94,7 +94,7 @@ export class SummaryHandler {
     );
   }
 
-  private async shouldSkipProcess(config: Config): Promise<boolean> {
+  private shouldSkipProcess(config: Config): boolean {
     return !config.summary.enabled;
   }
 
