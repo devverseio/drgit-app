@@ -2,9 +2,10 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { PullRequestReviewComment, Repository } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
+import { toneDescription } from '~common/consts';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
+import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
 
 export class ConversationalChatHandler {
   private mentionRegex?: RegExp;
@@ -31,7 +32,7 @@ export class ConversationalChatHandler {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel);
+    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel, config);
     if (replyMessage) {
       await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }
@@ -51,7 +52,7 @@ export class ConversationalChatHandler {
     return config.autoReply || !!this.mentionRegex?.test(comment.body);
   }
 
-  private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
+  private async generateReplyMessage(apiKey: string, model: string, config: Config): Promise<string | null> {
     const { comment, repository } = this.context.payload;
     const appNodeId = await this.appService.getAppNodeId(this.context);
 
@@ -61,7 +62,7 @@ export class ConversationalChatHandler {
 
     const parentComment = await this.fetchComment(repository, comment.in_reply_to_id);
 
-    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
+    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment, config);
   }
 
   private async fetchComment(
@@ -81,20 +82,21 @@ export class ConversationalChatHandler {
     apiKey: string,
     model: string,
     parentCommentBody: string,
-    comment: PullRequestReviewComment
+    comment: PullRequestReviewComment,
+    config: Config
   ): Promise<string> {
     const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
-      system: { body: parentCommentBody },
+      system: { body: parentCommentBody, tone: config.tone, toneDescription: toneDescription[config.tone] },
       prompt: { username: comment.user.login, body: comment.body }
     };
 
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await generateText({
-      system: this.templateService.render(replyForReviewSystem, replacements.system),
+      system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
       model: openAiProvider(model),
-      prompt: this.templateService.render(replyForReviewPrompt, replacements.prompt)
+      prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
     });
 
-    return this.templateService.render(replyForReviewComment, { response: replyMessage.text });
+    return this.templateService.render(replyForReviewCommentTemplate, { response: replyMessage.text });
   }
 }

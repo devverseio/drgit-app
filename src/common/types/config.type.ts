@@ -1,4 +1,4 @@
-import { SupportedOpenAiModel } from '~common/enums';
+import { SupportedOpenAiModel, Tone } from '~common/enums';
 
 export type Config = {
   conventions: string;
@@ -6,4 +6,5 @@ export type Config = {
   branches: string[];
   run: 'branches' | 'labels';
   autoReply: boolean;
+  tone: Tone;
 };

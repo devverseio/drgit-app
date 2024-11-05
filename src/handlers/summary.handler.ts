@@ -4,6 +4,7 @@ import { Label } from '@octokit/webhooks-types';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
+import { toneDescription } from '~common/consts';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
@@ -191,8 +192,15 @@ export class SummaryHandler {
       const result = await generateText({
         topP: appConfig.openAi.summaryTopP,
         model: openAiProvider(config.openAiModel),
-        system: this.templateService.render(summarySystemTemplate),
-        prompt: this.templateService.render(summarySystemTemplate, { context: filesContext })
+        system: this.templateService.render(summarySystemTemplate, {
+          tone: config.tone,
+          toneDescription: toneDescription[config.tone]
+        }),
+        prompt: this.templateService.render(summarySystemTemplate, {
+          context: filesContext,
+          tone: config.tone,
+          toneDescription: toneDescription[config.tone]
+        })
       });
 
       return result.text;

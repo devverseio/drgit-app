@@ -2,6 +2,7 @@ import { OpenAIProvider } from '@ai-sdk/openai';
 import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
+import { toneDescription } from '~common/consts';
 import { SupportedOpenAiModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
@@ -66,7 +67,8 @@ export class CodeReviewHandler {
                   file.content,
                   diff.content,
                   config.openAiModel,
-                  openAiProvider
+                  openAiProvider,
+                  config
                 );
 
                 return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
@@ -224,11 +226,15 @@ export class CodeReviewHandler {
     content: string,
     diff: string,
     model: SupportedOpenAiModel,
-    openAiProvider: OpenAIProvider
+    openAiProvider: OpenAIProvider,
+    config: Config
   ): Promise<string> {
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
     const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
-    const system = this.templateService.render(codeReviewSystemTemplate);
+    const system = this.templateService.render(codeReviewSystemTemplate, {
+      tone: config.tone,
+      toneDescription: toneDescription[config.tone]
+    });
 
     try {
       const result = await generateText({
