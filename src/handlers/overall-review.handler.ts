@@ -103,13 +103,13 @@ export class OverallReviewHandler {
     openAiProvider: OpenAIProvider
   ): Promise<Report[]> {
     try {
-      const tpm = calculateTokens(fileContents, config.openAiModel);
+      const tpm = calculateTokens(fileContents, config.model);
       let tpmLength = 0;
 
       const reportPromises = fileContents
         .filter((file) => isTextContent(file.content))
         .map<Promise<Report>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
+          const contentTpm = calculateContentTokens(file.content ?? '', config.model);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -125,7 +125,7 @@ export class OverallReviewHandler {
 
           try {
             const result = await generateObject({
-              model: openAiProvider(config.openAiModel),
+              model: openAiProvider(config.model),
               system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!config.conventions?.length ? `and also check the following conventions strictly: \n${config.conventions}` : ''}`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({

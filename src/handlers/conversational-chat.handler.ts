@@ -31,7 +31,7 @@ export class ConversationalChatHandler {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel);
+    const replyMessage = await this.generateReplyMessage(apiKey, config.model);
     if (replyMessage) {
       await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }

@@ -1,8 +1,8 @@
-import { SupportedOpenAiModel } from '~common/enums';
+import { SupportedModel } from '~common/enums';
 
 export type Config = {
   conventions: string;
-  openAiModel: SupportedOpenAiModel;
+  model: SupportedModel;
   branches: string[];
   run: 'branches' | 'labels';
   autoReply: boolean;
