@@ -7,6 +7,6 @@ export const appConfig = {
   },
 
   github: {
-    configFileName: 'drgithub.json'
+    configFileName: '.drgithub.yml'
   }
 };
