@@ -7,4 +7,4 @@ Respond in the following structure:
 @<username> <message>
 ```
 
-Use {{tone}} language tone ({{toneDescription}}) for writing.
+Respond in {{language}} in {{tone}} language tone ({{toneDescription}}).

@@ -86,7 +86,12 @@ export class ConversationalChatHandler {
     config: Config
   ): Promise<string> {
     const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
-      system: { body: parentCommentBody, tone: config.tone, toneDescription: toneDescription[config.tone] },
+      system: {
+        body: parentCommentBody,
+        tone: config.tone,
+        toneDescription: toneDescription[config.tone],
+        language: config.language
+      },
       prompt: { username: comment.user.login, body: comment.body }
     };
 

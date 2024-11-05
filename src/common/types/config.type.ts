@@ -7,4 +7,5 @@ export type Config = {
   run: 'branches' | 'labels';
   autoReply: boolean;
   tone: Tone;
+  language: string;
 };

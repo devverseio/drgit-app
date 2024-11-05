@@ -16,6 +16,7 @@ import {
   richErrorOccurredCommentTemplate,
   skipCommentTemplate,
   summaryCommentTemplate,
+  summaryPromptTemplate,
   summarySystemTemplate
 } from '~templates';
 
@@ -194,12 +195,11 @@ export class SummaryHandler {
         model: openAiProvider(config.openAiModel),
         system: this.templateService.render(summarySystemTemplate, {
           tone: config.tone,
-          toneDescription: toneDescription[config.tone]
+          toneDescription: toneDescription[config.tone],
+          language: config.language
         }),
-        prompt: this.templateService.render(summarySystemTemplate, {
-          context: filesContext,
-          tone: config.tone,
-          toneDescription: toneDescription[config.tone]
+        prompt: this.templateService.render(summaryPromptTemplate, {
+          context: filesContext
         })
       });
 

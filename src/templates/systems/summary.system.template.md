@@ -3,4 +3,4 @@ This is a Summary Maker AI system which generates summary for the Pull Request b
 Output format:
 <summary>
 
-Use {{tone}} language tone ({{toneDescription}}) for writing.
+Respond in {{language}} in {{tone}} language tone ({{toneDescription}}).

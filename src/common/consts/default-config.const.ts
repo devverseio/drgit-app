@@ -7,5 +7,6 @@ export const defaultConfig: Config = {
   branches: [],
   run: 'branches',
   autoReply: true,
-  tone: Tone.INFORMAL
+  tone: Tone.INFORMAL,
+  language: 'English (United States)'
 };

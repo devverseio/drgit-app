@@ -233,7 +233,8 @@ export class CodeReviewHandler {
     const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
     const system = this.templateService.render(codeReviewSystemTemplate, {
       tone: config.tone,
-      toneDescription: toneDescription[config.tone]
+      toneDescription: toneDescription[config.tone],
+      language: config.language
     });
 
     try {
