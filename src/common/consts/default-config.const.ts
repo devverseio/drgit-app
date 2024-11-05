@@ -6,5 +6,8 @@ export const defaultConfig: Config = {
   openAiModel: SupportedOpenAiModel.GPT_4_O_MINI,
   branches: [],
   run: 'branches',
-  autoReply: true
+  autoReply: true,
+  summary: {
+    enabled: true
+  }
 };
