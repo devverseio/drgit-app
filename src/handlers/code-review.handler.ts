@@ -20,6 +20,7 @@ import {
 
 export class CodeReviewHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -39,10 +40,13 @@ export class CodeReviewHandler {
 
       if (!apiKey) {
         await this.createApiKeyMissingComment(this.context);
+
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = await this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
         const body = await this.makeSkipComment();
@@ -67,8 +71,7 @@ export class CodeReviewHandler {
                   file.content,
                   diff.content,
                   config.openAiModel,
-                  openAiProvider,
-                  config
+                  openAiProvider
                 );
 
                 return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
@@ -192,23 +195,24 @@ export class CodeReviewHandler {
     );
   }
 
-  private async shouldSkipProcess(config: Config): Promise<boolean> {
+  private async shouldSkipProcess(): Promise<boolean> {
     const { labels } = this.context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(config, labels);
+    const shouldSkipForLabels = await this.shouldSkipForLabels(labels);
 
-    return this.shouldSkipForBranches(config) || shouldSkipForLabels;
+    return this.shouldSkipForBranches() || shouldSkipForLabels;
   }
 
-  private async shouldSkipForLabels(config: Config, labels: Label[]): Promise<boolean> {
+  private async shouldSkipForLabels(labels: Label[]): Promise<boolean> {
     const slug = await this.appService.getAppSlug(this.context);
-    return config.run === 'labels' && !labels.some((label) => label.name === slug);
+
+    return this.config.run === 'labels' && !labels.some((label) => label.name === slug);
   }
 
-  private shouldSkipForBranches(config: Config): boolean {
+  private shouldSkipForBranches(): boolean {
     return (
-      config.run === 'branches' &&
-      !!config.branches?.length &&
-      !config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
+      this.config.run === 'branches' &&
+      !!this.config.branches?.length &&
+      !this.config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
     );
   }
 
@@ -226,15 +230,14 @@ export class CodeReviewHandler {
     content: string,
     diff: string,
     model: SupportedOpenAiModel,
-    openAiProvider: OpenAIProvider,
-    config: Config
+    openAiProvider: OpenAIProvider
   ): Promise<string> {
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
     const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
     const system = this.templateService.render(codeReviewSystemTemplate, {
-      tone: config.tone,
-      toneDescription: toneDescription[config.tone],
-      language: config.language
+      tone: this.config.tone,
+      toneDescription: toneDescription[this.config.tone],
+      language: this.config.language
     });
 
     try {

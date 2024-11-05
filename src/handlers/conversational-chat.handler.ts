@@ -10,6 +10,7 @@ import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForRe
 export class ConversationalChatHandler {
   private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -26,19 +27,21 @@ export class ConversationalChatHandler {
       this.configService.getApiKey(this.context),
       this.configService.getConfig(this.context)]);
 
-    const shouldReply = await this.shouldReply(config);
+    this.config = config;
+
+    const shouldReply = await this.shouldReply();
 
     if (!shouldReply) {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel, config);
+    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel);
     if (replyMessage) {
       await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }
   }
 
-  private async shouldReply(config: Config): Promise<boolean> {
+  private async shouldReply(): Promise<boolean> {
     const { comment } = this.context.payload;
 
     if (!this.mentionRegex) {
@@ -49,10 +52,10 @@ export class ConversationalChatHandler {
       }
     }
 
-    return config.autoReply || !!this.mentionRegex?.test(comment.body);
+    return this.config.autoReply || !!this.mentionRegex?.test(comment.body);
   }
 
-  private async generateReplyMessage(apiKey: string, model: string, config: Config): Promise<string | null> {
+  private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
     const { comment, repository } = this.context.payload;
     const appNodeId = await this.appService.getAppNodeId(this.context);
 
@@ -62,7 +65,7 @@ export class ConversationalChatHandler {
 
     const parentComment = await this.fetchComment(repository, comment.in_reply_to_id);
 
-    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment, config);
+    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
   }
 
   private async fetchComment(
@@ -82,15 +85,14 @@ export class ConversationalChatHandler {
     apiKey: string,
     model: string,
     parentCommentBody: string,
-    comment: PullRequestReviewComment,
-    config: Config
+    comment: PullRequestReviewComment
   ): Promise<string> {
     const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
       system: {
         body: parentCommentBody,
-        tone: config.tone,
-        toneDescription: toneDescription[config.tone],
-        language: config.language
+        tone: this.config.tone,
+        toneDescription: toneDescription[this.config.tone],
+        language: this.config.language
       },
       prompt: { username: comment.user.login, body: comment.body }
     };

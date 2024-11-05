@@ -22,6 +22,7 @@ import {
 
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -45,7 +46,9 @@ export class SummaryHandler {
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = await this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
         const body = await this.makeSkipComment();
@@ -57,8 +60,8 @@ export class SummaryHandler {
 
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
-      const summaryFileContexts = await this.generateFileContexts(fileContents, config, openAiProvider);
-      const summary = await this.generateSummary(summaryFileContexts, config, openAiProvider);
+      const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
+      const summary = await this.generateSummary(summaryFileContexts, openAiProvider);
       const existingCommentId = await this.findExistingSummaryCommentId();
 
       const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
@@ -103,40 +106,40 @@ export class SummaryHandler {
     );
   }
 
-  private async shouldSkipProcess(config: Config): Promise<boolean> {
+  private async shouldSkipProcess(): Promise<boolean> {
     const { labels } = this.context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(config, labels);
+    const shouldSkipForLabels = await this.shouldSkipForLabels(labels);
 
-    return this.shouldSkipForBranches(config) || shouldSkipForLabels;
+    return this.shouldSkipForBranches() || shouldSkipForLabels;
   }
 
-  private async shouldSkipForLabels(config: Config, labels: Label[]): Promise<boolean> {
+  private async shouldSkipForLabels(labels: Label[]): Promise<boolean> {
     const slug = await this.appService.getAppSlug(this.context);
 
-    return config.run === 'labels' && !labels.some((label) => label.name === slug);
+    return this.config.run === 'labels' && !labels.some((label) => label.name === slug);
   }
 
-  private shouldSkipForBranches(config: Config): boolean {
+  private shouldSkipForBranches(): boolean {
     return (
-      config.run === 'branches' &&
-      !!config.branches?.length &&
-      !config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
+      this.config.run === 'branches' &&
+      !!this.config.branches?.length &&
+      !this.config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
     );
   }
 
   private async generateFileContexts(
     fileContents: FileContent[],
-    config: Config,
+
     openAiProvider: OpenAIProvider
   ): Promise<SummaryFileContext[]> {
     try {
-      const tpm = calculateTokens(fileContents, config.openAiModel);
+      const tpm = calculateTokens(fileContents, this.config.openAiModel);
       let tpmLength = 0;
 
       const reportPromises = fileContents
         .filter((file) => isTextContent(file.content))
         .map<Promise<SummaryFileContext>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
+          const contentTpm = calculateContentTokens(file.content ?? '', this.config.openAiModel);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -154,7 +157,7 @@ export class SummaryHandler {
           try {
             const result = await generateObject({
               topP: 0.3,
-              model: openAiProvider(config.openAiModel),
+              model: openAiProvider(this.config.openAiModel),
               system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
@@ -185,18 +188,18 @@ export class SummaryHandler {
 
   private async generateSummary(
     summaryContexts: SummaryFileContext[],
-    config: Config,
+
     openAiProvider: OpenAIProvider
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: appConfig.openAi.summaryTopP,
-        model: openAiProvider(config.openAiModel),
+        model: openAiProvider(this.config.openAiModel),
         system: this.templateService.render(summarySystemTemplate, {
-          tone: config.tone,
-          toneDescription: toneDescription[config.tone],
-          language: config.language
+          tone: this.config.tone,
+          toneDescription: toneDescription[this.config.tone],
+          language: this.config.language
         }),
         prompt: this.templateService.render(summaryPromptTemplate, {
           context: filesContext
