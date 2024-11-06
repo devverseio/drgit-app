@@ -48,7 +48,7 @@ export class ChatHandler {
       }
     }
 
-    return config.review.autoReply || !!this.mentionRegex?.test(comment.body);
+    return config.chat.enabled || !!this.mentionRegex?.test(comment.body);
   }
 
   private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {

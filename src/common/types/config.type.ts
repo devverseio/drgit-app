@@ -2,9 +2,10 @@ import { SupportedOpenAiModel } from '~common/enums';
 
 type ReviewIgnore = Record<'title' | 'label', Array<string>>;
 
+type Chat = { enabled: boolean };
+
 type Review = {
   enabled: boolean;
-  autoReply: boolean;
   ignore: ReviewIgnore;
 };
 
@@ -13,4 +14,5 @@ export type Config = {
   openAiModel: SupportedOpenAiModel;
   branches: string[];
   review: Review;
+  chat: Chat;
 };

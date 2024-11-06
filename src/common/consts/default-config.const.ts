@@ -7,7 +7,7 @@ export const defaultConfig: Config = {
   branches: [],
   review: {
     enabled: true,
-    autoReply: true,
     ignore: { label: [], title: [] }
-  }
+  },
+  chat: { enabled: true }
 };
