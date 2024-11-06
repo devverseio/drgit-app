@@ -5,9 +5,9 @@ export const defaultConfig: Config = {
   conventions: '',
   openAiModel: SupportedOpenAiModel.GPT_4_O_MINI,
   branches: [],
-  run: 'branches',
   review: {
     enabled: true,
-    autoReply: true
+    autoReply: true,
+    ignore: { label: [], title: [] }
   }
 };
