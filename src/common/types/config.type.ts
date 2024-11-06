@@ -6,4 +6,5 @@ export type Config = {
   branches: string[];
   run: 'branches' | 'labels';
   autoReply: boolean;
+  earlyAccess: boolean;
 };
