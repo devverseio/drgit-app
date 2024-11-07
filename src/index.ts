@@ -10,7 +10,7 @@ export default (app: Probot): void => {
   const appService = new AppService();
 
   const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService, openAiService);
-  const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService, appService);
+  const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService);
 
   app.on(
     [

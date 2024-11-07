@@ -1,4 +1,4 @@
-import { SupportedOpenAiModel } from '~common/enums';
+import { SupportedModel } from '~common/enums';
 
 type ReviewIgnore = Record<'title' | 'label', Array<string>>;
 
@@ -9,10 +9,15 @@ type Review = {
   ignore: ReviewIgnore;
 };
 
+type Summary = {
+  enabled: boolean;
+};
+
 export type Config = {
   conventions: string;
-  openAiModel: SupportedOpenAiModel;
+  model: SupportedModel;
   branches: string[];
   review: Review;
   chat: Chat;
+  summary: Summary;
 };
