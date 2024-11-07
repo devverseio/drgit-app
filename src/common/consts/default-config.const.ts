@@ -5,7 +5,7 @@ export const defaultConfig: Config = {
   model: SupportedModel.GPT_4_O_MINI,
   review: {
     enabled: true,
-    ignore: { label: [], title: [] }
+    ignore: { label: [], title: [], branch: [] }
   },
   summary: {
     enabled: true

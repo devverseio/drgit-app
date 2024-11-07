@@ -187,7 +187,12 @@ export class CodeReviewHandler {
   private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
+    return (
+      !this.config.review.enabled ||
+      this.shouldSkipForLabels(labels) ||
+      this.shouldSkipForTitles() ||
+      this.shouldSkipForBranches()
+    );
   }
 
   private shouldSkipForLabels(labels: Label[]): boolean {
@@ -195,7 +200,11 @@ export class CodeReviewHandler {
   }
 
   private shouldSkipForTitles(): boolean {
-    return this.config.review.ignore.title.some((ignored) =>
+    return this.config.review.ignore.title.some((ignored) => this.context.payload.pull_request.title.includes(ignored));
+  }
+
+  private shouldSkipForBranches(): boolean {
+    return this.config.review.ignore.branch.some((ignored) =>
       this.context.payload.pull_request.head.ref.includes(ignored)
     );
   }
