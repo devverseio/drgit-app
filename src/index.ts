@@ -16,7 +16,7 @@ export default (app: Probot): void => {
     openAiService,
     appService
   );
-  const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService, appService);
+  const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService);
 
   app.on(
     [
