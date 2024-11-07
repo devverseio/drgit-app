@@ -48,7 +48,7 @@
     "@octokit/webhooks-types": "^7.6.1",
     "handlebars": "^4.7.8",
     "lodash": "^4.17.21",
-    "probot": "^13.3.9",
+    "probot": "^13.3.10",
     "tiktoken": "^1.0.17",
     "zod": "^3.23.8"
   },

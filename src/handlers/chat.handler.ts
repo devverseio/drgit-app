@@ -4,9 +4,9 @@ import { generateText } from 'ai';
 import { Context } from 'probot';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
+import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
 
-export class ConversationalChatHandler {
+export class ChatHandler {
   private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
 
@@ -31,7 +31,7 @@ export class ConversationalChatHandler {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel);
+    const replyMessage = await this.generateReplyMessage(apiKey, config.model);
     if (replyMessage) {
       await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }
@@ -48,7 +48,7 @@ export class ConversationalChatHandler {
       }
     }
 
-    return config.autoReply || !!this.mentionRegex?.test(comment.body);
+    return config.chat.enabled || !!this.mentionRegex?.test(comment.body);
   }
 
   private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
@@ -90,11 +90,11 @@ export class ConversationalChatHandler {
 
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await generateText({
-      system: this.templateService.render(replyForReviewSystem, replacements.system),
+      system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
       model: openAiProvider(model),
-      prompt: this.templateService.render(replyForReviewPrompt, replacements.prompt)
+      prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
     });
 
-    return this.templateService.render(replyForReviewComment, { response: replyMessage.text });
+    return this.templateService.render(replyForReviewCommentTemplate, { response: replyMessage.text });
   }
 }

@@ -2,30 +2,30 @@ import { OpenAIProvider } from '@ai-sdk/openai';
 import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { SupportedOpenAiModel } from '~common/enums';
+import { toneDescription } from '~common/consts';
+import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { getPullRequestFilesContent } from '~helpers';
-import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   codeReviewPromptTemplate,
   codeReviewSystemTemplate,
   errorOccurredCommentTemplate,
-  richErrorOccurredCommentTemplate,
-  skipCommentTemplate
+  richErrorOccurredCommentTemplate
 } from '~templates';
 
 export class CodeReviewHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
-    private openAiService: OpenAiService,
-    private appService: AppService
+    private openAiService: OpenAiService
   ) {}
 
   async handle(context: Context<'pull_request'>): Promise<void> {
@@ -38,16 +38,15 @@ export class CodeReviewHandler {
 
       if (!apiKey) {
         await this.createApiKeyMissingComment(this.context);
+
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
-        const body = await this.makeSkipComment();
-
-        await this.commentService.createComment(this.context, body);
-
         return;
       }
 
@@ -62,12 +61,7 @@ export class CodeReviewHandler {
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(
-                  file.content,
-                  diff.content,
-                  config.openAiModel,
-                  openAiProvider
-                );
+                const result = await this.generateReport(file.content, diff.content, config.model, openAiProvider);
 
                 return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
               })
@@ -190,45 +184,35 @@ export class CodeReviewHandler {
     );
   }
 
-  private async shouldSkipProcess(config: Config): Promise<boolean> {
+  private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(config, labels);
 
-    return this.shouldSkipForBranches(config) || shouldSkipForLabels;
+    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
   }
 
-  private async shouldSkipForLabels(config: Config, labels: Label[]): Promise<boolean> {
-    const slug = await this.appService.getAppSlug(this.context);
-    return config.run === 'labels' && !labels.some((label) => label.name === slug);
+  private shouldSkipForLabels(labels: Label[]): boolean {
+    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForBranches(config: Config): boolean {
-    return (
-      config.run === 'branches' &&
-      !!config.branches?.length &&
-      !config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
+  private shouldSkipForTitles(): boolean {
+    return this.config.review.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
     );
-  }
-
-  private async makeSkipComment(): Promise<string> {
-    const replacement: TemplateReplacement = {
-      branchName: this.context.payload.pull_request.head.ref,
-      configFileName: appConfig.github.configFileName,
-      drGitHubLabelName: await this.appService.getAppSlug(this.context)
-    };
-
-    return this.templateService.render(skipCommentTemplate, replacement);
   }
 
   private async generateReport(
     content: string,
     diff: string,
-    model: SupportedOpenAiModel,
+    model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
     const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
-    const system = this.templateService.render(codeReviewSystemTemplate);
+    const system = this.templateService.render(codeReviewSystemTemplate, {
+      tone: this.config.tone,
+      toneDescription: toneDescription[this.config.tone],
+      language: this.config.language
+    });
 
     try {
       const result = await generateText({

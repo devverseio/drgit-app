@@ -8,25 +8,24 @@ import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~c
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, calculateTokens, getPullRequestFilesContent, isTextContent } from '~helpers';
-import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate,
-  skipCommentTemplate,
   summaryCommentTemplate,
   summarySystemTemplate
 } from '~templates';
 
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
-    private openAiService: OpenAiService,
-    private appService: AppService
+    private openAiService: OpenAiService
   ) {}
 
   async handle(context: Context): Promise<void> {
@@ -43,20 +42,18 @@ export class SummaryHandler {
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
-        const body = await this.makeSkipComment();
-
-        await this.commentService.createComment(this.context, body);
-
         return;
       }
 
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
-      const summaryFileContexts = await this.generateFileContexts(fileContents, config, openAiProvider);
-      const summary = await this.generateSummary(summaryFileContexts, config, openAiProvider);
+      const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
+      const summary = await this.generateSummary(summaryFileContexts, openAiProvider);
       const existingCommentId = await this.findExistingSummaryCommentId();
 
       const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
@@ -101,40 +98,35 @@ export class SummaryHandler {
     );
   }
 
-  private async shouldSkipProcess(config: Config): Promise<boolean> {
+  private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(config, labels);
 
-    return this.shouldSkipForBranches(config) || shouldSkipForLabels;
+    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
   }
 
-  private async shouldSkipForLabels(config: Config, labels: Label[]): Promise<boolean> {
-    const slug = await this.appService.getAppSlug(this.context);
-
-    return config.run === 'labels' && !labels.some((label) => label.name === slug);
+  private shouldSkipForLabels(labels: Label[]): boolean {
+    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForBranches(config: Config): boolean {
-    return (
-      config.run === 'branches' &&
-      !!config.branches?.length &&
-      !config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
+  private shouldSkipForTitles(): boolean {
+    return this.config.review.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
     );
   }
 
   private async generateFileContexts(
     fileContents: FileContent[],
-    config: Config,
+
     openAiProvider: OpenAIProvider
   ): Promise<SummaryFileContext[]> {
     try {
-      const tpm = calculateTokens(fileContents, config.openAiModel);
+      const tpm = calculateTokens(fileContents, this.config.model);
       let tpmLength = 0;
 
       const reportPromises = fileContents
         .filter((file) => isTextContent(file.content))
         .map<Promise<SummaryFileContext>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', config.openAiModel);
+          const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -152,7 +144,7 @@ export class SummaryHandler {
           try {
             const result = await generateObject({
               topP: 0.3,
-              model: openAiProvider(config.openAiModel),
+              model: openAiProvider(this.config.model),
               system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
@@ -183,14 +175,14 @@ export class SummaryHandler {
 
   private async generateSummary(
     summaryContexts: SummaryFileContext[],
-    config: Config,
+
     openAiProvider: OpenAIProvider
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: appConfig.openAi.summaryTopP,
-        model: openAiProvider(config.openAiModel),
+        model: openAiProvider(this.config.model),
         system: this.templateService.render(summarySystemTemplate),
         prompt: this.templateService.render(summarySystemTemplate, { context: filesContext })
       });
@@ -209,16 +201,6 @@ export class SummaryHandler {
       path,
       context: "Skipped due to the API's rate limitation."
     };
-  }
-
-  private async makeSkipComment(): Promise<string> {
-    const replacement: TemplateReplacement = {
-      branchName: this.context.payload.pull_request.head.ref,
-      configFileName: appConfig.github.configFileName,
-      drGitHubLabelName: await this.appService.getAppSlug(this.context)
-    };
-
-    return this.templateService.render(skipCommentTemplate, replacement);
   }
 
   private async handleError(error: unknown): Promise<void> {
