@@ -2,7 +2,7 @@ import { OpenAIProvider } from '@ai-sdk/openai';
 import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { SupportedOpenAiModel } from '~common/enums';
+import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
@@ -62,12 +62,7 @@ export class CodeReviewHandler {
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(
-                  file.content,
-                  diff.content,
-                  config.openAiModel,
-                  openAiProvider
-                );
+                const result = await this.generateReport(file.content, diff.content, config.model, openAiProvider);
 
                 return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
               })
@@ -223,7 +218,7 @@ export class CodeReviewHandler {
   private async generateReport(
     content: string,
     diff: string,
-    model: SupportedOpenAiModel,
+    model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };

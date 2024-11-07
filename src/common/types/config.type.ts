@@ -1,4 +1,4 @@
-import { SupportedOpenAiModel } from '~common/enums';
+import { SupportedModel } from '~common/enums';
 
 type Summary = {
   enabled: boolean;
@@ -6,7 +6,7 @@ type Summary = {
 
 export type Config = {
   conventions: string;
-  openAiModel: SupportedOpenAiModel;
+  model: SupportedModel;
   branches: string[];
   run: 'branches' | 'labels';
   autoReply: boolean;
