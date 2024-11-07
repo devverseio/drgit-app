@@ -14,7 +14,6 @@ type Summary = {
 };
 
 export type Config = {
-  conventions: string;
   model: SupportedModel;
   branches: string[];
   review: Review;

@@ -121,7 +121,8 @@ export class OverallReviewHandler {
           try {
             const result = await generateObject({
               model: openAiProvider(this.config.model),
-              system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!this.config.conventions?.length ? `and also check the following conventions strictly: \n${this.config.conventions}` : ''}`,
+              system:
+                'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
                 name: z.string().describe('The name of the file'),
