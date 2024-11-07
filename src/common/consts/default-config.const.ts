@@ -8,7 +8,8 @@ export const defaultConfig: Config = {
     ignore: { label: [], title: [], branch: [] }
   },
   summary: {
-    enabled: true
+    enabled: true,
+    ignore: { label: [], title: [], branch: [] }
   },
   chat: {
     enabled: true

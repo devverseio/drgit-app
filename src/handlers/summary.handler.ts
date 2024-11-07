@@ -102,7 +102,7 @@ export class SummaryHandler {
     const { labels } = this.context.payload.pull_request;
 
     return (
-      !this.config.review.enabled ||
+      !this.config.summary.enabled ||
       this.shouldSkipForLabels(labels) ||
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches()
@@ -110,15 +110,17 @@ export class SummaryHandler {
   }
 
   private shouldSkipForLabels(labels: Label[]): boolean {
-    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+    return this.config.summary.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
   private shouldSkipForTitles(): boolean {
-    return this.config.review.ignore.title.some((ignored) => this.context.payload.pull_request.title.includes(ignored));
+    return this.config.summary.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.title.includes(ignored)
+    );
   }
 
   private shouldSkipForBranches(): boolean {
-    return this.config.review.ignore.branch.some((ignored) =>
+    return this.config.summary.ignore.branch.some((ignored) =>
       this.context.payload.pull_request.head.ref.includes(ignored)
     );
   }

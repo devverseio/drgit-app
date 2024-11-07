@@ -1,16 +1,17 @@
 import { SupportedModel, Tone } from '~common/enums';
 
-type ReviewIgnore = Record<'title' | 'branch' | 'label', Array<string>>;
+type Ignore = Record<'title' | 'branch' | 'label', Array<string>>;
 
 type Chat = { enabled: boolean };
 
 type Review = {
   enabled: boolean;
-  ignore: ReviewIgnore;
+  ignore: Ignore;
 };
 
 type Summary = {
   enabled: boolean;
+  ignore: Ignore;
 };
 
 export type Config = {
