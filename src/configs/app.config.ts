@@ -7,6 +7,7 @@ export const appConfig = {
   },
 
   github: {
-    configFileName: 'drgithub.json'
+    // TODO Support `.drgithub.yaml` too
+    configFileName: '.drgithub.yml'
   }
 };
