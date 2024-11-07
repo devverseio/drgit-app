@@ -21,4 +21,5 @@ export type Config = {
   summary: Summary;
   tone: Tone;
   language: string;
+  earlyAccess: boolean;
 };

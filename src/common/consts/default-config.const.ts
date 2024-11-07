@@ -15,5 +15,6 @@ export const defaultConfig: Config = {
     enabled: true
   },
   language: 'English (United States)',
-  tone: Tone.INFORMAL
+  tone: Tone.INFORMAL,
+  earlyAccess: false
 };
