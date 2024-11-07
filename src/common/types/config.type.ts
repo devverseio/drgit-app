@@ -15,7 +15,6 @@ type Summary = {
 
 export type Config = {
   model: SupportedModel;
-  branches: string[];
   review: Review;
   chat: Chat;
   summary: Summary;

@@ -3,7 +3,6 @@ import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
   model: SupportedModel.GPT_4_O_MINI,
-  branches: [],
   review: {
     enabled: true,
     ignore: { label: [], title: [] }
