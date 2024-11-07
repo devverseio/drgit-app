@@ -1,8 +1,24 @@
-import { SupportedOpenAiModel } from '~common/enums';
+import { SupportedModel, Tone } from '~common/enums';
+
+type ReviewIgnore = Record<'title' | 'label', Array<string>>;
+
+type Chat = { enabled: boolean };
+
+type Review = {
+  enabled: boolean;
+  ignore: ReviewIgnore;
+};
+
+type Summary = {
+  enabled: boolean;
+};
 
 export type Config = {
-  openAiModel: SupportedOpenAiModel;
+  model: SupportedModel;
   branches: string[];
-  run: 'branches' | 'labels';
-  autoReply: boolean;
+  review: Review;
+  chat: Chat;
+  summary: Summary;
+  tone: Tone;
+  language: string;
 };

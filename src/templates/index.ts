@@ -1,12 +1,12 @@
 export { default as apiKeyMissingCommentTemplate } from './comments/api-key-missing.comment.template.md';
 export { default as errorOccurredCommentTemplate } from './comments/error-occurred.comment.template.md';
-export { default as replyForReviewComment } from './comments/reply-for-review.comment.template.md';
+export { default as replyForReviewCommentTemplate } from './comments/reply-for-review.comment.template.md';
 export { default as richErrorOccurredCommentTemplate } from './comments/rich-error-occurred.comment.template.md';
 export { default as skipCommentTemplate } from './comments/skip.comment.template.md';
 export { default as summaryCommentTemplate } from './comments/summary.comment.template.md';
 export { default as codeReviewPromptTemplate } from './prompts/code-review.prompt.template.md';
-export { default as replyForReviewPrompt } from './prompts/reply-for-review.prompt.template.md';
+export { default as replyForReviewPromptTemplate } from './prompts/reply-for-review.prompt.template.md';
 export { default as summaryPromptTemplate } from './prompts/summary.prompt.template.md';
 export { default as codeReviewSystemTemplate } from './systems/code-review.system.template.md';
-export { default as replyForReviewSystem } from './systems/reply-for-review.system.template.md';
+export { default as replyForReviewSystemTemplate } from './systems/reply-for-review.system.template.md';
 export { default as summarySystemTemplate } from './systems/summary.system.template.md';
