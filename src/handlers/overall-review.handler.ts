@@ -50,7 +50,7 @@ export class OverallReviewHandler {
 
       this.config = config;
 
-      const shouldSkipProcess = await this.shouldSkipProcess();
+      const shouldSkipProcess = this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
         const body = await this.makeSkipComment();
@@ -80,36 +80,31 @@ export class OverallReviewHandler {
     );
   }
 
-  private async shouldSkipProcess(): Promise<boolean> {
+  private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(labels);
 
-    return this.shouldSkipForBranches() || shouldSkipForLabels;
+    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
   }
 
-  private async shouldSkipForLabels(labels: Label[]): Promise<boolean> {
-    const slug = await this.appService.getAppSlug(this.context);
-
-    return this.config.run === 'labels' && !labels.some((label) => label.name === slug);
+  private shouldSkipForLabels(labels: Label[]): boolean {
+    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForBranches(): boolean {
-    return (
-      this.config.run === 'branches' &&
-      !!this.config.branches?.length &&
-      !this.config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
+  private shouldSkipForTitles(): boolean {
+    return this.config.review.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
     );
   }
 
   private async generateReport(fileContents: FileContent[], openAiProvider: OpenAIProvider): Promise<Report[]> {
     try {
-      const tpm = calculateTokens(fileContents, this.config.openAiModel);
+      const tpm = calculateTokens(fileContents, this.config.model);
       let tpmLength = 0;
 
       const reportPromises = fileContents
         .filter((file) => isTextContent(file.content))
         .map<Promise<Report>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', this.config.openAiModel);
+          const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -125,7 +120,7 @@ export class OverallReviewHandler {
 
           try {
             const result = await generateObject({
-              model: openAiProvider(this.config.openAiModel),
+              model: openAiProvider(this.config.model),
               system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!this.config.conventions?.length ? `and also check the following conventions strictly: \n${this.config.conventions}` : ''}`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({

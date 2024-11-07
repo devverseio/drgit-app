@@ -1,12 +1,20 @@
-import { SupportedOpenAiModel, Tone } from '~common/enums';
+import { SupportedModel, Tone } from '~common/enums';
 import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
   conventions: '',
-  openAiModel: SupportedOpenAiModel.GPT_4_O_MINI,
+  model: SupportedModel.GPT_4_O_MINI,
   branches: [],
-  run: 'branches',
-  autoReply: true,
-  tone: Tone.INFORMAL,
-  language: 'English (United States)'
+  review: {
+    enabled: true,
+    ignore: { label: [], title: [] }
+  },
+  summary: {
+    enabled: true
+  },
+  chat: {
+    enabled: true
+  },
+  language: 'English (United States)',
+  tone: Tone.INFORMAL
 };

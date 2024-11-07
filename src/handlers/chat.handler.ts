@@ -2,15 +2,13 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { PullRequestReviewComment, Repository } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { toneDescription } from '~common/consts';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
 
-export class ConversationalChatHandler {
+export class ChatHandler {
   private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
-  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -27,21 +25,19 @@ export class ConversationalChatHandler {
       this.configService.getApiKey(this.context),
       this.configService.getConfig(this.context)]);
 
-    this.config = config;
-
-    const shouldReply = await this.shouldReply();
+    const shouldReply = await this.shouldReply(config);
 
     if (!shouldReply) {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.openAiModel);
+    const replyMessage = await this.generateReplyMessage(apiKey, config.model);
     if (replyMessage) {
       await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }
   }
 
-  private async shouldReply(): Promise<boolean> {
+  private async shouldReply(config: Config): Promise<boolean> {
     const { comment } = this.context.payload;
 
     if (!this.mentionRegex) {
@@ -52,7 +48,7 @@ export class ConversationalChatHandler {
       }
     }
 
-    return this.config.autoReply || !!this.mentionRegex?.test(comment.body);
+    return config.chat.enabled || !!this.mentionRegex?.test(comment.body);
   }
 
   private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
@@ -88,12 +84,7 @@ export class ConversationalChatHandler {
     comment: PullRequestReviewComment
   ): Promise<string> {
     const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
-      system: {
-        body: parentCommentBody,
-        tone: this.config.tone,
-        toneDescription: toneDescription[this.config.tone],
-        language: this.config.language
-      },
+      system: { body: parentCommentBody },
       prompt: { username: comment.user.login, body: comment.body }
     };
 
