@@ -2,6 +2,7 @@ import { OpenAIProvider } from '@ai-sdk/openai';
 import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
+import { toneDescription } from '~common/consts';
 import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
@@ -18,6 +19,7 @@ import {
 
 export class CodeReviewHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -36,10 +38,13 @@ export class CodeReviewHandler {
 
       if (!apiKey) {
         await this.createApiKeyMissingComment(this.context);
+
         return;
       }
 
-      const shouldSkipProcess = this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
         return;
@@ -179,18 +184,20 @@ export class CodeReviewHandler {
     );
   }
 
-  private shouldSkipProcess(config: Config): boolean {
+  private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return !config.review.enabled || this.shouldSkipForLabels(config, labels) || this.shouldSkipForTitles(config);
+    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
   }
 
-  private shouldSkipForLabels(config: Config, labels: Label[]): boolean {
-    return config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+  private shouldSkipForLabels(labels: Label[]): boolean {
+    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForTitles(config: Config): boolean {
-    return config.review.ignore.title.some((ignored) => this.context.payload.pull_request.head.ref.includes(ignored));
+  private shouldSkipForTitles(): boolean {
+    return this.config.review.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
+    );
   }
 
   private async generateReport(
@@ -201,7 +208,11 @@ export class CodeReviewHandler {
   ): Promise<string> {
     const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
     const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
-    const system = this.templateService.render(codeReviewSystemTemplate);
+    const system = this.templateService.render(codeReviewSystemTemplate, {
+      tone: this.config.tone,
+      toneDescription: toneDescription[this.config.tone],
+      language: this.config.language
+    });
 
     try {
       const result = await generateText({

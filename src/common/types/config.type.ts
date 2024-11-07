@@ -1,4 +1,4 @@
-import { SupportedModel } from '~common/enums';
+import { SupportedModel, Tone } from '~common/enums';
 
 type ReviewIgnore = Record<'title' | 'label', Array<string>>;
 
@@ -20,4 +20,6 @@ export type Config = {
   review: Review;
   chat: Chat;
   summary: Summary;
+  tone: Tone;
+  language: string;
 };

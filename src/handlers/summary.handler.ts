@@ -19,6 +19,7 @@ import {
 
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -41,7 +42,9 @@ export class SummaryHandler {
         return;
       }
 
-      const shouldSkipProcess = this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
         return;
@@ -49,8 +52,8 @@ export class SummaryHandler {
 
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
-      const summaryFileContexts = await this.generateFileContexts(fileContents, config, openAiProvider);
-      const summary = await this.generateSummary(summaryFileContexts, config, openAiProvider);
+      const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
+      const summary = await this.generateSummary(summaryFileContexts, openAiProvider);
       const existingCommentId = await this.findExistingSummaryCommentId();
 
       const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
@@ -95,33 +98,35 @@ export class SummaryHandler {
     );
   }
 
-  private shouldSkipProcess(config: Config): boolean {
+  private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return !config.review.enabled || this.shouldSkipForLabels(config, labels) || this.shouldSkipForTitles(config);
+    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
   }
 
-  private shouldSkipForLabels(config: Config, labels: Label[]): boolean {
-    return config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+  private shouldSkipForLabels(labels: Label[]): boolean {
+    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForTitles(config: Config): boolean {
-    return config.review.ignore.title.some((ignored) => this.context.payload.pull_request.head.ref.includes(ignored));
+  private shouldSkipForTitles(): boolean {
+    return this.config.review.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
+    );
   }
 
   private async generateFileContexts(
     fileContents: FileContent[],
-    config: Config,
+
     openAiProvider: OpenAIProvider
   ): Promise<SummaryFileContext[]> {
     try {
-      const tpm = calculateTokens(fileContents, config.model);
+      const tpm = calculateTokens(fileContents, this.config.model);
       let tpmLength = 0;
 
       const reportPromises = fileContents
         .filter((file) => isTextContent(file.content))
         .map<Promise<SummaryFileContext>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', config.model);
+          const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -139,7 +144,7 @@ export class SummaryHandler {
           try {
             const result = await generateObject({
               topP: 0.3,
-              model: openAiProvider(config.model),
+              model: openAiProvider(this.config.model),
               system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
@@ -170,14 +175,14 @@ export class SummaryHandler {
 
   private async generateSummary(
     summaryContexts: SummaryFileContext[],
-    config: Config,
+
     openAiProvider: OpenAIProvider
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: appConfig.openAi.summaryTopP,
-        model: openAiProvider(config.model),
+        model: openAiProvider(this.config.model),
         system: this.templateService.render(summarySystemTemplate),
         prompt: this.templateService.render(summarySystemTemplate, { context: filesContext })
       });

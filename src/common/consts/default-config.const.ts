@@ -1,4 +1,4 @@
-import { SupportedModel } from '~common/enums';
+import { SupportedModel, Tone } from '~common/enums';
 import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
@@ -14,5 +14,7 @@ export const defaultConfig: Config = {
   },
   chat: {
     enabled: true
-  }
+  },
+  language: 'English (United States)',
+  tone: Tone.INFORMAL
 };

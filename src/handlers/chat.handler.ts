@@ -4,7 +4,7 @@ import { generateText } from 'ai';
 import { Context } from 'probot';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { replyForReviewComment, replyForReviewPrompt, replyForReviewSystem } from '~templates';
+import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
 
 export class ChatHandler {
   private mentionRegex?: RegExp;
@@ -90,11 +90,11 @@ export class ChatHandler {
 
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await generateText({
-      system: this.templateService.render(replyForReviewSystem, replacements.system),
+      system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
       model: openAiProvider(model),
-      prompt: this.templateService.render(replyForReviewPrompt, replacements.prompt)
+      prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
     });
 
-    return this.templateService.render(replyForReviewComment, { response: replyMessage.text });
+    return this.templateService.render(replyForReviewCommentTemplate, { response: replyMessage.text });
   }
 }

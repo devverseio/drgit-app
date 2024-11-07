@@ -24,6 +24,7 @@ import {
 
 export class OverallReviewHandler {
   private context!: Context<'pull_request'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -43,10 +44,13 @@ export class OverallReviewHandler {
 
       if (!apiKey) {
         await this.createApiKeyMissingComment();
+
         return;
       }
 
-      const shouldSkipProcess = this.shouldSkipProcess(config);
+      this.config = config;
+
+      const shouldSkipProcess = this.shouldSkipProcess();
 
       if (shouldSkipProcess) {
         const body = await this.makeSkipComment();
@@ -58,7 +62,7 @@ export class OverallReviewHandler {
 
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
-      const report = await this.generateReport(fileContents, config, openAiProvider);
+      const report = await this.generateReport(fileContents, openAiProvider);
       const markdown = generateMarkdown(report);
 
       await this.commentService.createComment(this.context, markdown);
@@ -76,33 +80,31 @@ export class OverallReviewHandler {
     );
   }
 
-  private shouldSkipProcess(config: Config): boolean {
+  private shouldSkipProcess(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return !config.review.enabled || this.shouldSkipForLabels(config, labels) || this.shouldSkipForTitles(config);
+    return !this.config.review.enabled || this.shouldSkipForLabels(labels) || this.shouldSkipForTitles();
   }
 
-  private shouldSkipForLabels(config: Config, labels: Label[]): boolean {
-    return config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+  private shouldSkipForLabels(labels: Label[]): boolean {
+    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForTitles(config: Config): boolean {
-    return config.review.ignore.title.some((ignored) => this.context.payload.pull_request.head.ref.includes(ignored));
+  private shouldSkipForTitles(): boolean {
+    return this.config.review.ignore.title.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
+    );
   }
 
-  private async generateReport(
-    fileContents: FileContent[],
-    config: Config,
-    openAiProvider: OpenAIProvider
-  ): Promise<Report[]> {
+  private async generateReport(fileContents: FileContent[], openAiProvider: OpenAIProvider): Promise<Report[]> {
     try {
-      const tpm = calculateTokens(fileContents, config.model);
+      const tpm = calculateTokens(fileContents, this.config.model);
       let tpmLength = 0;
 
       const reportPromises = fileContents
         .filter((file) => isTextContent(file.content))
         .map<Promise<Report>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', config.model);
+          const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
@@ -118,8 +120,8 @@ export class OverallReviewHandler {
 
           try {
             const result = await generateObject({
-              model: openAiProvider(config.model),
-              system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!config.conventions?.length ? `and also check the following conventions strictly: \n${config.conventions}` : ''}`,
+              model: openAiProvider(this.config.model),
+              system: `This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues. ${!!this.config.conventions?.length ? `and also check the following conventions strictly: \n${this.config.conventions}` : ''}`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
               schema: z.object({
                 name: z.string().describe('The name of the file'),

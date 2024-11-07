@@ -6,3 +6,5 @@ Respond in the following structure:
 ```
 @<username> <message>
 ```
+
+Respond in {{language}} in {{tone}} language tone ({{toneDescription}}).
