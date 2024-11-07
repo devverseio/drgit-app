@@ -5,9 +5,14 @@ export const defaultConfig: Config = {
   conventions: '',
   model: SupportedModel.GPT_4_O_MINI,
   branches: [],
-  run: 'branches',
-  autoReply: true,
+  review: {
+    enabled: true,
+    ignore: { label: [], title: [] }
+  },
   summary: {
+    enabled: true
+  },
+  chat: {
     enabled: true
   }
 };

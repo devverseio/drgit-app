@@ -1,5 +1,5 @@
 import { Probot } from 'probot';
-import { CodeReviewHandler, ConversationalChatHandler, SummaryHandler } from '~handlers';
+import { ChatHandler, CodeReviewHandler, SummaryHandler } from '~handlers';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
 export default (app: Probot): void => {
@@ -9,13 +9,7 @@ export default (app: Probot): void => {
   const openAiService = new OpenAiService();
   const appService = new AppService();
 
-  const codeReviewHandler = new CodeReviewHandler(
-    commentService,
-    configService,
-    templateService,
-    openAiService,
-    appService
-  );
+  const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService, openAiService);
   const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService);
 
   app.on(
@@ -29,15 +23,9 @@ export default (app: Probot): void => {
     (context) => Promise.all([summaryHandler.handle(context), codeReviewHandler.handle(context)])
   );
 
-  const conversationalChatHandler = new ConversationalChatHandler(
-    commentService,
-    configService,
-    templateService,
-    openAiService,
-    appService
-  );
+  const chatHandler = new ChatHandler(commentService, configService, templateService, openAiService, appService);
 
   app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], (context) =>
-    conversationalChatHandler.handle(context)
+    chatHandler.handle(context)
   );
 };

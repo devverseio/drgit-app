@@ -46,7 +46,7 @@ export class OverallReviewHandler {
         return;
       }
 
-      const shouldSkipProcess = await this.shouldSkipProcess(config);
+      const shouldSkipProcess = this.shouldSkipProcess(config);
 
       if (shouldSkipProcess) {
         const body = await this.makeSkipComment();
@@ -76,25 +76,18 @@ export class OverallReviewHandler {
     );
   }
 
-  private async shouldSkipProcess(config: Config): Promise<boolean> {
+  private shouldSkipProcess(config: Config): boolean {
     const { labels } = this.context.payload.pull_request;
-    const shouldSkipForLabels = await this.shouldSkipForLabels(config, labels);
 
-    return this.shouldSkipForBranches(config) || shouldSkipForLabels;
+    return !config.review.enabled || this.shouldSkipForLabels(config, labels) || this.shouldSkipForTitles(config);
   }
 
-  private async shouldSkipForLabels(config: Config, labels: Label[]): Promise<boolean> {
-    const slug = await this.appService.getAppSlug(this.context);
-
-    return config.run === 'labels' && !labels.some((label) => label.name === slug);
+  private shouldSkipForLabels(config: Config, labels: Label[]): boolean {
+    return config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
-  private shouldSkipForBranches(config: Config): boolean {
-    return (
-      config.run === 'branches' &&
-      !!config.branches?.length &&
-      !config.branches.some((branch) => new RegExp(branch).test(this.context.payload.pull_request.head.ref))
-    );
+  private shouldSkipForTitles(config: Config): boolean {
+    return config.review.ignore.title.some((ignored) => this.context.payload.pull_request.head.ref.includes(ignored));
   }
 
   private async generateReport(
