@@ -1,5 +1,5 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { PullRequestReviewComment, Repository } from '@octokit/webhooks-types';
+import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { Config, TemplateReplacement } from '~common/types';
@@ -39,41 +39,39 @@ export class ChatHandler {
 
   private async shouldReply(config: Config): Promise<boolean> {
     const { comment } = this.context.payload;
+    const slug = await this.appService.getAppSlug(this.context);
 
     if (!this.mentionRegex) {
-      const slug = await this.appService.getAppSlug(this.context);
-
       if (slug) {
         this.mentionRegex = new RegExp(`@${slug}`, 'g');
       }
     }
 
-    return config.chat.enabled || !!this.mentionRegex?.test(comment.body);
+    return (
+      !!comment.in_reply_to_id &&
+      comment.user.login !== `${slug}[bot]` &&
+      config.chat.enabled &&
+      !!this.mentionRegex?.test(comment.body)
+    );
   }
 
   private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
-    const { comment, repository } = this.context.payload;
-    const appNodeId = await this.appService.getAppNodeId(this.context);
-
-    if (!comment.in_reply_to_id || comment.user.node_id === appNodeId) {
-      return null;
-    }
-
-    const parentComment = await this.fetchComment(repository, comment.in_reply_to_id);
+    const { comment } = this.context.payload;
+    const parentComment = await this.fetchComment();
 
     return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
   }
 
-  private async fetchComment(
-    repository: Repository,
-    commentId: number
-  ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
-    const { owner, name } = repository;
+  private async fetchComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
+    const {
+      comment,
+      repository: { owner, name }
+    } = this.context.payload;
 
     return this.context.octokit.pulls.getReviewComment({
       owner: owner.login,
       repo: name,
-      comment_id: commentId
+      comment_id: comment.in_reply_to_id!
     });
   }
 
