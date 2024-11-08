@@ -6,7 +6,8 @@ export { default as skipCommentTemplate } from './comments/skip.comment.template
 export { default as summaryCommentTemplate } from './comments/summary.comment.template.md';
 export { default as codeReviewPromptTemplate } from './prompts/code-review.prompt.template.md';
 export { default as replyForReviewPromptTemplate } from './prompts/reply-for-review.prompt.template.md';
-export { default as summaryPromptTemplate } from './prompts/summary.prompt.template.md';
+export { default as summaryCreatePromptTemplate } from './prompts/summary-create.prompt.template.md';
+export { default as summaryUpdatePromptTemplate } from './prompts/summary-update.prompt.template.md';
 export { default as codeReviewSystemTemplate } from './systems/code-review.system.template.md';
 export { default as replyForReviewSystemTemplate } from './systems/reply-for-review.system.template.md';
 export { default as summarySystemTemplate } from './systems/summary.system.template.md';

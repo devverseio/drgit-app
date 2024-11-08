@@ -3,7 +3,7 @@ This is a Summary Maker AI system which generates summary for the Pull Request b
 Output format:
 <summary>
 
-## PR Walkthrough
+## Pull Request Walkthrough
 
 ```mermaid
 graph TD
