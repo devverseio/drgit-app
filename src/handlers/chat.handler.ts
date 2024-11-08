@@ -5,10 +5,12 @@ import { Context } from 'probot';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
+import { RateLimitedQueue } from '~utils';
 
 export class ChatHandler {
   private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
+  private queue: RateLimitedQueue;
 
   constructor(
     private commentService: CommentService,
@@ -16,7 +18,9 @@ export class ChatHandler {
     private templateService: TemplateService,
     private openAiService: OpenAiService,
     private appService: AppService
-  ) {}
+  ) {
+    this.queue = new RateLimitedQueue();
+  }
 
   async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
     this.context = context;
@@ -87,11 +91,13 @@ export class ChatHandler {
     };
 
     const openAiProvider = this.openAiService.createProvider(apiKey);
-    const replyMessage = await generateText({
-      system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
-      model: openAiProvider(model),
-      prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
-    });
+    const replyMessage = await this.queue.schedule(() =>
+      generateText({
+        system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
+        model: openAiProvider(model),
+        prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
+      })
+    );
 
     return this.templateService.render(replyForReviewCommentTemplate, { response: replyMessage.text });
   }

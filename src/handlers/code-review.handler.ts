@@ -16,17 +16,21 @@ import {
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
+import { RateLimitedQueue } from '~utils';
 
 export class CodeReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
+  private queue: RateLimitedQueue;
 
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
     private openAiService: OpenAiService
-  ) {}
+  ) {
+    this.queue = new RateLimitedQueue();
+  }
 
   async handle(context: Context<'pull_request'>): Promise<void> {
     this.context = context;
@@ -223,19 +227,22 @@ export class CodeReviewHandler {
       language: this.config.language
     });
 
-    try {
-      const result = await generateText({
-        model: openAiProvider(model),
-        topP: appConfig.openAi.codeReviewTopP,
-        system,
-        prompt
-      });
+    return this.queue.schedule(async () => {
+      try {
+        const result = await generateText({
+          model: openAiProvider(model),
+          topP: appConfig.openAi.codeReviewTopP,
+          system,
+          prompt
+        });
 
-      return result.text;
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
-      throw new GenerateReportError(`Error generating review: ${errorMessage}`);
-    }
+        return result.text;
+      } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
+
+        throw new GenerateReportError(`Error generating review: ${errorMessage}`);
+      }
+    });
   }
 
   private cleanDiffString(input: string): string {

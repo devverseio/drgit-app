@@ -53,7 +53,9 @@ export default {
     '@octokit/plugin-rest-endpoint-methods',
     '@ai-sdk/openai',
     'ai',
-    'zod'
+    'zod',
+    'p-queue',
+    'p-retry'
   ],
   onwarn(warning, warn) {
     // Suppress warnings from any file in node_modules
