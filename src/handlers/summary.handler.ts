@@ -53,8 +53,8 @@ export class SummaryHandler {
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
       const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
-      const summary = await this.generateSummary(summaryFileContexts, openAiProvider);
-      const existingCommentId = await this.findExistingSummaryCommentId();
+      const { id: existingCommentId, body: previousSummaryBody } = await this.findExistingSummaryComment();
+      const summary = await this.generateSummary(summaryFileContexts, openAiProvider, previousSummaryBody);
 
       const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
         summary,
@@ -71,7 +71,10 @@ export class SummaryHandler {
     }
   }
 
-  private async findExistingSummaryCommentId(): Promise<number | undefined> {
+  private async findExistingSummaryComment(): Promise<{
+    id: number | undefined;
+    body: string | undefined;
+  }> {
     const {
       octokit,
       payload: { repository, pull_request }
@@ -86,7 +89,10 @@ export class SummaryHandler {
     // FIX This should be handled automatically or use a better way to detect
     const summaryComment = comments.find((comment) => comment.body?.includes('## Summary by Dr. GitHub'));
 
-    return summaryComment?.id;
+    return {
+      id: summaryComment?.id,
+      body: summaryComment?.body
+    };
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
@@ -186,8 +192,8 @@ export class SummaryHandler {
 
   private async generateSummary(
     summaryContexts: SummaryFileContext[],
-
-    openAiProvider: OpenAIProvider
+    openAiProvider: OpenAIProvider,
+    previousSummaryBody: string | undefined
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
@@ -195,7 +201,10 @@ export class SummaryHandler {
         topP: appConfig.openAi.summaryTopP,
         model: openAiProvider(this.config.model),
         system: this.templateService.render(summarySystemTemplate),
-        prompt: this.templateService.render(summarySystemTemplate, { context: filesContext })
+        prompt: previousSummaryBody
+          ? `Last Summary was: ${previousSummaryBody}
+          update the given summary for the following file contexts:\n${filesContext}`
+          : `create a summary for the following file contexts:\n${filesContext}`
       });
 
       return result.text;

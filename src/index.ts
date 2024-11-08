@@ -20,7 +20,10 @@ export default (app: Probot): void => {
       'pull_request.labeled'
 
     ],
-    (context) => Promise.all([summaryHandler.handle(context), codeReviewHandler.handle(context)])
+    async (context) => {
+      await summaryHandler.handle(context);
+      await codeReviewHandler.handle(context);
+    }
   );
 
   const chatHandler = new ChatHandler(commentService, configService, templateService, openAiService, appService);
