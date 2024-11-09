@@ -14,7 +14,9 @@ import {
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate,
   summaryCommentTemplate,
-  summarySystemTemplate
+  summaryCreatePromptTemplate,
+  summarySystemTemplate,
+  summaryUpdatePromptTemplate
 } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
@@ -57,17 +59,17 @@ export class SummaryHandler {
       const fileContents = await getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
       const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
-      const summary = await this.generateSummary(summaryFileContexts, openAiProvider);
-      const existingCommentId = await this.findExistingSummaryCommentId();
+      const existingSummaryComment = await this.findExistingSummaryComment();
+      const summary = await this.generateSummary(summaryFileContexts, openAiProvider, existingSummaryComment?.body);
 
-      const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
-        summary,
-        updatedAt: new Date().toString()
-      });
-
-      if (existingCommentId) {
-        await this.commentService.updateComment(context, existingCommentId, summaryCommentBody);
+      if (existingSummaryComment?.id) {
+        await this.commentService.updateComment(context, existingSummaryComment.id, summary);
       } else {
+        const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
+          summary,
+          updatedAt: new Date().toUTCString()
+        });
+
         await this.commentService.createComment(context, summaryCommentBody);
       }
     } catch (error) {
@@ -75,7 +77,9 @@ export class SummaryHandler {
     }
   }
 
-  private async findExistingSummaryCommentId(): Promise<number | undefined> {
+  private async findExistingSummaryComment(): Promise<
+    RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined
+  > {
     const {
       octokit,
       payload: { repository, pull_request }
@@ -88,9 +92,7 @@ export class SummaryHandler {
     });
 
     // FIX This should be handled automatically or use a better way to detect
-    const summaryComment = comments.find((comment) => comment.body?.includes('## Summary by Dr. GitHub'));
-
-    return summaryComment?.id;
+    return comments.find((comment) => comment.body?.includes('## Summary by Dr. GitHub'));
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
@@ -177,18 +179,23 @@ export class SummaryHandler {
 
   private async generateSummary(
     summaryContexts: SummaryFileContext[],
-    openAiProvider: OpenAIProvider
+    openAiProvider: OpenAIProvider,
+    existingSummaryCommentBody: string | undefined
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
-      const result = await this.queue.schedule(() =>
-        generateText({
-          topP: appConfig.openAi.summaryTopP,
-          model: openAiProvider(this.config.model),
-          system: this.templateService.render(summarySystemTemplate),
-          prompt: this.templateService.render(summarySystemTemplate, { context: filesContext })
-        })
-      );
+      const result = await generateText({
+        topP: appConfig.openAi.summaryTopP,
+        model: openAiProvider(this.config.model),
+        system: this.templateService.render(summarySystemTemplate),
+        prompt: existingSummaryCommentBody
+          ? this.templateService.render(summaryUpdatePromptTemplate, {
+              existingSummary: existingSummaryCommentBody,
+              filesContext
+            })
+          : this.templateService.render(summaryCreatePromptTemplate, { filesContext })
+      });
+
       return result.text;
     } catch {
       return 'No summary available';

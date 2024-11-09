@@ -3,4 +3,13 @@ This is a Summary Maker AI system which generates summary for the Pull Request b
 Output format:
 <summary>
 
+## Pull Request Walkthrough
+
+```mermaid
+graph TD
+  ...
+  ...
+  ...
+```
+
 Respond in {{language}} in {{tone}} language tone ({{toneDescription}}).
