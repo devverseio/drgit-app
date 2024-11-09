@@ -62,9 +62,9 @@ export class ChatHandler {
 
   private shouldSkipForBot(): boolean {
     const { comment } = this.context.payload;
-    const slug = this.appService.getAppSlug();
+    const slug = this.appService.getBotSlug();
 
-    return !comment.in_reply_to_id && comment.user.login === `${slug}[bot]`;
+    return !comment.in_reply_to_id && comment.user.login === slug;
   }
 
   private shouldSkipForClosedPullRequests(): boolean {

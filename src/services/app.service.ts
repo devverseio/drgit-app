@@ -36,6 +36,14 @@ export class AppService {
     return this.appData.slug;
   }
 
+  getBotSlug(): string {
+    if (!this.appData) {
+      throw new InternalError('AppService not initialized. Call init() first.');
+    }
+
+    return `${this.appData.slug}[bot]`;
+  }
+
   getAppNodeId(): string {
     if (!this.appData) {
       throw new InternalError('AppService not initialized. Call init() first.');
