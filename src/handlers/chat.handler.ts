@@ -44,6 +44,7 @@ export class ChatHandler {
     const slug = this.appService.getAppSlug();
 
     return (
+      !comment.in_reply_to_id &&
       this.shouldSkipForBot() &&
       this.config.chat.enabled &&
       comment.body.includes(`@${slug}`) &&
@@ -57,7 +58,7 @@ export class ChatHandler {
     const { comment } = this.context.payload;
     const slug = this.appService.getBotSlug();
 
-    return !comment.in_reply_to_id && comment.user.login === slug;
+    return comment.user.login === slug;
   }
 
   private shouldSkipForClosedPullRequests(): boolean {
