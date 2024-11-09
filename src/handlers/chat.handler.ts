@@ -3,7 +3,7 @@ import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
-import { Config, TemplateReplacement } from '~common/types';
+import { Config } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 
@@ -135,21 +135,16 @@ export class ChatHandler {
     parentCommentBody: string,
     comment: PullRequestReviewComment
   ): Promise<string> {
-    const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
-      system: {
+    const openAiProvider = this.openAiService.createProvider(apiKey);
+    const replyMessage = await generateText({
+      system: this.templateService.render(chatSystemTemplate, {
         context: parentCommentBody,
         tone: toneDescription[this.config.chat.tone],
         profile: profileDescription[this.config.chat.profile],
         language: this.config.language
-      },
-      prompt: { username: comment.user.login, body: comment.body }
-    };
-
-    const openAiProvider = this.openAiService.createProvider(apiKey);
-    const replyMessage = await generateText({
-      system: this.templateService.render(chatSystemTemplate, replacements.system),
+      }),
       model: openAiProvider(model),
-      prompt: this.templateService.render(chatPromptTemplate, replacements.prompt)
+      prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
     });
 
     return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
