@@ -1,5 +1,4 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
-import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
@@ -185,11 +184,9 @@ export class CodeReviewHandler {
   }
 
   private shouldSkip(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
     return (
       !this.config.review.enabled ||
-      this.shouldSkipForLabels(labels) ||
+      this.shouldSkipForLabels() ||
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
@@ -216,7 +213,9 @@ export class CodeReviewHandler {
     return this.config.review.stopOn.merged && !!merged;
   }
 
-  private shouldSkipForLabels(labels: Label[]): boolean {
+  private shouldSkipForLabels(): boolean {
+    const { labels } = this.context.payload.pull_request;
+
     return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 

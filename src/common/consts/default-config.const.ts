@@ -15,6 +15,7 @@ export const defaultConfig: Config = {
   },
   chat: {
     enabled: true,
+    ignore: { label: [], title: [], branch: [] },
     stopOn: { closed: true, locked: false, merged: true }
   },
   language: 'English (United States)',

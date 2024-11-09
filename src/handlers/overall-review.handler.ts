@@ -1,6 +1,5 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { Label } from '@octokit/webhooks-types';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
@@ -81,11 +80,9 @@ export class OverallReviewHandler {
   }
 
   private shouldSkip(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
     return (
       !this.config.review.enabled ||
-      this.shouldSkipForLabels(labels) ||
+      this.shouldSkipForLabels() ||
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
@@ -112,7 +109,9 @@ export class OverallReviewHandler {
     return this.config.review.stopOn.merged && !!merged;
   }
 
-  private shouldSkipForLabels(labels: Label[]): boolean {
+  private shouldSkipForLabels(): boolean {
+    const { labels } = this.context.payload.pull_request;
+
     return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 

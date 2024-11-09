@@ -48,9 +48,28 @@ export class ChatHandler {
       this.shouldSkipForBot() &&
       this.config.chat.enabled &&
       comment.body.includes(`@${slug}`) &&
+      this.shouldSkipForLabels() &&
+      this.shouldSkipForTitles() &&
+      this.shouldSkipForBranches() &&
       this.shouldSkipForClosedPullRequests() &&
       this.shouldSkipForLockedPullRequests() &&
       this.shouldSkipForMergedPullRequests()
+    );
+  }
+
+  private shouldSkipForLabels(): boolean {
+    const { labels } = this.context.payload.pull_request;
+
+    return this.config.chat.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+  }
+
+  private shouldSkipForTitles(): boolean {
+    return this.config.chat.ignore.title.some((ignored) => this.context.payload.pull_request.title.includes(ignored));
+  }
+
+  private shouldSkipForBranches(): boolean {
+    return this.config.chat.ignore.branch.some((ignored) =>
+      this.context.payload.pull_request.head.ref.includes(ignored)
     );
   }
 
