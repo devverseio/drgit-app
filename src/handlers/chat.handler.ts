@@ -39,13 +39,12 @@ export class ChatHandler {
 
   private shouldSkip(): boolean {
     const { comment } = this.context.payload;
-    const slug = this.appService.getAppSlug();
 
     return (
+      !this.config.chat.enabled ||
       !comment.in_reply_to_id ||
       this.shouldSkipForBot() ||
-      !this.config.chat.enabled ||
-      !comment.body.includes(`@${slug}`) ||
+      this.shouldSkipForMention() ||
       this.shouldSkipForLabels() ||
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
@@ -53,6 +52,17 @@ export class ChatHandler {
       this.shouldSkipForLockedPullRequests() ||
       this.shouldSkipForMergedPullRequests()
     );
+  }
+
+  private shouldSkipForMention(): boolean {
+    const { comment } = this.context.payload;
+    const slug = this.appService.getAppSlug();
+
+    if (!this.config.chat.forceMention) {
+      return false;
+    }
+
+    return !comment.body.includes(`@${slug}`);
   }
 
   private shouldSkipForLabels(): boolean {

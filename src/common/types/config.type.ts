@@ -10,7 +10,7 @@ type PullRequest = {
   ignore: Ignore;
 };
 
-type Chat = PullRequest & {};
+type Chat = PullRequest & { forceMention: boolean };
 
 type Review = PullRequest & {};
 
