@@ -175,7 +175,7 @@ export class SummaryHandler {
 
           try {
             const result = await generateObject({
-              topP: 0.3,
+              topP: appConfig.openAi.summaryTopP,
               model: openAiProvider(this.config.model),
               system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
