@@ -58,14 +58,14 @@ export class SummaryHandler {
       const existingSummaryComment = await this.findExistingSummaryComment();
       const summary = await this.generateSummary(summaryFileContexts, openAiProvider, existingSummaryComment?.body);
 
-      const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
-        summary,
-        updatedAt: new Date().toUTCString()
-      });
-
       if (existingSummaryComment?.id) {
-        await this.commentService.updateComment(context, existingSummaryComment.id, summaryCommentBody);
+        await this.commentService.updateComment(context, existingSummaryComment.id, summary);
       } else {
+        const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
+          summary,
+          updatedAt: new Date().toUTCString()
+        });
+
         await this.commentService.createComment(context, summaryCommentBody);
       }
     } catch (error) {
