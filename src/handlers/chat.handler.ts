@@ -2,7 +2,7 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { toneDescription } from '~common/consts';
+import { profileDescription, toneDescription } from '~common/consts';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
@@ -137,12 +137,12 @@ export class ChatHandler {
   ): Promise<string> {
     const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
       system: {
-        body: parentCommentBody,
-        tone: this.config.chat.tone,
-        toneDescription: toneDescription[this.config.chat.tone],
+        context: parentCommentBody,
+        tone: toneDescription[this.config.chat.tone],
+        profile: profileDescription[this.config.chat.profile],
         language: this.config.language
       },
-      prompt: { username: comment.user.login, body: comment.body, profile: this.config.chat.profile }
+      prompt: { username: comment.user.login, body: comment.body }
     };
 
     const openAiProvider = this.openAiService.createProvider(apiKey);

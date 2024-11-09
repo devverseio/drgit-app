@@ -1,7 +1,7 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { toneDescription } from '~common/consts';
+import { profileDescription, toneDescription } from '~common/consts';
 import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
@@ -235,16 +235,19 @@ export class CodeReviewHandler {
     model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
-    const prompt = this.templateService.render(codeReviewPromptTemplate, {
-      content,
-      diff: cleanDiffString(diff),
-      profile: this.config.review.profile
-    });
-    const system = this.templateService.render(codeReviewSystemTemplate, {
-      tone: this.config.review.tone,
-      toneDescription: toneDescription[this.config.review.tone],
-      language: this.config.language
-    });
+    const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
+      system: {
+        tone: toneDescription[this.config.review.tone],
+        language: this.config.language,
+        profile: profileDescription[this.config.review.profile]
+      },
+      prompt: {
+        content,
+        diff: cleanDiffString(diff)
+      }
+    };
+    const prompt = this.templateService.render(codeReviewPromptTemplate, replacements.prompt);
+    const system = this.templateService.render(codeReviewSystemTemplate, replacements.system);
 
     try {
       const result = await generateText({

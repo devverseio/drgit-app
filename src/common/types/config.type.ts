@@ -1,10 +1,8 @@
-import { SupportedModel, Tone } from '~common/enums';
+import { Profile, SupportedModel, Tone } from '~common/enums';
 
 type Ignore = Record<'title' | 'branch' | 'label', Array<string>>;
 
 type StopOn = Record<'closed' | 'merged' | 'locked', boolean>;
-
-type Profile = 'chill' | 'assertive';
 
 type PullRequest = {
   enabled: boolean;

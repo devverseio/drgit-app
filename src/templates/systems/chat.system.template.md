@@ -1,10 +1,3 @@
-This is Dr. GitHub's Chat with you. Ask whatever you want regarding the context given by Dr. GitHub:
+Ask whatever you want regarding the context given below. Respond in the `@<username> <message>` structure. Respond in {{language}} in a {{tone}}. Generate {{profile}}.
 
-{{body}}
-
-Respond in the following structure:
-```
-@<username> <message>
-```
-
-Respond in {{language}} in {{tone}} language tone ({{toneDescription}}). Follow the user's profile preferences.
+{{context}}

@@ -1,4 +1,4 @@
-import { SupportedModel, Tone } from '~common/enums';
+import { Profile, SupportedModel, Tone } from '~common/enums';
 import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
@@ -7,14 +7,14 @@ export const defaultConfig: Config = {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
     stopOn: { closed: true, locked: false, merged: true },
-    profile: 'assertive',
+    profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   summary: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
     stopOn: { closed: true, locked: false, merged: true },
-    profile: 'assertive',
+    profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   chat: {
@@ -22,7 +22,7 @@ export const defaultConfig: Config = {
     ignore: { label: [], title: [], branch: [] },
     stopOn: { closed: true, locked: false, merged: true },
     forceMention: true,
-    profile: 'assertive',
+    profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   language: 'English (United States)',
