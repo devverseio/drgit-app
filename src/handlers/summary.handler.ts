@@ -60,7 +60,7 @@ export class SummaryHandler {
 
       const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
         summary,
-        updatedAt: new Date().toString()
+        updatedAt: new Date().toUTCString()
       });
 
       if (existingSummaryComment?.id) {
