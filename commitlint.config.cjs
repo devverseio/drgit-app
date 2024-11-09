@@ -20,7 +20,7 @@ const config = {
     ],
     'subject-max-length': [2, 'always', 72],
     'body-max-length': [2, 'always', 80],
-    'subject-case': [2, 'always', 'lower-case']
+    'subject-case': [1, 'always', 'lower-case']
   },
   defaultIgnores: false,
   helpUrl: 'https://github.com/conventional-changelog/commitlint/#what-is-commitlint'
