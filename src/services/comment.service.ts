@@ -22,7 +22,7 @@ export class CommentService {
     });
   }
 
-  createReview(
+  createReviewComment(
     context: Context<'pull_request'>,
     body: string,
     path: string,
@@ -44,7 +44,7 @@ export class CommentService {
     });
   }
 
-  async createReplyForReview(
+  async createReplyForReviewComment(
     context: Context<'pull_request_review_comment'>,
     body: string,
     comment: PullRequestReviewComment

@@ -34,7 +34,7 @@ export class ChatHandler {
 
     const replyMessage = await this.generateReplyMessage(apiKey, this.config.model);
     if (replyMessage) {
-      await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
+      await this.commentService.createReplyForReviewComment(this.context, replyMessage, this.context.payload.comment);
     }
   }
 

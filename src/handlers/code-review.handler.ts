@@ -60,7 +60,7 @@ export class CodeReviewHandler {
               combinedDiff.map(async (diff) => {
                 const result = await this.generateReport(file.content, diff.content, config.model, openAiProvider);
 
-                return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
+                return this.commentService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
             );
           }
