@@ -1,5 +1,4 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
@@ -32,10 +31,9 @@ export class ChatHandler {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, this.config.model);
-    if (replyMessage) {
-      await this.commentService.createReplyForReviewComment(this.context, replyMessage, this.context.payload.comment);
-    }
+    const replyContent = await this.generateReplyContent(apiKey, this.config.model);
+
+    await this.commentService.createReplyForReviewComment(this.context, replyContent, this.context.payload.comment);
   }
 
   private shouldSkip(): boolean {
@@ -109,13 +107,6 @@ export class ChatHandler {
     return this.config.chat.stopOn.merged && !!merged_at;
   }
 
-  private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
-    const { comment } = this.context.payload;
-    const parentComment = await this.fetchComment();
-
-    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
-  }
-
   private async fetchComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
     const {
       comment,
@@ -129,16 +120,13 @@ export class ChatHandler {
     });
   }
 
-  private async buildReplyContent(
-    apiKey: string,
-    model: string,
-    parentCommentBody: string,
-    comment: PullRequestReviewComment
-  ): Promise<string> {
+  private async generateReplyContent(apiKey: string, model: string): Promise<string> {
+    const { comment } = this.context.payload;
+    const parentComment = await this.fetchComment();
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await generateText({
       system: this.templateService.render(chatSystemTemplate, {
-        context: parentCommentBody,
+        context: parentComment.data.body,
         tone: toneDescription[this.config.chat.tone],
         profile: profileDescription[this.config.chat.profile],
         language: this.config.language
