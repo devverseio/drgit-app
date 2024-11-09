@@ -9,6 +9,7 @@ import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForRe
 export class ChatHandler {
   private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
+  private config!: Config;
 
   constructor(
     private commentService: CommentService,
@@ -31,14 +32,19 @@ export class ChatHandler {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.model);
+    this.config = config;
+
+    const replyMessage = await this.generateReplyMessage(apiKey, this.config.model);
     if (replyMessage) {
       await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
     }
   }
 
   private async shouldReply(config: Config): Promise<boolean> {
-    const { comment } = this.context.payload;
+    const {
+      comment,
+      pull_request: { state, locked, merged_at }
+    } = this.context.payload;
     const slug = await this.appService.getAppSlug(this.context);
 
     if (!this.mentionRegex) {
@@ -51,7 +57,13 @@ export class ChatHandler {
       !!comment.in_reply_to_id &&
       comment.user.login !== `${slug}[bot]` &&
       config.chat.enabled &&
-      !!this.mentionRegex?.test(comment.body)
+      !!this.mentionRegex?.test(comment.body) &&
+      !this.config.review.stopOn.closed &&
+      state !== 'closed' &&
+      !this.config.review.stopOn.locked &&
+      !locked &&
+      !this.config.review.stopOn.merged &&
+      !merged_at
     );
   }
 

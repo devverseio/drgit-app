@@ -81,13 +81,16 @@ export class OverallReviewHandler {
   }
 
   private shouldSkipProcess(): boolean {
-    const { labels } = this.context.payload.pull_request;
+    const { labels, merged, locked, state } = this.context.payload.pull_request;
 
     return (
       !this.config.review.enabled ||
       this.shouldSkipForLabels(labels) ||
       this.shouldSkipForTitles() ||
-      this.shouldSkipForBranches()
+      this.shouldSkipForBranches() ||
+      (this.config.review.stopOn.closed && state === 'closed') ||
+      (this.config.review.stopOn.locked && locked) ||
+      (this.config.review.stopOn.merged && !!merged)
     );
   }
 

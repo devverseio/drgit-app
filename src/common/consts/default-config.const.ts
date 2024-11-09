@@ -5,14 +5,17 @@ export const defaultConfig: Config = {
   model: SupportedModel.GPT_4_O_MINI,
   review: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] }
+    ignore: { label: [], title: [], branch: [] },
+    stopOn: { closed: true, locked: true, merged: true }
   },
   summary: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] }
+    ignore: { label: [], title: [], branch: [] },
+    stopOn: { closed: true, locked: true, merged: true }
   },
   chat: {
-    enabled: true
+    enabled: true,
+    stopOn: { closed: true, locked: true, merged: true }
   },
   language: 'English (United States)',
   tone: Tone.INFORMAL,
