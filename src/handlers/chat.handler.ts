@@ -2,9 +2,10 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
+import { toneDescription } from '~common/consts';
 import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
+import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 
 export class ChatHandler {
   private context!: Context<'pull_request_review_comment'>;
@@ -135,17 +136,22 @@ export class ChatHandler {
     comment: PullRequestReviewComment
   ): Promise<string> {
     const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
-      system: { body: parentCommentBody },
-      prompt: { username: comment.user.login, body: comment.body }
+      system: {
+        body: parentCommentBody,
+        tone: this.config.chat.tone,
+        toneDescription: toneDescription[this.config.chat.tone],
+        language: this.config.language
+      },
+      prompt: { username: comment.user.login, body: comment.body, profile: this.config.chat.profile }
     };
 
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await generateText({
-      system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
+      system: this.templateService.render(chatSystemTemplate, replacements.system),
       model: openAiProvider(model),
-      prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
+      prompt: this.templateService.render(chatPromptTemplate, replacements.prompt)
     });
 
-    return this.templateService.render(replyForReviewCommentTemplate, { response: replyMessage.text });
+    return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
   }
 }

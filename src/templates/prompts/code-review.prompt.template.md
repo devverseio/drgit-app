@@ -6,3 +6,5 @@ Code context: {{content}}. Diff to review: {{diff}}. Analyze the diff and sugges
 ```
 
 Indicate only necessary changes with clear guidance on what to add and remove.
+
+Profile: {{profile}}

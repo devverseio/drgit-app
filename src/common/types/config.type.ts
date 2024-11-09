@@ -4,24 +4,27 @@ type Ignore = Record<'title' | 'branch' | 'label', Array<string>>;
 
 type StopOn = Record<'closed' | 'merged' | 'locked', boolean>;
 
+type Profile = 'chill' | 'assertive';
+
 type PullRequest = {
   enabled: boolean;
   stopOn: StopOn;
   ignore: Ignore;
 };
 
-type Chat = PullRequest & { forceMention: boolean };
+type Writing = { profile: Profile; tone: Tone };
 
-type Review = PullRequest & {};
+type Chat = PullRequest & Writing & { forceMention: boolean };
 
-type Summary = PullRequest & {};
+type Review = PullRequest & Writing & {};
+
+type Summary = PullRequest & Writing & {};
 
 export type Config = {
   model: SupportedModel;
   review: Review;
   chat: Chat;
   summary: Summary;
-  tone: Tone;
   language: string;
   earlyAccess: boolean;
 };

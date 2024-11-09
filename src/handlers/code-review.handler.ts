@@ -235,11 +235,14 @@ export class CodeReviewHandler {
     model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
-    const replacement: TemplateReplacement = { content, diff: cleanDiffString(diff) };
-    const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
+    const prompt = this.templateService.render(codeReviewPromptTemplate, {
+      content,
+      diff: cleanDiffString(diff),
+      profile: this.config.review.profile
+    });
     const system = this.templateService.render(codeReviewSystemTemplate, {
-      tone: this.config.tone,
-      toneDescription: toneDescription[this.config.tone],
+      tone: this.config.review.tone,
+      toneDescription: toneDescription[this.config.review.tone],
       language: this.config.language
     });
 
