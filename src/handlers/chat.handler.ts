@@ -27,9 +27,7 @@ export class ChatHandler {
 
     this.config = config;
 
-    const shouldSkip = this.shouldSkip();
-
-    if (shouldSkip) {
+    if (this.shouldSkip()) {
       return;
     }
 

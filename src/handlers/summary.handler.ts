@@ -43,9 +43,7 @@ export class SummaryHandler {
 
       this.config = config;
 
-      const shouldSkip = this.shouldSkip();
-
-      if (shouldSkip) {
+      if (this.shouldSkip()) {
         return;
       }
 

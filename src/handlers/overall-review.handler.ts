@@ -49,9 +49,7 @@ export class OverallReviewHandler {
 
       this.config = config;
 
-      const shouldSkip = this.shouldSkip();
-
-      if (shouldSkip) {
+      if (this.shouldSkip()) {
         const body = this.makeSkipComment();
 
         await this.commentService.createComment(this.context, body);
