@@ -44,15 +44,15 @@ export class ChatHandler {
     const slug = this.appService.getAppSlug();
 
     return (
-      !comment.in_reply_to_id &&
-      this.shouldSkipForBot() &&
-      this.config.chat.enabled &&
-      comment.body.includes(`@${slug}`) &&
-      this.shouldSkipForLabels() &&
-      this.shouldSkipForTitles() &&
-      this.shouldSkipForBranches() &&
-      this.shouldSkipForClosedPullRequests() &&
-      this.shouldSkipForLockedPullRequests() &&
+      !comment.in_reply_to_id ||
+      this.shouldSkipForBot() ||
+      !this.config.chat.enabled ||
+      !comment.body.includes(`@${slug}`) ||
+      this.shouldSkipForLabels() ||
+      this.shouldSkipForTitles() ||
+      this.shouldSkipForBranches() ||
+      this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForLockedPullRequests() ||
       this.shouldSkipForMergedPullRequests()
     );
   }
