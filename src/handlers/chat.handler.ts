@@ -26,13 +26,13 @@ export class ChatHandler {
       this.configService.getApiKey(this.context),
       this.configService.getConfig(this.context)]);
 
-    const shouldSkip = await this.shouldSkip();
+    this.config = config;
+
+    const shouldSkip = this.shouldSkip();
 
     if (shouldSkip) {
       return;
     }
-
-    this.config = config;
 
     const replyMessage = await this.generateReplyMessage(apiKey, this.config.model);
     if (replyMessage) {
@@ -40,9 +40,9 @@ export class ChatHandler {
     }
   }
 
-  private async shouldSkip(): Promise<boolean> {
+  private shouldSkip(): boolean {
     const { comment } = this.context.payload;
-    const slug = await this.appService.getAppSlug(this.context);
+    const slug = this.appService.getAppSlug();
 
     if (!this.mentionRegex) {
       if (slug) {
@@ -51,7 +51,7 @@ export class ChatHandler {
     }
 
     return (
-      (await this.shouldSkipForBot()) &&
+      this.shouldSkipForBot() &&
       this.config.chat.enabled &&
       !!this.mentionRegex?.test(comment.body) &&
       this.shouldSkipForClosedPullRequests() &&
@@ -60,9 +60,9 @@ export class ChatHandler {
     );
   }
 
-  private async shouldSkipForBot(): Promise<boolean> {
+  private shouldSkipForBot(): boolean {
     const { comment } = this.context.payload;
-    const slug = await this.appService.getAppSlug(this.context);
+    const slug = this.appService.getAppSlug();
 
     return !comment.in_reply_to_id && comment.user.login === `${slug}[bot]`;
   }

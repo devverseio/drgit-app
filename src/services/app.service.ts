@@ -1,31 +1,46 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
+import { InternalError } from '~errors';
 
 export class AppService {
+  private static instance: AppService;
   private appData?: RestEndpointMethodTypes['apps']['getAuthenticated']['response']['data'];
 
-  constructor() {}
+  private constructor() {}
 
-  private async getAppData(
-    context: Context
-  ): Promise<RestEndpointMethodTypes['apps']['getAuthenticated']['response']['data']> {
-    if (!this.appData) {
-      const { data } = await context.octokit.apps.getAuthenticated();
-      this.appData = data;
+  public static getInstance(): AppService {
+    if (!AppService.instance) {
+      AppService.instance = new AppService();
     }
 
-    return this.appData;
+    return AppService.instance;
   }
 
-  async getAppSlug(context: Context): Promise<string | undefined> {
-    const appData = await this.getAppData(context);
+  async init(context: Context): Promise<void> {
+    if (!this.appData) {
+      try {
+        const { data } = await context.octokit.apps.getAuthenticated();
 
-    return appData?.slug;
+        this.appData = data;
+      } catch {
+        throw new InternalError('Initialization of app data failed.');
+      }
+    }
   }
 
-  async getAppNodeId(context: Context): Promise<string | undefined> {
-    const appData = await this.getAppData(context);
+  getAppSlug(): string | undefined {
+    if (!this.appData) {
+      throw new InternalError('AppService not initialized. Call init() first.');
+    }
 
-    return appData?.node_id;
+    return this.appData.slug;
+  }
+
+  getAppNodeId(): string {
+    if (!this.appData) {
+      throw new InternalError('AppService not initialized. Call init() first.');
+    }
+
+    return this.appData.node_id;
   }
 }

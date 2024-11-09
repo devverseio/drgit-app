@@ -53,7 +53,7 @@ export class OverallReviewHandler {
       const shouldSkip = this.shouldSkip();
 
       if (shouldSkip) {
-        const body = await this.makeSkipComment();
+        const body = this.makeSkipComment();
 
         await this.commentService.createComment(this.context, body);
 
@@ -203,11 +203,11 @@ export class OverallReviewHandler {
     };
   }
 
-  private async makeSkipComment(): Promise<string> {
+  private makeSkipComment(): string {
     const replacement: TemplateReplacement = {
       branchName: this.context.payload.pull_request.head.ref,
       configFileName: appConfig.github.configFileName,
-      drGitHubLabelName: await this.appService.getAppSlug(this.context)
+      drGitHubLabelName: this.appService.getAppSlug()
     };
 
     return this.templateService.render(skipCommentTemplate, replacement);
