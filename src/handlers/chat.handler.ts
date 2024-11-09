@@ -7,7 +7,6 @@ import { AppService, CommentService, ConfigService, OpenAiService, TemplateServi
 import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
 
 export class ChatHandler {
-  private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
   private config!: Config;
 
@@ -44,16 +43,10 @@ export class ChatHandler {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
-    if (!this.mentionRegex) {
-      if (slug) {
-        this.mentionRegex = new RegExp(`@${slug}`, 'g');
-      }
-    }
-
     return (
       this.shouldSkipForBot() &&
       this.config.chat.enabled &&
-      !!this.mentionRegex?.test(comment.body) &&
+      comment.body.includes(`@${slug}`) &&
       this.shouldSkipForClosedPullRequests() &&
       this.shouldSkipForLockedPullRequests() &&
       this.shouldSkipForMergedPullRequests()
