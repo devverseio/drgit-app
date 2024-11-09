@@ -106,9 +106,9 @@ export class SummaryHandler {
       this.shouldSkipForLabels(labels) ||
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
-      (this.config.review.stopOn.closed && state === 'closed') ||
-      (this.config.review.stopOn.locked && locked) ||
-      (this.config.review.stopOn.merged && !!merged)
+      (this.config.summary.stopOn.closed && state === 'closed') ||
+      (this.config.summary.stopOn.locked && locked) ||
+      (this.config.summary.stopOn.merged && !!merged)
     );
   }
 

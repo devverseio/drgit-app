@@ -58,11 +58,11 @@ export class ChatHandler {
       comment.user.login !== `${slug}[bot]` &&
       config.chat.enabled &&
       !!this.mentionRegex?.test(comment.body) &&
-      !this.config.review.stopOn.closed &&
+      !this.config.chat.stopOn.closed &&
       state !== 'closed' &&
-      !this.config.review.stopOn.locked &&
+      !this.config.chat.stopOn.locked &&
       !locked &&
-      !this.config.review.stopOn.merged &&
+      !this.config.chat.stopOn.merged &&
       !merged_at
     );
   }
