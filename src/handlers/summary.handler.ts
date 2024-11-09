@@ -134,15 +134,15 @@ export class SummaryHandler {
   }
 
   private shouldSkipForTitles(): boolean {
-    return this.config.summary.ignore.title.some((ignored) =>
-      this.context.payload.pull_request.title.includes(ignored)
-    );
+    const { title } = this.context.payload.pull_request;
+
+    return this.config.summary.ignore.title.some((ignored) => title.includes(ignored));
   }
 
   private shouldSkipForBranches(): boolean {
-    return this.config.summary.ignore.branch.some((ignored) =>
-      this.context.payload.pull_request.head.ref.includes(ignored)
-    );
+    const { ref } = this.context.payload.pull_request.head;
+
+    return this.config.summary.ignore.branch.some((ignored) => ref.includes(ignored));
   }
 
   private async generateFileContexts(
