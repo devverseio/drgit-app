@@ -26,9 +26,9 @@ export class ChatHandler {
       this.configService.getApiKey(this.context),
       this.configService.getConfig(this.context)]);
 
-    const shouldReply = await this.shouldReply(config);
+    const shouldSkipProcess = await this.shouldSkipProcess();
 
-    if (!shouldReply) {
+    if (shouldSkipProcess) {
       return;
     }
 
@@ -40,11 +40,8 @@ export class ChatHandler {
     }
   }
 
-  private async shouldReply(config: Config): Promise<boolean> {
-    const {
-      comment,
-      pull_request: { state, locked, merged_at }
-    } = this.context.payload;
+  private async shouldSkipProcess(): Promise<boolean> {
+    const { comment } = this.context.payload;
     const slug = await this.appService.getAppSlug(this.context);
 
     if (!this.mentionRegex) {
@@ -54,17 +51,38 @@ export class ChatHandler {
     }
 
     return (
-      !!comment.in_reply_to_id &&
-      comment.user.login !== `${slug}[bot]` &&
-      config.chat.enabled &&
+      (await this.shouldSkipForBot()) &&
+      this.config.chat.enabled &&
       !!this.mentionRegex?.test(comment.body) &&
-      !this.config.chat.stopOn.closed &&
-      state !== 'closed' &&
-      !this.config.chat.stopOn.locked &&
-      !locked &&
-      !this.config.chat.stopOn.merged &&
-      !merged_at
+      this.shouldSkipForClosedPullRequests() &&
+      this.shouldSkipForLockedPullRequests() &&
+      this.shouldSkipForMergedPullRequests()
     );
+  }
+
+  private async shouldSkipForBot(): Promise<boolean> {
+    const { comment } = this.context.payload;
+    const slug = await this.appService.getAppSlug(this.context);
+
+    return !comment.in_reply_to_id && comment.user.login === `${slug}[bot]`;
+  }
+
+  private shouldSkipForClosedPullRequests(): boolean {
+    const { state } = this.context.payload.pull_request;
+
+    return this.config.chat.stopOn.closed && state === 'closed';
+  }
+
+  private shouldSkipForLockedPullRequests(): boolean {
+    const { locked } = this.context.payload.pull_request;
+
+    return this.config.chat.stopOn.locked && locked;
+  }
+
+  private shouldSkipForMergedPullRequests(): boolean {
+    const { merged_at } = this.context.payload.pull_request;
+
+    return this.config.chat.stopOn.merged && !!merged_at;
   }
 
   private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {

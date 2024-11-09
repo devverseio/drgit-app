@@ -99,17 +99,35 @@ export class SummaryHandler {
   }
 
   private shouldSkipProcess(): boolean {
-    const { labels, state, merged, locked } = this.context.payload.pull_request;
+    const { labels } = this.context.payload.pull_request;
 
     return (
       !this.config.summary.enabled ||
       this.shouldSkipForLabels(labels) ||
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
-      (this.config.summary.stopOn.closed && state === 'closed') ||
-      (this.config.summary.stopOn.locked && locked) ||
-      (this.config.summary.stopOn.merged && !!merged)
+      this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForLockedPullRequests() ||
+      this.shouldSkipForMergedPullRequests()
     );
+  }
+
+  private shouldSkipForClosedPullRequests(): boolean {
+    const { state } = this.context.payload.pull_request;
+
+    return this.config.summary.stopOn.closed && state === 'closed';
+  }
+
+  private shouldSkipForLockedPullRequests(): boolean {
+    const { locked } = this.context.payload.pull_request;
+
+    return this.config.summary.stopOn.locked && locked;
+  }
+
+  private shouldSkipForMergedPullRequests(): boolean {
+    const { merged } = this.context.payload.pull_request;
+
+    return this.config.summary.stopOn.merged && !!merged;
   }
 
   private shouldSkipForLabels(labels: Label[]): boolean {
