@@ -6,16 +6,16 @@ export const defaultConfig: Config = {
   review: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
-    stopOn: { closed: true, locked: true, merged: true }
+    stopOn: { closed: true, locked: false, merged: true }
   },
   summary: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
-    stopOn: { closed: true, locked: true, merged: true }
+    stopOn: { closed: true, locked: false, merged: true }
   },
   chat: {
     enabled: true,
-    stopOn: { closed: true, locked: true, merged: true }
+    stopOn: { closed: true, locked: false, merged: true }
   },
   language: 'English (United States)',
   tone: Tone.INFORMAL,
