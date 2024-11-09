@@ -6,7 +6,7 @@ import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
-import { getPullRequestFilesContent } from '~helpers';
+import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
@@ -235,7 +235,7 @@ export class CodeReviewHandler {
     model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
-    const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
+    const replacement: TemplateReplacement = { content, diff: cleanDiffString(diff) };
     const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
     const system = this.templateService.render(codeReviewSystemTemplate, {
       tone: this.config.tone,
@@ -256,10 +256,6 @@ export class CodeReviewHandler {
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
       throw new GenerateReportError(`Error generating review: ${errorMessage}`);
     }
-  }
-
-  private cleanDiffString(input: string): string {
-    return input.replace(/^'|\+$/g, '').trim();
   }
 
   private async handleError(error: unknown): Promise<void> {

@@ -13,3 +13,5 @@ export const isTextContent = (content: string): boolean => {
   });
   return printableChars.length / content.length > 0.9;
 };
+
+export const cleanDiffString = (input: string): string => input.replace(/^'|\+$/g, '').trim();
