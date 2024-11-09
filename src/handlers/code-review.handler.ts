@@ -44,9 +44,9 @@ export class CodeReviewHandler {
 
       this.config = config;
 
-      const shouldSkipProcess = this.shouldSkipProcess();
+      const shouldSkip = this.shouldSkip();
 
-      if (shouldSkipProcess) {
+      if (shouldSkip) {
         return;
       }
 
@@ -184,7 +184,7 @@ export class CodeReviewHandler {
     );
   }
 
-  private shouldSkipProcess(): boolean {
+  private shouldSkip(): boolean {
     const { labels } = this.context.payload.pull_request;
 
     return (

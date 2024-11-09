@@ -26,9 +26,9 @@ export class ChatHandler {
       this.configService.getApiKey(this.context),
       this.configService.getConfig(this.context)]);
 
-    const shouldSkipProcess = await this.shouldSkipProcess();
+    const shouldSkip = await this.shouldSkip();
 
-    if (shouldSkipProcess) {
+    if (shouldSkip) {
       return;
     }
 
@@ -40,7 +40,7 @@ export class ChatHandler {
     }
   }
 
-  private async shouldSkipProcess(): Promise<boolean> {
+  private async shouldSkip(): Promise<boolean> {
     const { comment } = this.context.payload;
     const slug = await this.appService.getAppSlug(this.context);
 
