@@ -196,12 +196,11 @@ export class SummaryHandler {
 
       return report;
     } catch (error: unknown) {
-      const errorMessage =
+      throw new GenerateReportError(
         error instanceof Error
           ? `Failed to generate AI report. ${error.message}`
-          : 'Failed to generate AI report. An unknown error occurred.';
-
-      throw new GenerateReportError(errorMessage);
+          : 'Failed to generate AI report. An unknown error occurred.'
+      );
     }
   }
 

@@ -255,8 +255,9 @@ export class CodeReviewHandler {
 
       return result.text;
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
-      throw new GenerateReportError(`Error generating review: ${errorMessage}`);
+      throw new GenerateReportError(
+        `Error generating review: ${error instanceof Error ? error.message : 'An unknown error occurred'}`
+      );
     }
   }
 
