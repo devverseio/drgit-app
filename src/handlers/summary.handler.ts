@@ -7,7 +7,7 @@ import { profileDescription, toneDescription } from '~common/consts';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
-import { calculateContentTokens, calculateTokens, getPullRequestFilesContent, isTextContent } from '~helpers';
+import { calculateContentTokens, getPullRequestFilesContent, isTextContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
@@ -18,17 +18,21 @@ import {
   summarySystemTemplate,
   summaryUpdatePromptTemplate
 } from '~templates';
+import { RateLimitedQueue } from '~utils';
 
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
+  private queue: RateLimitedQueue;
 
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
     private openAiService: OpenAiService
-  ) {}
+  ) {
+    this.queue = new RateLimitedQueue();
+  }
 
   async handle(context: Context): Promise<void> {
     this.context = context;
@@ -148,53 +152,41 @@ export class SummaryHandler {
 
   private async generateFileContexts(
     fileContents: FileContent[],
-
     openAiProvider: OpenAIProvider
   ): Promise<SummaryFileContext[]> {
     try {
-      const tpm = calculateTokens(fileContents, this.config.model);
-      let tpmLength = 0;
+      const filesContexts = Promise.all(
+        fileContents
+          .filter((file) => isTextContent(file.content))
+          .map(async (file) => {
+            const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
 
-      const reportPromises = fileContents
-        .filter((file) => isTextContent(file.content))
-        .map<Promise<SummaryFileContext>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
-          tpmLength += contentTpm;
+            if (contentTpm > aiConfig.maxTpm) {
+              return this.makeSkippedLargeFileContext(file);
+            }
 
-          // Check if the file exceeds token limits
-          if (contentTpm > aiConfig.maxTpm) {
-            return this.makeSkippedLargeFileContext(file);
-          }
-
-          // Rate limit logic
-          if (tpm > aiConfig.maxTpm && tpmLength > aiConfig.maxTpm - 2000) {
-            tpmLength = 0;
-
-            await new Promise((resolve) => setTimeout(resolve, 1000)); // Artificial rate limit management
-          }
-
-          try {
-            const result = await generateObject({
-              topP: aiConfig.summaryTopP,
-              model: openAiProvider(this.config.model),
-              system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
-              prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
-              schema: z.object({
-                name: z.string().describe('The name of the file'),
-                path: z.string().describe('The path of the file'),
-                context: z.string().describe('The context of the file')
-              })
+            return this.queue.schedule(async () => {
+              try {
+                const result = await generateObject<SummaryFileContext>({
+                  topP: aiConfig.summaryTopP,
+                  model: openAiProvider(this.config.model),
+                  system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
+                  prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
+                  schema: z.object({
+                    name: z.string().describe('The name of the file'),
+                    path: z.string().describe('The path of the file'),
+                    context: z.string().describe('The context of the file')
+                  })
+                });
+                return result.object;
+              } catch {
+                return this.makeSkippedLargeFileContext(file);
+              }
             });
+          })
+      );
 
-            return result.object;
-          } catch {
-            return this.makeSkippedLargeFileContext(file);
-          }
-        });
-
-      const report = await Promise.all(reportPromises);
-
-      return report;
+      return filesContexts;
     } catch (error: unknown) {
       throw new GenerateReportError(
         error instanceof Error

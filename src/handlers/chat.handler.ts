@@ -5,10 +5,12 @@ import { profileDescription, toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
+import { RateLimitedQueue } from '~utils';
 
 export class ChatHandler {
   private context!: Context<'pull_request_review_comment'>;
   private config!: Config;
+  private queue: RateLimitedQueue;
 
   constructor(
     private commentService: CommentService,
@@ -16,7 +18,9 @@ export class ChatHandler {
     private templateService: TemplateService,
     private openAiService: OpenAiService,
     private appService: AppService
-  ) {}
+  ) {
+    this.queue = new RateLimitedQueue();
+  }
 
   async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
     this.context = context;
@@ -124,16 +128,18 @@ export class ChatHandler {
     const { comment } = this.context.payload;
     const parentComment = await this.fetchComment();
     const openAiProvider = this.openAiService.createProvider(apiKey);
-    const replyMessage = await generateText({
-      system: this.templateService.render(chatSystemTemplate, {
-        context: parentComment.data.body,
-        tone: toneDescription[this.config.chat.tone],
-        profile: profileDescription[this.config.chat.profile],
-        language: this.config.language
-      }),
-      model: openAiProvider(model),
-      prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
-    });
+    const replyMessage = await this.queue.schedule(() =>
+      generateText({
+        system: this.templateService.render(chatSystemTemplate, {
+          context: parentComment.data.body,
+          tone: toneDescription[this.config.chat.tone],
+          profile: profileDescription[this.config.chat.profile],
+          language: this.config.language
+        }),
+        model: openAiProvider(model),
+        prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
+      })
+    );
 
     return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
   }

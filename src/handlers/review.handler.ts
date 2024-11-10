@@ -15,17 +15,21 @@ import {
   reviewSystemTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
+import { RateLimitedQueue } from '~utils';
 
 export class ReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
+  private queue: RateLimitedQueue;
 
   constructor(
     private commentService: CommentService,
     private configService: ConfigService,
     private templateService: TemplateService,
     private openAiService: OpenAiService
-  ) {}
+  ) {
+    this.queue = new RateLimitedQueue();
+  }
 
   async handle(context: Context<'pull_request'>): Promise<void> {
     this.context = context;
@@ -245,20 +249,22 @@ export class ReviewHandler {
       profile: profileDescription[this.config.review.profile]
     });
 
-    try {
-      const result = await generateText({
-        model: openAiProvider(model),
-        topP: aiConfig.reviewTopP,
-        system,
-        prompt
-      });
+    return this.queue.schedule(async () => {
+      try {
+        const result = await generateText({
+          model: openAiProvider(model),
+          topP: aiConfig.reviewTopP,
+          system,
+          prompt
+        });
 
-      return result.text;
-    } catch (error: unknown) {
-      throw new GenerateReportError(
-        `Error generating review: ${error instanceof Error ? error.message : 'An unknown error occurred'}`
-      );
-    }
+        return result.text;
+      } catch (error: unknown) {
+        throw new GenerateReportError(
+          `Error generating review: ${error instanceof Error ? error.message : 'An unknown error occurred'}`
+        );
+      }
+    });
   }
 
   private async handleError(error: unknown): Promise<void> {
