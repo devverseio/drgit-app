@@ -7,13 +7,7 @@ import { z } from 'zod';
 import { Config, FileContent, Report, TemplateReplacement } from '~common/types';
 import { appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
-import {
-  calculateContentTokens,
-  calculateTokens,
-  generateMarkdown,
-  getPullRequestFilesContent,
-  isTextContent
-} from '~helpers';
+import { calculateContentTokens, generateMarkdown, getPullRequestFilesContent, isTextContent } from '~helpers';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
@@ -21,10 +15,12 @@ import {
   richErrorOccurredCommentTemplate,
   skipCommentTemplate
 } from '~templates';
+import { RateLimitedQueue } from '~utils';
 
 export class OverallReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
+  private queue: RateLimitedQueue;
 
   constructor(
     private commentService: CommentService,
@@ -32,7 +28,9 @@ export class OverallReviewHandler {
     private templateService: TemplateService,
     private openAiService: OpenAiService,
     private appService: AppService
-  ) {}
+  ) {
+    this.queue = new RateLimitedQueue();
+  }
 
   async handle(context: Context): Promise<void> {
     this.context = context;
@@ -107,66 +105,57 @@ export class OverallReviewHandler {
 
   private async generateReport(fileContents: FileContent[], openAiProvider: OpenAIProvider): Promise<Report[]> {
     try {
-      const tpm = calculateTokens(fileContents, this.config.model);
-      let tpmLength = 0;
+      const reports = Promise.all(
+        fileContents
+          .filter((file) => isTextContent(file.content))
+          .map<Promise<Report>>(async (file) => {
+            const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
 
-      const reportPromises = fileContents
-        .filter((file) => isTextContent(file.content))
-        .map<Promise<Report>>(async (file) => {
-          const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
-          tpmLength += contentTpm;
+            // Check if the file exceeds token limits
+            if (contentTpm > appConfig.openAi.maxTpm) {
+              return this.makeSkippedLargeFileReport(file);
+            }
 
-          // Check if the file exceeds token limits
-          if (contentTpm > appConfig.openAi.maxTpm) {
-            return this.makeSkippedLargeFileReport(file);
-          }
+            return this.queue.schedule(async () => {
+              try {
+                const result = await generateObject<Report>({
+                  model: openAiProvider(this.config.model),
+                  system:
+                    'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
+                  prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
+                  schema: z.object({
+                    name: z.string().describe('The name of the file'),
+                    path: z.string().describe('The path of the file'),
+                    quality: z.number().describe('The quality of the file in a scale of 1-10'),
+                    issues: z.number().describe('The number of bugs in the file'),
+                    issueTypes: z
+                      .array(z.string())
+                      .describe(
+                        "The types of issues: 'critical' | 'ui' | 'security' | 'linting' | 'deprecated apis' | 'minor'"
+                      ),
+                    suggestions: z
+                      .string()
+                      .describe(
+                        'Suggestions to improve code quality and fix the issues according to the issues to that respective file and provide codes to fix the issues if needed.'
+                      )
+                  })
+                });
 
-          // Rate limit logic
-          if (tpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
-            tpmLength = 0;
-            await new Promise((resolve) => setTimeout(resolve, 1000)); // Artificial rate limit management
-          }
-
-          try {
-            const result = await generateObject({
-              model: openAiProvider(this.config.model),
-              system:
-                'This is a code review system that reviews code quality and provides suggestions to improve code quality and fix bugs or issues.',
-              prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
-              schema: z.object({
-                name: z.string().describe('The name of the file'),
-                path: z.string().describe('The path of the file'),
-                quality: z.number().describe('The quality of the file in a scale of 1-10'),
-                issues: z.number().describe('The number of bugs in the file'),
-                issueTypes: z
-                  .array(z.string())
-                  .describe(
-                    "The types of issues: 'critical' | 'ui' | 'security' | 'linting' | 'deprecated apis' | 'minor'"
-                  ),
-                suggestions: z
-                  .string()
-                  .describe(
-                    'Suggestions to improve code quality and fix the issues according to the issues to that respective file and provide codes to fix the issues if needed.'
-                  )
-              })
+                return result.object;
+              } catch {
+                return this.makeSkippedLargeFileReport(file);
+              }
             });
+          })
+      );
 
-            return result.object;
-          } catch {
-            return this.makeSkippedLargeFileReport(file);
-          }
-        });
-
-      const report = await Promise.all(reportPromises);
-
-      return report;
+      return reports;
     } catch (error: unknown) {
-      const errorMessage =
+      throw new GenerateReportError(
         error instanceof Error
           ? `Failed to generate AI report. ${error.message}`
-          : 'Failed to generate AI report. An unknown error occurred.';
-
-      throw new GenerateReportError(errorMessage);
+          : 'Failed to generate AI report. An unknown error occurred.'
+      );
     }
   }
 
