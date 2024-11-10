@@ -24,11 +24,11 @@
   "type": "module",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
+      "import": "./dist/main.js",
       "types": "./dist/index.d.ts"
     }
   },
-  "module": "dist/index.js",
+  "module": "dist/main.js",
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "rollup -c",
@@ -37,7 +37,7 @@
     "format": "prettier --write . && eslint --fix .",
     "lint": "prettier --check . && eslint . && tsc --noEmit",
     "prepare": "husky",
-    "start": "probot run $(pwd)/dist/index.js",
+    "start": "probot run $(pwd)/dist/main.js",
     "test": "vitest run",
     "watch": "rollup -c --watch",
     "workflow:ci": "act push --action-offline-mode --container-architecture linux/amd64 -P ubuntu-latest=node:latest"

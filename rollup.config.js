@@ -13,7 +13,7 @@ const packageJson = JSON.parse(readFileSync(path.resolve('package.json'), 'utf-8
 
 /** @type {import('rollup').RollupOptions} */
 export default {
-  input: 'src/index.ts',
+  input: 'src/main.ts',
   output: {
     dir: 'dist',
     format: 'es',
