@@ -2,8 +2,9 @@ import { Context } from 'probot';
 import { defaultConfig } from '~common/consts';
 import { Config } from '~common/types';
 import { appConfig } from '~configs';
-import { InvalidConfigError } from '~errors';
-import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig, readYaml } from '~helpers';
+import { InternalError, InvalidConfigError } from '~errors';
+import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig, parseYaml } from '~helpers';
+import { configSchema } from '~schemas';
 
 export class ConfigService {
   constructor() {}
@@ -21,13 +22,14 @@ export class ConfigService {
       const { owner, repo } = context.repo();
       const response = await getFileFromRepo(owner, repo, context);
 
-      const userConfig: Config =
-        !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
-          ? readYaml(decodeBase64ToText(response.data.content))
-          : defaultConfig;
+      if (Array.isArray(response.data) || response.data.type !== 'file' || !response.data.content) {
+        throw new InternalError('Cannot read the config file');
+      }
 
-      if (!this.validateUserConfig(userConfig)) {
-        throw new InvalidConfigError();
+      const userConfig = parseYaml<Config>(decodeBase64ToText(response.data.content));
+
+      if (!this.isUserConfigValid(userConfig)) {
+        throw new InvalidConfigError('Invalid configuration file');
       }
 
       return mergeConfig(defaultConfig, userConfig);
@@ -40,9 +42,9 @@ export class ConfigService {
     }
   }
 
-  private validateUserConfig(_userConfig: Config): boolean {
-    // TODO Validate user defined config file
+  private isUserConfigValid(userConfig: Config): boolean {
+    const result = configSchema.safeParse(userConfig);
 
-    return true;
+    return result.success;
   }
 }
