@@ -1,28 +1,4 @@
-import { Profile, SupportedModel, Tone } from '~common/enums';
+import { z } from 'zod';
+import { configSchema } from '~schemas';
 
-type Ignore = Record<'title' | 'branch' | 'label', Array<string>>;
-
-type StopOn = Record<'closed' | 'merged' | 'locked', boolean>;
-
-type PullRequest = {
-  enabled: boolean;
-  'stop-on': StopOn;
-  ignore: Ignore;
-};
-
-type Writing = { profile: Profile; tone: Tone };
-
-type Chat = PullRequest & Writing & { auto: boolean };
-
-type Review = PullRequest & Writing & {};
-
-type Summary = PullRequest & Writing & {};
-
-export type Config = {
-  model: SupportedModel;
-  review: Review;
-  chat: Chat;
-  summary: Summary;
-  language: string;
-  'early-access': boolean;
-};
+export type Config = Required<z.infer<typeof configSchema>>;

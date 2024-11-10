@@ -26,7 +26,7 @@ export class ConfigService {
         throw new InternalError('Cannot read the config file');
       }
 
-      const userConfig = parseYaml<Config>(decodeBase64ToText(response.data.content));
+      const userConfig = parseYaml(decodeBase64ToText(response.data.content));
 
       if (!this.isUserConfigValid(userConfig)) {
         throw new InvalidConfigError('Invalid configuration file');
@@ -42,7 +42,7 @@ export class ConfigService {
     }
   }
 
-  private isUserConfigValid(userConfig: Config): boolean {
+  private isUserConfigValid(userConfig: unknown): userConfig is Config {
     const result = configSchema.safeParse(userConfig);
 
     return result.success;
