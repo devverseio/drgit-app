@@ -6,13 +6,13 @@ type StopOn = Record<'closed' | 'merged' | 'locked', boolean>;
 
 type PullRequest = {
   enabled: boolean;
-  stopOn: StopOn;
+  'stop-on': StopOn;
   ignore: Ignore;
 };
 
 type Writing = { profile: Profile; tone: Tone };
 
-type Chat = PullRequest & Writing & { forceMention: boolean };
+type Chat = PullRequest & Writing & { auto: boolean };
 
 type Review = PullRequest & Writing & {};
 
@@ -24,5 +24,5 @@ export type Config = {
   chat: Chat;
   summary: Summary;
   language: string;
-  earlyAccess: boolean;
+  'early-access': boolean;
 };

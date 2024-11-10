@@ -3,7 +3,7 @@ import { defaultConfig } from '~common/consts';
 import { Config } from '~common/types';
 import { appConfig } from '~configs';
 import { InvalidConfigError } from '~errors';
-import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig } from '~helpers';
+import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig, readYaml } from '~helpers';
 
 export class ConfigService {
   constructor() {}
@@ -23,8 +23,8 @@ export class ConfigService {
 
       const userConfig: Config =
         !Array.isArray(response.data) && response.data.type === 'file' && response.data.content
-          ? JSON.parse(decodeBase64ToText(response.data.content))
-          : {};
+          ? readYaml(decodeBase64ToText(response.data.content))
+          : defaultConfig;
 
       if (!this.validateUserConfig(userConfig)) {
         throw new InvalidConfigError();

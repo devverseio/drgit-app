@@ -113,19 +113,19 @@ export class SummaryHandler {
   private shouldSkipForClosedPullRequests(): boolean {
     const { state } = this.context.payload.pull_request;
 
-    return this.config.summary.stopOn.closed && state === 'closed';
+    return this.config.summary['stop-on'].closed && state === 'closed';
   }
 
   private shouldSkipForLockedPullRequests(): boolean {
     const { locked } = this.context.payload.pull_request;
 
-    return this.config.summary.stopOn.locked && locked;
+    return this.config.summary['stop-on'].locked && locked;
   }
 
   private shouldSkipForMergedPullRequests(): boolean {
     const { merged } = this.context.payload.pull_request;
 
-    return this.config.summary.stopOn.merged && !!merged;
+    return this.config.summary['stop-on'].merged && !!merged;
   }
 
   private shouldSkipForLabels(): boolean {

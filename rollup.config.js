@@ -55,7 +55,8 @@ export default {
     '@octokit/plugin-rest-endpoint-methods',
     '@ai-sdk/openai',
     'ai',
-    'zod'
+    'zod',
+    'js-yaml'
   ],
   onwarn(warning, warn) {
     // Suppress warnings from any file in node_modules

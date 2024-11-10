@@ -6,25 +6,25 @@ export const defaultConfig: Config = {
   review: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
-    stopOn: { closed: true, locked: false, merged: true },
+    'stop-on': { closed: true, locked: false, merged: true },
     profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   summary: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
-    stopOn: { closed: true, locked: false, merged: true },
+    'stop-on': { closed: true, locked: false, merged: true },
     profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   chat: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
-    stopOn: { closed: true, locked: false, merged: true },
-    forceMention: true,
+    'stop-on': { closed: true, locked: false, merged: true },
+    auto: true,
     profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   language: 'English (United States)',
-  earlyAccess: false
+  'early-access': false
 };

@@ -196,19 +196,19 @@ export class ReviewHandler {
   private shouldSkipForClosedPullRequests(): boolean {
     const { state } = this.context.payload.pull_request;
 
-    return this.config.review.stopOn.closed && state === 'closed';
+    return this.config.review['stop-on'].closed && state === 'closed';
   }
 
   private shouldSkipForLockedPullRequests(): boolean {
     const { locked } = this.context.payload.pull_request;
 
-    return this.config.review.stopOn.locked && locked;
+    return this.config.review['stop-on'].locked && locked;
   }
 
   private shouldSkipForMergedPullRequests(): boolean {
     const { merged } = this.context.payload.pull_request;
 
-    return this.config.review.stopOn.merged && !!merged;
+    return this.config.review['stop-on'].merged && !!merged;
   }
 
   private shouldSkipForLabels(): boolean {

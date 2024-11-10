@@ -57,7 +57,7 @@ export class ChatHandler {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
-    if (!this.config.chat.forceMention) {
+    if (!this.config.chat.auto) {
       return false;
     }
 
@@ -92,19 +92,19 @@ export class ChatHandler {
   private shouldSkipForClosedPullRequests(): boolean {
     const { state } = this.context.payload.pull_request;
 
-    return this.config.chat.stopOn.closed && state === 'closed';
+    return this.config.chat['stop-on'].closed && state === 'closed';
   }
 
   private shouldSkipForLockedPullRequests(): boolean {
     const { locked } = this.context.payload.pull_request;
 
-    return this.config.chat.stopOn.locked && locked;
+    return this.config.chat['stop-on'].locked && locked;
   }
 
   private shouldSkipForMergedPullRequests(): boolean {
     const { merged_at } = this.context.payload.pull_request;
 
-    return this.config.chat.stopOn.merged && !!merged_at;
+    return this.config.chat['stop-on'].merged && !!merged_at;
   }
 
   private async fetchComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
