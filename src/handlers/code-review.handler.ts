@@ -4,7 +4,7 @@ import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
 import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
-import { appConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
@@ -173,7 +173,7 @@ export class CodeReviewHandler {
   }
 
   private async createApiKeyMissingComment(context: Context): Promise<void> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
     await this.commentService.createComment(
       context,
@@ -248,7 +248,7 @@ export class CodeReviewHandler {
     try {
       const result = await generateText({
         model: openAiProvider(model),
-        topP: appConfig.openAi.codeReviewTopP,
+        topP: aiConfig.codeReviewTopP,
         system,
         prompt
       });

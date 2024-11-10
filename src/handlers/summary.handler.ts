@@ -5,7 +5,7 @@ import { Context } from 'probot';
 import { z } from 'zod';
 import { profileDescription, toneDescription } from '~common/consts';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
-import { appConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, calculateTokens, getPullRequestFilesContent, isTextContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
@@ -90,7 +90,7 @@ export class SummaryHandler {
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
     return this.commentService.createComment(
       this.context,
@@ -162,12 +162,12 @@ export class SummaryHandler {
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
-          if (contentTpm > appConfig.openAi.maxTpm) {
+          if (contentTpm > aiConfig.maxTpm) {
             return this.makeSkippedLargeFileContext(file);
           }
 
           // Rate limit logic
-          if (tpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
+          if (tpm > aiConfig.maxTpm && tpmLength > aiConfig.maxTpm - 2000) {
             tpmLength = 0;
 
             await new Promise((resolve) => setTimeout(resolve, 1000)); // Artificial rate limit management
@@ -175,7 +175,7 @@ export class SummaryHandler {
 
           try {
             const result = await generateObject({
-              topP: appConfig.openAi.summaryTopP,
+              topP: aiConfig.summaryTopP,
               model: openAiProvider(this.config.model),
               system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
               prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
@@ -212,7 +212,7 @@ export class SummaryHandler {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
-        topP: appConfig.openAi.summaryTopP,
+        topP: aiConfig.summaryTopP,
         model: openAiProvider(this.config.model),
         system: this.templateService.render(summarySystemTemplate, {
           tone: toneDescription[this.config.summary.tone],

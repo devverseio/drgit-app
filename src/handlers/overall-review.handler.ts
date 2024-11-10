@@ -4,7 +4,7 @@ import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { Config, FileContent, Report, TemplateReplacement } from '~common/types';
-import { appConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import {
   calculateContentTokens,
@@ -69,7 +69,7 @@ export class OverallReviewHandler {
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
     return this.commentService.createComment(
       this.context,
@@ -137,12 +137,12 @@ export class OverallReviewHandler {
           tpmLength += contentTpm;
 
           // Check if the file exceeds token limits
-          if (contentTpm > appConfig.openAi.maxTpm) {
+          if (contentTpm > aiConfig.maxTpm) {
             return this.makeSkippedLargeFileReport(file);
           }
 
           // Rate limit logic
-          if (tpm > appConfig.openAi.maxTpm && tpmLength > appConfig.openAi.maxTpm - 2000) {
+          if (tpm > aiConfig.maxTpm && tpmLength > aiConfig.maxTpm - 2000) {
             tpmLength = 0;
             await new Promise((resolve) => setTimeout(resolve, 1000)); // Artificial rate limit management
           }
@@ -204,7 +204,7 @@ export class OverallReviewHandler {
   private makeSkipComment(): string {
     const replacement: TemplateReplacement = {
       branchName: this.context.payload.pull_request.head.ref,
-      configFileName: appConfig.github.configFileName,
+      configFileName: appConfig.configFileName,
       drGitHubLabelName: this.appService.getAppSlug()
     };
 
