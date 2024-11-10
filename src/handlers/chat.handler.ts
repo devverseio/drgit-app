@@ -57,7 +57,7 @@ export class ChatHandler {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
-    if (!this.config.chat.auto) {
+    if (this.config.chat.auto) {
       return false;
     }
 
