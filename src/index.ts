@@ -1,5 +1,5 @@
 import { Probot } from 'probot';
-import { ChatHandler, CodeReviewHandler, SummaryHandler } from '~handlers';
+import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
 export default (app: Probot): void => {
@@ -9,7 +9,7 @@ export default (app: Probot): void => {
   const openAiService = new OpenAiService();
   const appService = AppService.getInstance();
 
-  const codeReviewHandler = new CodeReviewHandler(commentService, configService, templateService, openAiService);
+  const reviewHandler = new ReviewHandler(commentService, configService, templateService, openAiService);
   const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService);
 
   app.on(
@@ -24,7 +24,7 @@ export default (app: Probot): void => {
       await appService.init(context);
 
       await summaryHandler.handle(context);
-      await codeReviewHandler.handle(context);
+      await reviewHandler.handle(context);
     }
   );
 

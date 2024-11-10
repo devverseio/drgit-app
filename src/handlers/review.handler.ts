@@ -10,13 +10,13 @@ import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
-  codeReviewPromptTemplate,
-  codeReviewSystemTemplate,
   errorOccurredCommentTemplate,
+  reviewPromptTemplate,
+  reviewSystemTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
 
-export class CodeReviewHandler {
+export class ReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
 
@@ -235,11 +235,11 @@ export class CodeReviewHandler {
     model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
-    const prompt = this.templateService.render(codeReviewPromptTemplate, {
+    const prompt = this.templateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
     });
-    const system = this.templateService.render(codeReviewSystemTemplate, {
+    const system = this.templateService.render(reviewSystemTemplate, {
       tone: toneDescription[this.config.review.tone],
       language: this.config.language,
       profile: profileDescription[this.config.review.profile]
@@ -248,7 +248,7 @@ export class CodeReviewHandler {
     try {
       const result = await generateText({
         model: openAiProvider(model),
-        topP: aiConfig.codeReviewTopP,
+        topP: aiConfig.reviewTopP,
         system,
         prompt
       });
