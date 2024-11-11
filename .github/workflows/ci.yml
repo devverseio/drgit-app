@@ -30,7 +30,7 @@ jobs:
         run: bun install
 
       - name: Run tests
-        run: bun test
+        run: bun run test
 
   lint:
     runs-on: ubuntu-latest
