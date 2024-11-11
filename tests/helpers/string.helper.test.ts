@@ -3,9 +3,9 @@ import { cleanDiffString, decodeBase64ToText, isTextContent } from '../../src/he
 
 describe('Helper Functions', () => {
   describe('decodeBase64ToText', () => {
-    it('should decode a valid base64 string to text', () => {
-      const base64 = 'SGVsbG8gd29ybGQ='; // Base64 for "Hello world"
-      const result = decodeBase64ToText(base64);
+    it('should decode a valid base64 string successfully', () => {
+      const base64String = 'SGVsbG8gd29ybGQ='; // "Hello world"
+      const result = decodeBase64ToText(base64String);
 
       expect(result).toBe('Hello world');
     });
@@ -13,7 +13,26 @@ describe('Helper Functions', () => {
     it('should throw an error for invalid base64 input', () => {
       const invalidBase64 = 'invalid base64';
 
-      expect(() => decodeBase64ToText(invalidBase64)).toThrowError();
+      expect(() => decodeBase64ToText(invalidBase64)).toThrowError('Invalid base64 string');
+    });
+
+    it('should decode a base64 string with spaces or line breaks correctly', () => {
+      const base64WithSpaces = 'SGVs bG8gd29yb GQ=';
+      const result = decodeBase64ToText(base64WithSpaces);
+
+      expect(result).toBe('Hello world');
+    });
+
+    it('should throw an error for an empty string', () => {
+      const emptyString = '';
+
+      expect(() => decodeBase64ToText(emptyString)).toThrowError('Invalid base64 string');
+    });
+
+    it('should throw an error for a string containing characters not valid in base64 encoding', () => {
+      const invalidChars = 'SGVs$bg#=='; // Invalid characters in base64
+
+      expect(() => decodeBase64ToText(invalidChars)).toThrowError('Invalid base64 string');
     });
   });
 

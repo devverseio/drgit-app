@@ -1,15 +1,14 @@
+const isBase64 = (value: string): boolean =>
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$/.test(value);
+
 export const decodeBase64ToText = (text: string): string => {
   // Clean up the base64 string by removing spaces or line breaks if any
   const cleanedText = text.replace(/\s/g, '');
 
-  // Validate the base64 string (only characters allowed in base64 encoding)
-  const base64Pattern = /^[A-Za-z0-9+/=]+$/;
-
-  if (!base64Pattern.test(cleanedText)) {
+  if (!isBase64(cleanedText)) {
     throw new Error('Invalid base64 string');
   }
 
-  // Decode and return the result as text
   return Buffer.from(cleanedText, 'base64').toString('utf8');
 };
 
