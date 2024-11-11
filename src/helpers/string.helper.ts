@@ -1,11 +1,16 @@
 export const decodeBase64ToText = (text: string): string => {
+  // Clean up the base64 string by removing spaces or line breaks if any
+  const cleanedText = text.replace(/\s/g, '');
+
   // Validate the base64 string (only characters allowed in base64 encoding)
   const base64Pattern = /^[A-Za-z0-9+/=]+$/;
-  if (!base64Pattern.test(text)) {
+
+  if (!base64Pattern.test(cleanedText)) {
     throw new Error('Invalid base64 string');
   }
 
-  return Buffer.from(text, 'base64').toString('utf8');
+  // Decode and return the result as text
+  return Buffer.from(cleanedText, 'base64').toString('utf8');
 };
 
 export const isTextContent = (content: string): boolean => {
