@@ -9,7 +9,6 @@ export default defineConfig({
     coverage: {
       exclude: ['node_modules/', 'tests/', 'dist/']
     },
-    mockReset: true,
     setupFiles: './tests/setup.ts'
   }
 });
