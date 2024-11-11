@@ -1,6 +1,7 @@
 import alias from '@rollup/plugin-alias';
 import commonjs from '@rollup/plugin-commonjs';
 import resolve from '@rollup/plugin-node-resolve';
+import { readFileSync } from 'fs';
 import path from 'path';
 import del from 'rollup-plugin-delete';
 import { string } from 'rollup-plugin-string';
@@ -8,12 +9,16 @@ import { terser } from 'rollup-plugin-terser';
 import typescript from 'rollup-plugin-typescript2';
 import { visualizer } from 'rollup-plugin-visualizer';
 
+const packageJson = JSON.parse(readFileSync(path.resolve('package.json'), 'utf-8'));
+
+/** @type {import('rollup').RollupOptions} */
 export default {
-  input: 'src/index.ts',
+  input: 'src/main.ts',
   output: {
     dir: 'dist',
     format: 'es',
-    sourcemap: true
+    sourcemap: true,
+    sourcemapDebugIds: true
   },
   plugins: [
     del({ targets: 'dist/*' }),
@@ -45,18 +50,7 @@ export default {
     })
 
   ],
-  external: [
-    'probot',
-    'lodash',
-    'tiktoken',
-    'handlebars',
-    '@octokit/plugin-rest-endpoint-methods',
-    '@ai-sdk/openai',
-    'ai',
-    'zod',
-    'p-queue',
-    'p-retry'
-  ],
+  external: Object.keys(packageJson.dependencies),
   onwarn(warning, warn) {
     // Suppress warnings from any file in node_modules
     if (warning.id && warning.id.includes('node_modules')) {

@@ -28,7 +28,7 @@ export const getFileFromRepo = (
   return octokit.repos.getContent({
     owner: owner,
     repo: repo,
-    path: appConfig.github.configFileName
+    path: appConfig.configFileName
   });
 };
 

@@ -1,24 +1,23 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
-import { Label } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { toneDescription } from '~common/consts';
+import { profileDescription, toneDescription } from '~common/consts';
 import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
-import { appConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
-import { getPullRequestFilesContent } from '~helpers';
+import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
-  codeReviewPromptTemplate,
-  codeReviewSystemTemplate,
   errorOccurredCommentTemplate,
+  reviewPromptTemplate,
+  reviewSystemTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
-export class CodeReviewHandler {
+export class ReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
   private queue: RateLimitedQueue;
@@ -48,9 +47,7 @@ export class CodeReviewHandler {
 
       this.config = config;
 
-      const shouldSkipProcess = this.shouldSkipProcess();
-
-      if (shouldSkipProcess) {
+      if (this.shouldSkip()) {
         return;
       }
 
@@ -67,7 +64,7 @@ export class CodeReviewHandler {
               combinedDiff.map(async (diff) => {
                 const result = await this.generateReport(file.content, diff.content, config.model, openAiProvider);
 
-                return this.commentService.createReview(this.context, result, file.name, diff.endDiffPosition);
+                return this.commentService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
             );
           }
@@ -180,7 +177,7 @@ export class CodeReviewHandler {
   }
 
   private async createApiKeyMissingComment(context: Context): Promise<void> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
     await this.commentService.createComment(
       context,
@@ -188,29 +185,52 @@ export class CodeReviewHandler {
     );
   }
 
-  private shouldSkipProcess(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
+  private shouldSkip(): boolean {
     return (
       !this.config.review.enabled ||
-      this.shouldSkipForLabels(labels) ||
+      this.shouldSkipForLabels() ||
       this.shouldSkipForTitles() ||
-      this.shouldSkipForBranches()
+      this.shouldSkipForBranches() ||
+      this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForLockedPullRequests() ||
+      this.shouldSkipForMergedPullRequests()
     );
   }
 
-  private shouldSkipForLabels(labels: Label[]): boolean {
+  private shouldSkipForClosedPullRequests(): boolean {
+    const { state } = this.context.payload.pull_request;
+
+    return this.config.review['stop-on'].closed && state === 'closed';
+  }
+
+  private shouldSkipForLockedPullRequests(): boolean {
+    const { locked } = this.context.payload.pull_request;
+
+    return this.config.review['stop-on'].locked && locked;
+  }
+
+  private shouldSkipForMergedPullRequests(): boolean {
+    const { merged } = this.context.payload.pull_request;
+
+    return this.config.review['stop-on'].merged && !!merged;
+  }
+
+  private shouldSkipForLabels(): boolean {
+    const { labels } = this.context.payload.pull_request;
+
     return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
   private shouldSkipForTitles(): boolean {
-    return this.config.review.ignore.title.some((ignored) => this.context.payload.pull_request.title.includes(ignored));
+    const { title } = this.context.payload.pull_request;
+
+    return this.config.review.ignore.title.some((ignored) => title.includes(ignored));
   }
 
   private shouldSkipForBranches(): boolean {
-    return this.config.review.ignore.branch.some((ignored) =>
-      this.context.payload.pull_request.head.ref.includes(ignored)
-    );
+    const { ref } = this.context.payload.pull_request.head;
+
+    return this.config.review.ignore.branch.some((ignored) => ref.includes(ignored));
   }
 
   private async generateReport(
@@ -219,34 +239,32 @@ export class CodeReviewHandler {
     model: SupportedModel,
     openAiProvider: OpenAIProvider
   ): Promise<string> {
-    const replacement: TemplateReplacement = { content, diff: this.cleanDiffString(diff) };
-    const prompt = this.templateService.render(codeReviewPromptTemplate, replacement);
-    const system = this.templateService.render(codeReviewSystemTemplate, {
-      tone: this.config.tone,
-      toneDescription: toneDescription[this.config.tone],
-      language: this.config.language
+    const prompt = this.templateService.render(reviewPromptTemplate, {
+      content,
+      diff: cleanDiffString(diff)
+    });
+    const system = this.templateService.render(reviewSystemTemplate, {
+      tone: toneDescription[this.config.review.tone],
+      language: this.config.language,
+      profile: profileDescription[this.config.review.profile]
     });
 
     return this.queue.schedule(async () => {
       try {
         const result = await generateText({
           model: openAiProvider(model),
-          topP: appConfig.openAi.codeReviewTopP,
+          topP: aiConfig.reviewTopP,
           system,
           prompt
         });
 
         return result.text;
       } catch (error: unknown) {
-        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
-
-        throw new GenerateReportError(`Error generating review: ${errorMessage}`);
+        throw new GenerateReportError(
+          `Error generating review: ${error instanceof Error ? error.message : 'An unknown error occurred'}`
+        );
       }
     });
-  }
-
-  private cleanDiffString(input: string): string {
-    return input.replace(/^'|\+$/g, '').trim();
   }
 
   private async handleError(error: unknown): Promise<void> {

@@ -1,15 +1,15 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { Config, TemplateReplacement } from '~common/types';
+import { profileDescription, toneDescription } from '~common/consts';
+import { Config } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { replyForReviewCommentTemplate, replyForReviewPromptTemplate, replyForReviewSystemTemplate } from '~templates';
+import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
 export class ChatHandler {
-  private mentionRegex?: RegExp;
   private context!: Context<'pull_request_review_comment'>;
+  private config!: Config;
   private queue: RateLimitedQueue;
 
   constructor(
@@ -29,41 +29,86 @@ export class ChatHandler {
       this.configService.getApiKey(this.context),
       this.configService.getConfig(this.context)]);
 
-    const shouldReply = await this.shouldReply(config);
+    this.config = config;
 
-    if (!shouldReply) {
+    if (this.shouldSkip()) {
       return;
     }
 
-    const replyMessage = await this.generateReplyMessage(apiKey, config.model);
-    if (replyMessage) {
-      await this.commentService.createReplyForReview(this.context, replyMessage, this.context.payload.comment);
-    }
+    const replyContent = await this.generateReplyContent(apiKey, this.config.model);
+
+    await this.commentService.createReplyForReviewComment(this.context, replyContent, this.context.payload.comment);
   }
 
-  private async shouldReply(config: Config): Promise<boolean> {
+  private shouldSkip(): boolean {
     const { comment } = this.context.payload;
-    const slug = await this.appService.getAppSlug(this.context);
-
-    if (!this.mentionRegex) {
-      if (slug) {
-        this.mentionRegex = new RegExp(`@${slug}`, 'g');
-      }
-    }
 
     return (
-      !!comment.in_reply_to_id &&
-      comment.user.login !== `${slug}[bot]` &&
-      config.chat.enabled &&
-      !!this.mentionRegex?.test(comment.body)
+      !this.config.chat.enabled ||
+      !comment.in_reply_to_id ||
+      this.shouldSkipForBot() ||
+      this.shouldSkipForMention() ||
+      this.shouldSkipForLabels() ||
+      this.shouldSkipForTitles() ||
+      this.shouldSkipForBranches() ||
+      this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForLockedPullRequests() ||
+      this.shouldSkipForMergedPullRequests()
     );
   }
 
-  private async generateReplyMessage(apiKey: string, model: string): Promise<string | null> {
+  private shouldSkipForMention(): boolean {
     const { comment } = this.context.payload;
-    const parentComment = await this.fetchComment();
+    const slug = this.appService.getAppSlug();
 
-    return this.buildReplyContent(apiKey, model, parentComment.data.body, comment);
+    if (this.config.chat.auto) {
+      return false;
+    }
+
+    return !comment.body.includes(`@${slug}`);
+  }
+
+  private shouldSkipForLabels(): boolean {
+    const { labels } = this.context.payload.pull_request;
+
+    return this.config.chat.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+  }
+
+  private shouldSkipForTitles(): boolean {
+    const { title } = this.context.payload.pull_request;
+
+    return this.config.chat.ignore.title.some((ignored) => title.includes(ignored));
+  }
+
+  private shouldSkipForBranches(): boolean {
+    const { ref } = this.context.payload.pull_request.head;
+
+    return this.config.chat.ignore.branch.some((ignored) => ref.includes(ignored));
+  }
+
+  private shouldSkipForBot(): boolean {
+    const { comment } = this.context.payload;
+    const slug = this.appService.getBotSlug();
+
+    return comment.user.login === slug;
+  }
+
+  private shouldSkipForClosedPullRequests(): boolean {
+    const { state } = this.context.payload.pull_request;
+
+    return this.config.chat['stop-on'].closed && state === 'closed';
+  }
+
+  private shouldSkipForLockedPullRequests(): boolean {
+    const { locked } = this.context.payload.pull_request;
+
+    return this.config.chat['stop-on'].locked && locked;
+  }
+
+  private shouldSkipForMergedPullRequests(): boolean {
+    const { merged_at } = this.context.payload.pull_request;
+
+    return this.config.chat['stop-on'].merged && !!merged_at;
   }
 
   private async fetchComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
@@ -79,26 +124,23 @@ export class ChatHandler {
     });
   }
 
-  private async buildReplyContent(
-    apiKey: string,
-    model: string,
-    parentCommentBody: string,
-    comment: PullRequestReviewComment
-  ): Promise<string> {
-    const replacements: Record<'system' | 'prompt', TemplateReplacement> = {
-      system: { body: parentCommentBody },
-      prompt: { username: comment.user.login, body: comment.body }
-    };
-
+  private async generateReplyContent(apiKey: string, model: string): Promise<string> {
+    const { comment } = this.context.payload;
+    const parentComment = await this.fetchComment();
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({
-        system: this.templateService.render(replyForReviewSystemTemplate, replacements.system),
+        system: this.templateService.render(chatSystemTemplate, {
+          context: parentComment.data.body,
+          tone: toneDescription[this.config.chat.tone],
+          profile: profileDescription[this.config.chat.profile],
+          language: this.config.language
+        }),
         model: openAiProvider(model),
-        prompt: this.templateService.render(replyForReviewPromptTemplate, replacements.prompt)
+        prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
 
-    return this.templateService.render(replyForReviewCommentTemplate, { response: replyMessage.text });
+    return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
   }
 }

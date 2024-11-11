@@ -1,3 +1,4 @@
 bun format
 bun lint
+bun run test
 bun run build

@@ -1,12 +1,14 @@
-/// <reference types="vitest" />
+import tsconfigPaths from 'vite-tsconfig-paths';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  plugins: [tsconfigPaths()],
   test: {
     include: ['tests/**/*.test.ts'],
     globals: true,
     coverage: {
-      provider: 'v8'
-    }
+      exclude: ['node_modules/', 'tests/', 'dist/']
+    },
+    setupFiles: './tests/setup.ts'
   }
 });

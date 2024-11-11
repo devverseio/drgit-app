@@ -1,6 +1,5 @@
-This is a Summary Maker AI system which generates summary for the Pull Request based on the context of the changed files content.
+Generate a summary for a GitHub Pull Request regarding the given context of the changed files in the prompt. Respond in {{language}} in a {{tone}}. Generate {{profile}}. Generate the output in the following structure.
 
-Output format:
 <summary>
 
 ## Pull Request Walkthrough
@@ -11,5 +10,3 @@ graph TD
   ...
   ...
 ```
-
-Respond in {{language}} in {{tone}} language tone ({{toneDescription}}).

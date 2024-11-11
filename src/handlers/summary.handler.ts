@@ -1,11 +1,11 @@
 import { OpenAIProvider } from '@ai-sdk/openai';
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { Label } from '@octokit/webhooks-types';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
+import { profileDescription, toneDescription } from '~common/consts';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
-import { appConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, getPullRequestFilesContent, isTextContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
@@ -50,9 +50,7 @@ export class SummaryHandler {
 
       this.config = config;
 
-      const shouldSkipProcess = this.shouldSkipProcess();
-
-      if (shouldSkipProcess) {
+      if (this.shouldSkip()) {
         return;
       }
 
@@ -96,7 +94,7 @@ export class SummaryHandler {
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAi.apiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
     return this.commentService.createComment(
       this.context,
@@ -104,31 +102,52 @@ export class SummaryHandler {
     );
   }
 
-  private shouldSkipProcess(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
+  private shouldSkip(): boolean {
     return (
       !this.config.summary.enabled ||
-      this.shouldSkipForLabels(labels) ||
+      this.shouldSkipForLabels() ||
       this.shouldSkipForTitles() ||
-      this.shouldSkipForBranches()
+      this.shouldSkipForBranches() ||
+      this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForLockedPullRequests() ||
+      this.shouldSkipForMergedPullRequests()
     );
   }
 
-  private shouldSkipForLabels(labels: Label[]): boolean {
+  private shouldSkipForClosedPullRequests(): boolean {
+    const { state } = this.context.payload.pull_request;
+
+    return this.config.summary['stop-on'].closed && state === 'closed';
+  }
+
+  private shouldSkipForLockedPullRequests(): boolean {
+    const { locked } = this.context.payload.pull_request;
+
+    return this.config.summary['stop-on'].locked && locked;
+  }
+
+  private shouldSkipForMergedPullRequests(): boolean {
+    const { merged } = this.context.payload.pull_request;
+
+    return this.config.summary['stop-on'].merged && !!merged;
+  }
+
+  private shouldSkipForLabels(): boolean {
+    const { labels } = this.context.payload.pull_request;
+
     return this.config.summary.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
   }
 
   private shouldSkipForTitles(): boolean {
-    return this.config.summary.ignore.title.some((ignored) =>
-      this.context.payload.pull_request.title.includes(ignored)
-    );
+    const { title } = this.context.payload.pull_request;
+
+    return this.config.summary.ignore.title.some((ignored) => title.includes(ignored));
   }
 
   private shouldSkipForBranches(): boolean {
-    return this.config.summary.ignore.branch.some((ignored) =>
-      this.context.payload.pull_request.head.ref.includes(ignored)
-    );
+    const { ref } = this.context.payload.pull_request.head;
+
+    return this.config.summary.ignore.branch.some((ignored) => ref.includes(ignored));
   }
 
   private async generateFileContexts(
@@ -142,14 +161,14 @@ export class SummaryHandler {
           .map(async (file) => {
             const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
 
-            if (contentTpm > appConfig.openAi.maxTpm) {
+            if (contentTpm > aiConfig.maxTpm) {
               return this.makeSkippedLargeFileContext(file);
             }
 
             return this.queue.schedule(async () => {
               try {
                 const result = await generateObject<SummaryFileContext>({
-                  topP: 0.3,
+                  topP: aiConfig.summaryTopP,
                   model: openAiProvider(this.config.model),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
@@ -185,15 +204,21 @@ export class SummaryHandler {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
-        topP: appConfig.openAi.summaryTopP,
+        topP: aiConfig.summaryTopP,
         model: openAiProvider(this.config.model),
-        system: this.templateService.render(summarySystemTemplate),
+        system: this.templateService.render(summarySystemTemplate, {
+          tone: toneDescription[this.config.summary.tone],
+          language: this.config.language,
+          profile: profileDescription[this.config.summary.profile]
+        }),
         prompt: existingSummaryCommentBody
           ? this.templateService.render(summaryUpdatePromptTemplate, {
               existingSummary: existingSummaryCommentBody,
               filesContext
             })
-          : this.templateService.render(summaryCreatePromptTemplate, { filesContext })
+          : this.templateService.render(summaryCreatePromptTemplate, {
+              filesContext
+            })
       });
 
       return result.text;
