@@ -1,6 +1,5 @@
-import _ from 'lodash';
 import { encoding_for_model as encodeForModel, TiktokenModel } from 'tiktoken';
-import { Config, FileContent } from '~common/types';
+import { FileContent } from '~common/types';
 
 export const calculateTokens = (fileContents: FileContent[], modelName: TiktokenModel): number => {
   const encoding = encodeForModel(modelName);
@@ -25,5 +24,3 @@ export const calculateContentTokens = (content: string, modelName: TiktokenModel
 
   return tokens.length;
 };
-
-export const mergeConfig = <T extends Config>(defaultConfig: T, userConfig: T): T => _.merge(defaultConfig, userConfig);

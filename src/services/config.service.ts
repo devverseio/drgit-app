@@ -1,9 +1,10 @@
+import _ from 'lodash';
 import { Context } from 'probot';
 import { defaultConfig } from '~common/consts';
 import { Config } from '~common/types';
 import { appConfig } from '~configs';
 import { InternalError, InvalidConfigError } from '~errors';
-import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, mergeConfig, parseYaml } from '~helpers';
+import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
 
 export class ConfigService {
@@ -32,7 +33,7 @@ export class ConfigService {
         throw new InvalidConfigError('Invalid configuration file');
       }
 
-      return mergeConfig(defaultConfig, userConfig);
+      return _.merge(defaultConfig, userConfig);
     } catch (error: unknown) {
       if (error instanceof InvalidConfigError) {
         throw error;
