@@ -2,9 +2,15 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
-import { Config } from '~common/types';
+import { Config, TemplateReplacement } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
+import {
+  chatCommentTemplate,
+  chatPromptTemplate,
+  chatSystemTemplate,
+  errorOccurredCommentTemplate,
+  richErrorOccurredCommentTemplate
+} from '~templates';
 import { RateLimitedQueue } from '~utils';
 
 export class ChatHandler {
@@ -25,19 +31,19 @@ export class ChatHandler {
   async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
     this.context = context;
 
-    const [apiKey, config] = await Promise.all([
-      this.configService.getApiKey(this.context),
-      this.configService.getConfig(this.context)]);
+    try {
+      this.config = await this.configService.getConfig(this.context);
 
-    this.config = config;
+      if (this.shouldSkip()) {
+        return;
+      }
 
-    if (this.shouldSkip()) {
-      return;
+      const replyContent = await this.generateReplyContent();
+
+      await this.commentService.createReplyForReviewComment(this.context, replyContent, this.context.payload.comment);
+    } catch (error) {
+      this.handleError(error);
     }
-
-    const replyContent = await this.generateReplyContent(apiKey, this.config.model);
-
-    await this.commentService.createReplyForReviewComment(this.context, replyContent, this.context.payload.comment);
   }
 
   private shouldSkip(): boolean {
@@ -142,10 +148,9 @@ export class ChatHandler {
     });
   }
 
-  private async generateReplyContent(apiKey: string, model: string): Promise<string> {
+  private async generateReplyContent(): Promise<string> {
     const { comment } = this.context.payload;
     const parentComment = await this.fetchComment();
-    const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({
         system: this.templateService.render(chatSystemTemplate, {
@@ -153,11 +158,27 @@ export class ChatHandler {
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: openAiProvider(model),
+        model: this.openAiService.getModel(this.config.model),
         prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
 
     return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
+  }
+
+  private async handleError(error: unknown): Promise<void> {
+    if (error instanceof Error) {
+      const replacement: TemplateReplacement = {
+        name: error.name,
+        message: error.message,
+        stack: error.stack || 'No stack trace available'
+      };
+      await this.commentService.createComment(
+        this.context,
+        this.templateService.render(richErrorOccurredCommentTemplate, replacement)
+      );
+    } else {
+      await this.commentService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
+    }
   }
 }

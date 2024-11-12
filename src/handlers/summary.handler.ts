@@ -1,4 +1,3 @@
-import { OpenAIProvider } from '@ai-sdk/openai';
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
@@ -38,27 +37,16 @@ export class SummaryHandler {
     this.context = context;
 
     try {
-      const [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(this.context),
-        this.configService.getConfig(this.context)]);
-
-      if (!apiKey) {
-        await this.createApiKeyMissingComment();
-
-        return;
-      }
-
-      this.config = config;
+      this.config = await this.configService.getConfig(this.context);
 
       if (this.shouldSkip()) {
         return;
       }
 
       const fileContents = await getPullRequestFilesContent(this.context);
-      const openAiProvider = this.openAiService.createProvider(apiKey);
-      const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
+      const summaryFileContexts = await this.generateFileContexts(fileContents);
       const existingSummaryComment = await this.findExistingSummaryComment();
-      const summary = await this.generateSummary(summaryFileContexts, openAiProvider, existingSummaryComment?.body);
+      const summary = await this.generateSummary(summaryFileContexts, existingSummaryComment?.body);
 
       if (existingSummaryComment?.id) {
         await this.commentService.updateComment(context, existingSummaryComment.id, summary);
@@ -94,7 +82,7 @@ export class SummaryHandler {
   }
 
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.drGitHubApiKeyName };
 
     return this.commentService.createComment(
       this.context,
@@ -168,10 +156,7 @@ export class SummaryHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async generateFileContexts(
-    fileContents: FileContent[],
-    openAiProvider: OpenAIProvider
-  ): Promise<SummaryFileContext[]> {
+  private async generateFileContexts(fileContents: FileContent[]): Promise<SummaryFileContext[]> {
     try {
       const filesContexts = Promise.all(
         fileContents
@@ -187,7 +172,7 @@ export class SummaryHandler {
               try {
                 const result = await generateObject<SummaryFileContext>({
                   topP: aiConfig.summaryTopP,
-                  model: openAiProvider(this.config.model),
+                  model: this.openAiService.getModel(this.config.model),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
                   schema: z.object({
@@ -216,14 +201,13 @@ export class SummaryHandler {
 
   private async generateSummary(
     summaryContexts: SummaryFileContext[],
-    openAiProvider: OpenAIProvider,
     existingSummaryCommentBody: string | undefined
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: aiConfig.summaryTopP,
-        model: openAiProvider(this.config.model),
+        model: this.openAiService.getModel(this.config.model),
         system: this.templateService.render(summarySystemTemplate, {
           tone: toneDescription[this.config.summary.tone],
           language: this.config.language
