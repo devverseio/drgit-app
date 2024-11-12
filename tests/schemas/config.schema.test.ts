@@ -82,4 +82,21 @@ describe('configSchema', () => {
 
     expect(parsed.success).toBe(false);
   });
+
+  it('should reject invalid GitHub handle', () => {
+    const invalidConfig = {
+      ...validConfig,
+      review: {
+        ...validConfig.review,
+        allow: {
+          always: ['@lorem'],
+          never: ['@ipsum']
+        }
+      }
+    };
+
+    const parsed = configSchema.safeParse(invalidConfig);
+
+    expect(parsed.success).toBe(false);
+  });
 });

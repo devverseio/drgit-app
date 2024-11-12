@@ -53,7 +53,8 @@ export class ChatHandler {
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
       this.shouldSkipForLockedPullRequests() ||
-      this.shouldSkipForMergedPullRequests()
+      this.shouldSkipForMergedPullRequests() ||
+      this.shouldSkipUser()
     );
   }
 
@@ -109,6 +110,23 @@ export class ChatHandler {
     const { merged_at } = this.context.payload.pull_request;
 
     return this.config.chat['stop-on'].merged && !!merged_at;
+  }
+
+  private shouldSkipUser(): boolean {
+    const { comment } = this.context.payload;
+    const { always, never } = this.config.chat.allow;
+
+    // Allow everyone if both lists are empty
+    if (!always.length && !never.length) {
+      return false;
+    }
+
+    const username = comment.user.login.toLowerCase();
+    const isExcepted = never.some((n) => n.toLowerCase() === username);
+    const isAllowed = always.some((n) => n.toLowerCase() === username);
+
+    // Skip if user is excepted or not explicitly allowed
+    return isExcepted || !isAllowed;
   }
 
   private async fetchComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {

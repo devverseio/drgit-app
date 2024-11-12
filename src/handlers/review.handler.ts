@@ -193,7 +193,8 @@ export class ReviewHandler {
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
       this.shouldSkipForLockedPullRequests() ||
-      this.shouldSkipForMergedPullRequests()
+      this.shouldSkipForMergedPullRequests() ||
+      this.shouldSkipUser()
     );
   }
 
@@ -231,6 +232,23 @@ export class ReviewHandler {
     const { ref } = this.context.payload.pull_request.head;
 
     return this.config.review.ignore.branch.some((ignored) => ref.includes(ignored));
+  }
+
+  private shouldSkipUser(): boolean {
+    const { user } = this.context.payload.pull_request;
+    const { always, never } = this.config.review.allow;
+
+    // Allow everyone if both lists are empty
+    if (!always.length && !never.length) {
+      return false;
+    }
+
+    const username = user.login.toLowerCase();
+    const isExcepted = never.some((n) => n.toLowerCase() === username);
+    const isAllowed = always.some((n) => n.toLowerCase() === username);
+
+    // Skip if user is excepted or not explicitly allowed
+    return isExcepted || !isAllowed;
   }
 
   private async generateReport(

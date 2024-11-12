@@ -10,20 +10,32 @@ export const defaultConfig: Config = {
     tone: Tone.INFORMAL,
     tools: {
       profile: Profile.ASSERTIVE
+    },
+    allow: {
+      always: [],
+      never: []
     }
   },
   summary: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
     'stop-on': { closed: true, locked: false, merged: true },
-    tone: Tone.INFORMAL
+    tone: Tone.INFORMAL,
+    allow: {
+      always: [],
+      never: []
+    }
   },
   chat: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
     'stop-on': { closed: true, locked: false, merged: true },
     auto: true,
-    tone: Tone.INFORMAL
+    tone: Tone.INFORMAL,
+    allow: {
+      always: [],
+      never: []
+    }
   },
   language: 'English (United States)',
   'early-access': false

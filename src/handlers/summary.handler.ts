@@ -110,7 +110,8 @@ export class SummaryHandler {
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
       this.shouldSkipForLockedPullRequests() ||
-      this.shouldSkipForMergedPullRequests()
+      this.shouldSkipForMergedPullRequests() ||
+      this.shouldSkipUser()
     );
   }
 
@@ -148,6 +149,23 @@ export class SummaryHandler {
     const { ref } = this.context.payload.pull_request.head;
 
     return this.config.summary.ignore.branch.some((ignored) => ref.includes(ignored));
+  }
+
+  private shouldSkipUser(): boolean {
+    const { user } = this.context.payload.pull_request;
+    const { always, never } = this.config.summary.allow;
+
+    // Allow everyone if both lists are empty
+    if (!always.length && !never.length) {
+      return false;
+    }
+
+    const username = user.login.toLowerCase();
+    const isExcepted = never.some((n) => n.toLowerCase() === username);
+    const isAllowed = always.some((n) => n.toLowerCase() === username);
+
+    // Skip if user is excepted or not explicitly allowed
+    return isExcepted || !isAllowed;
   }
 
   private async generateFileContexts(
