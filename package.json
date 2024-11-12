@@ -91,6 +91,7 @@
     "rollup-plugin-visualizer": "^5.12.0",
     "smee": "^0.2.0",
     "smee-client": "^2.0.4",
+    "ts-essentials": "^10.0.3",
     "typescript": "^5.6.3",
     "vite-tsconfig-paths": "^5.1.2",
     "vitest": "^2.1.4",
