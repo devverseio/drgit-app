@@ -25,14 +25,14 @@ const toneSchema = z.object({
   tone: z.nativeEnum(Tone)
 });
 
-const toolsSchema = z.object({
+const profileSchema = z.object({
   profile: z.nativeEnum(Profile)
 });
 
 const reviewSchema = z.object({
   review: z
     .object({
-      tools: z.object({}).merge(toolsSchema)
+      tools: z.object({}).merge(profileSchema)
     })
     .merge(enabledSchema)
     .merge(stopOnSchema)
