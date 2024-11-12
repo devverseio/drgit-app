@@ -7,14 +7,15 @@ export const defaultConfig: Config = {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
     'stop-on': { closed: true, locked: false, merged: true },
-    profile: Profile.ASSERTIVE,
-    tone: Tone.INFORMAL
+    tone: Tone.INFORMAL,
+    tools: {
+      profile: Profile.ASSERTIVE
+    }
   },
   summary: {
     enabled: true,
     ignore: { label: [], title: [], branch: [] },
     'stop-on': { closed: true, locked: false, merged: true },
-    profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   chat: {
@@ -22,7 +23,6 @@ export const defaultConfig: Config = {
     ignore: { label: [], title: [], branch: [] },
     'stop-on': { closed: true, locked: false, merged: true },
     auto: true,
-    profile: Profile.ASSERTIVE,
     tone: Tone.INFORMAL
   },
   language: 'English (United States)',

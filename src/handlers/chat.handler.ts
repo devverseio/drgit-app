@@ -1,7 +1,7 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { profileDescription, toneDescription } from '~common/consts';
+import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
@@ -133,7 +133,6 @@ export class ChatHandler {
         system: this.templateService.render(chatSystemTemplate, {
           context: parentComment.data.body,
           tone: toneDescription[this.config.chat.tone],
-          profile: profileDescription[this.config.chat.profile],
           language: this.config.language
         }),
         model: openAiProvider(model),

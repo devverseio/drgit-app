@@ -51,9 +51,12 @@ describe('configSchema', () => {
   it('should reject invalid enum values in nested objects', () => {
     const invalidConfig = {
       ...validConfig,
-      chat: {
-        ...validConfig.chat,
-        profile: 'invalid-profile'
+      review: {
+        ...validConfig.review,
+        tools: {
+          ...validConfig.review.tools,
+          profile: 'invalid-profile'
+        }
       }
     };
 

@@ -3,7 +3,7 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { profileDescription, toneDescription } from '~common/consts';
+import { toneDescription } from '~common/consts';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
@@ -208,8 +208,7 @@ export class SummaryHandler {
         model: openAiProvider(this.config.model),
         system: this.templateService.render(summarySystemTemplate, {
           tone: toneDescription[this.config.summary.tone],
-          language: this.config.language,
-          profile: profileDescription[this.config.summary.profile]
+          language: this.config.language
         }),
         prompt: existingSummaryCommentBody
           ? this.templateService.render(summaryUpdatePromptTemplate, {

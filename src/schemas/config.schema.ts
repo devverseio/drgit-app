@@ -21,17 +21,27 @@ const enabledSchema = z.object({
   enabled: z.boolean()
 });
 
-const profileToneSchema = z.object({
-  profile: z.nativeEnum(Profile),
+const toneSchema = z.object({
   tone: z.nativeEnum(Tone)
 });
 
+const toolsSchema = z.object({
+  profile: z.nativeEnum(Profile)
+});
+
 const reviewSchema = z.object({
-  review: z.object({}).merge(enabledSchema).merge(profileToneSchema).merge(stopOnSchema).merge(ignoreSchema)
+  review: z
+    .object({
+      tools: z.object({}).merge(toolsSchema)
+    })
+    .merge(enabledSchema)
+    .merge(stopOnSchema)
+    .merge(ignoreSchema)
+    .merge(toneSchema)
 });
 
 const summarySchema = z.object({
-  summary: z.object({}).merge(enabledSchema).merge(profileToneSchema).merge(stopOnSchema).merge(ignoreSchema)
+  summary: z.object({}).merge(enabledSchema).merge(stopOnSchema).merge(ignoreSchema).merge(toneSchema)
 });
 
 const chatSchema = z.object({
@@ -40,9 +50,9 @@ const chatSchema = z.object({
       auto: z.boolean()
     })
     .merge(enabledSchema)
-    .merge(profileToneSchema)
     .merge(stopOnSchema)
     .merge(ignoreSchema)
+    .merge(toneSchema)
 });
 
 export const configSchema = z

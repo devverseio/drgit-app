@@ -246,7 +246,7 @@ export class ReviewHandler {
     const system = this.templateService.render(reviewSystemTemplate, {
       tone: toneDescription[this.config.review.tone],
       language: this.config.language,
-      profile: profileDescription[this.config.review.profile]
+      profile: profileDescription[this.config.review.tools.profile]
     });
 
     return this.queue.schedule(async () => {
