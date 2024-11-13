@@ -26,7 +26,7 @@ export class SummaryHandler {
   constructor(
     private configService: ConfigService,
     private openAiService: OpenAiService,
-    private queue: RateLimitedQueueService
+    private queueService: RateLimitedQueueService
   ) {}
 
   async handle(context: typeof this.context): Promise<void> {
@@ -188,7 +188,7 @@ export class SummaryHandler {
               return this.makeSkippedLargeFileContext(file);
             }
 
-            return this.queue.schedule(async () => {
+            return this.queueService.schedule(async () => {
               try {
                 const result = await generateObject<SummaryFileContext>({
                   topP: aiConfig.summaryTopP,

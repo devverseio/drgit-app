@@ -22,7 +22,7 @@ export class ReviewHandler {
   constructor(
     private configService: ConfigService,
     private openAiService: OpenAiService,
-    private queue: RateLimitedQueueService
+    private queueService: RateLimitedQueueService
   ) {}
 
   async handle(context: typeof this.context): Promise<void> {
@@ -266,7 +266,7 @@ export class ReviewHandler {
       profile: profileDescription[this.config.review.tools.profile]
     });
 
-    return this.queue.schedule(async () => {
+    return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
           model: openAiProvider(aiConfig.model),

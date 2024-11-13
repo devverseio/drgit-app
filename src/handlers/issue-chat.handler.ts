@@ -21,7 +21,7 @@ export class IssueChatHandler {
     private configService: ConfigService,
     private openAiService: OpenAiService,
     private appService: AppService,
-    private queue: RateLimitedQueueService
+    private queueService: RateLimitedQueueService
   ) {}
 
   async handle(context: typeof this.context): Promise<void> {
@@ -126,7 +126,7 @@ export class IssueChatHandler {
   private async generateReplyContent(apiKey: string, model: string): Promise<string> {
     const { comment } = this.context.payload;
     const openAiProvider = this.openAiService.createProvider(apiKey);
-    const replyMessage = await this.queue.schedule(() =>
+    const replyMessage = await this.queueService.schedule(() =>
       generateText({
         system: TemplateService.render(chatSystemTemplate, {
           // TODO Should make a context of all issue comments
