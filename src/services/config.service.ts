@@ -6,7 +6,7 @@ import { appConfig } from '~configs';
 import { InternalError, InvalidConfigError } from '~errors';
 import { decodeBase64ToText, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
-import { GitHubService } from './comment.service';
+import { GitHubService } from './github.service';
 
 export class ConfigService {
   private static instance: ConfigService;
