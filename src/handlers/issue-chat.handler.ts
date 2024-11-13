@@ -3,7 +3,7 @@ import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
-import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { AppService, ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
@@ -13,7 +13,7 @@ export class IssueChatHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private commentService: CommentService,
+    private githubService: GitHubService,
     private configService: ConfigService,
     private templateService: TemplateService,
     private openAiService: OpenAiService,
@@ -37,7 +37,7 @@ export class IssueChatHandler {
 
     const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
 
-    await this.commentService.createIssueComment(this.context, replyContent);
+    await this.githubService.createIssueComment(this.context, replyContent);
   }
 
   private shouldSkip(): boolean {

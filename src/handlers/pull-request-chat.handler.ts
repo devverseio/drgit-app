@@ -3,7 +3,7 @@ import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
-import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { AppService, ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
@@ -13,7 +13,7 @@ export class PullRequestChatHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private commentService: CommentService,
+    private githubService: GitHubService,
     private configService: ConfigService,
     private templateService: TemplateService,
     private openAiService: OpenAiService,
@@ -37,7 +37,7 @@ export class PullRequestChatHandler {
 
     const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
 
-    await this.commentService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
+    await this.githubService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
   }
 
   private shouldSkip(): boolean {
@@ -137,7 +137,7 @@ export class PullRequestChatHandler {
 
   private async generateReplyContent(apiKey: string, model: string): Promise<string> {
     const { comment } = this.context.payload;
-    const parentComment = await this.commentService.getReviewComment(this.context, comment.in_reply_to_id!);
+    const parentComment = await this.githubService.getReviewComment(this.context, comment.in_reply_to_id!);
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({

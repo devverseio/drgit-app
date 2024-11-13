@@ -4,16 +4,27 @@ import { defaultConfig } from '~common/consts';
 import { Config } from '~common/types';
 import { appConfig } from '~configs';
 import { InternalError, InvalidConfigError } from '~errors';
-import { decodeBase64ToText, getFileFromRepo, getGitHubRepoVariable, parseYaml } from '~helpers';
+import { decodeBase64ToText, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
+import { GitHubService } from './comment.service';
 
 export class ConfigService {
-  constructor() {}
+  private static instance: ConfigService;
+
+  private constructor(private githubService: GitHubService) {}
+
+  public static getInstance(githubService: GitHubService): ConfigService {
+    if (!ConfigService.instance) {
+      ConfigService.instance = new ConfigService(githubService);
+    }
+
+    return ConfigService.instance;
+  }
 
   async getApiKey(context: Context): Promise<string> {
     const {
       data: { value: apiKey }
-    } = await getGitHubRepoVariable(appConfig.openAiApiKeyName, context);
+    } = await this.githubService.getGitHubRepoVariable(appConfig.openAiApiKeyName, context);
 
     return apiKey;
   }
@@ -21,7 +32,7 @@ export class ConfigService {
   async getConfig(context: Context): Promise<Config> {
     try {
       const { owner, repo } = context.repo();
-      const response = await getFileFromRepo(owner, repo, context);
+      const response = await this.githubService.getFileFromRepo(owner, repo, context);
 
       if (Array.isArray(response.data) || response.data.type !== 'file' || !response.data.content) {
         throw new InternalError('Cannot read the config file');

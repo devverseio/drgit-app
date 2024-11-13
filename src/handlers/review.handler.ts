@@ -5,8 +5,8 @@ import { profileDescription, toneDescription } from '~common/consts';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
-import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { cleanDiffString } from '~helpers';
+import { ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
@@ -22,7 +22,7 @@ export class ReviewHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private commentService: CommentService,
+    private githubService: GitHubService,
     private configService: ConfigService,
     private templateService: TemplateService,
     private openAiService: OpenAiService
@@ -50,7 +50,7 @@ export class ReviewHandler {
         return;
       }
 
-      const fileContents = await getPullRequestFilesContent(this.context);
+      const fileContents = await this.githubService.getPullRequestFilesContent(this.context);
       const diffPositions = await this.getDiffPositions();
       const openAiProvider = this.openAiService.createProvider(apiKey);
 
@@ -63,7 +63,7 @@ export class ReviewHandler {
               combinedDiff.map(async (diff) => {
                 const result = await this.generateReport(file.content, diff.content, openAiProvider);
 
-                return this.commentService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
+                return this.githubService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
             );
           }
@@ -178,7 +178,7 @@ export class ReviewHandler {
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
-    await this.commentService.createComment(
+    await this.githubService.createComment(
       context,
       this.templateService.render(apiKeyMissingCommentTemplate, replacement)
     );
@@ -299,12 +299,12 @@ export class ReviewHandler {
         message: error.message,
         stack: error.stack || 'No stack trace available'
       };
-      await this.commentService.createComment(
+      await this.githubService.createComment(
         this.context,
         this.templateService.render(richErrorOccurredCommentTemplate, replacement)
       );
     } else {
-      await this.commentService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
+      await this.githubService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
     }
   }
 }

@@ -6,17 +6,17 @@ import {
   ReviewHandler,
   SummaryHandler
 } from '~handlers';
-import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
+import { AppService, ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
 
 export default (app: Probot): void => {
-  const commentService = new CommentService();
-  const configService = new ConfigService();
-  const templateService = new TemplateService();
+  const githubService = GitHubService.getInstance();
+  const configService = ConfigService.getInstance(githubService);
+  const templateService = TemplateService.getInstance();
   const openAiService = new OpenAiService();
   const appService = AppService.getInstance();
 
-  const reviewHandler = new ReviewHandler(commentService, configService, templateService, openAiService);
-  const summaryHandler = new SummaryHandler(commentService, configService, templateService, openAiService);
+  const reviewHandler = new ReviewHandler(githubService, configService, templateService, openAiService);
+  const summaryHandler = new SummaryHandler(githubService, configService, templateService, openAiService);
 
   app.on(
     [
@@ -35,7 +35,7 @@ export default (app: Probot): void => {
   );
 
   const chatPullRequestReviewHandler = new PullRequestChatHandler(
-    commentService,
+    githubService,
     configService,
     templateService,
     openAiService,
@@ -43,7 +43,7 @@ export default (app: Probot): void => {
   );
 
   const chatDiscussionHandler = new DiscussionChatHandler(
-    commentService,
+    githubService,
     configService,
     templateService,
     openAiService,
@@ -51,7 +51,7 @@ export default (app: Probot): void => {
   );
 
   const chatIssueHandler = new IssueChatHandler(
-    commentService,
+    githubService,
     configService,
     templateService,
     openAiService,
