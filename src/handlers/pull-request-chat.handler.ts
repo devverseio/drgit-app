@@ -8,7 +8,7 @@ import { AppService, CommentService, ConfigService, OpenAiService, TemplateServi
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
-export class ChatPullRequestReviewHandler {
+export class PullRequestChatHandler {
   private context!: Context<'pull_request_review_comment'>;
   private config!: Config;
   private queue: RateLimitedQueue;

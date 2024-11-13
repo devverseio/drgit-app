@@ -1,8 +1,8 @@
 import { Probot } from 'probot';
 import {
-  ChatDiscussionHandler,
-  ChatIssueHandler,
-  ChatPullRequestReviewHandler,
+  DiscussionChatHandler,
+  IssueChatHandler,
+  PullRequestChatHandler,
   ReviewHandler,
   SummaryHandler
 } from '~handlers';
@@ -34,7 +34,7 @@ export default (app: Probot): void => {
     }
   );
 
-  const chatPullRequestReviewHandler = new ChatPullRequestReviewHandler(
+  const chatPullRequestReviewHandler = new PullRequestChatHandler(
     commentService,
     configService,
     templateService,
@@ -42,7 +42,7 @@ export default (app: Probot): void => {
     appService
   );
 
-  const chatDiscussionHandler = new ChatDiscussionHandler(
+  const chatDiscussionHandler = new DiscussionChatHandler(
     commentService,
     configService,
     templateService,
@@ -50,7 +50,7 @@ export default (app: Probot): void => {
     appService
   );
 
-  const chatIssueHandler = new ChatIssueHandler(
+  const chatIssueHandler = new IssueChatHandler(
     commentService,
     configService,
     templateService,

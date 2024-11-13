@@ -7,7 +7,7 @@ import { AppService, CommentService, ConfigService, OpenAiService, TemplateServi
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
-export class ChatDiscussionHandler {
+export class DiscussionChatHandler {
   private context!: Context<'discussion_comment'>;
   private config!: Config;
   private queue: RateLimitedQueue;
