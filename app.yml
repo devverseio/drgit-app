@@ -9,6 +9,8 @@ public: true
 default_events:
   - pull_request
   - pull_request_review_comment
+  - discussion_comment
+  - issue_comment
 
 default_permissions:
   actions: read
@@ -16,5 +18,7 @@ default_permissions:
   actions_variables: read
   environments: read
   pull_requests: write
+  discussions: write
+  issues: write
 
 version: 1.0.0
