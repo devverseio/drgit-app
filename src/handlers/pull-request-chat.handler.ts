@@ -136,7 +136,7 @@ export class PullRequestChatHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async fetchComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
+  private async getParentComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
     const {
       comment,
       repository: { owner, name }
@@ -151,7 +151,7 @@ export class PullRequestChatHandler {
 
   private async generateReplyContent(apiKey: string, model: string): Promise<string> {
     const { comment } = this.context.payload;
-    const parentComment = await this.fetchComment();
+    const parentComment = await this.getParentComment();
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({
