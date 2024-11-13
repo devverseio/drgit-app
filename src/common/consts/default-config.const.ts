@@ -40,7 +40,7 @@ export const defaultConfig: Config = {
     }
   },
   chat: {
-    enabled: true,
+    enabled: { 'pull-requests': true, discussions: true, issues: true },
     ignore: {
       'pull-requests': { label: [], title: [], branch: [] },
       discussions: { title: [], category: [] },
@@ -66,11 +66,6 @@ export const defaultConfig: Config = {
         always: [],
         never: []
       }
-    },
-    trigger: {
-      discussions: true,
-      reviews: true,
-      issues: true
     }
   },
   language: 'English (United States)',

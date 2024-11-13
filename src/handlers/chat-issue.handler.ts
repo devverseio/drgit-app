@@ -42,7 +42,7 @@ export class ChatIssueHandler {
 
   private shouldSkip(): boolean {
     return (
-      !this.config.chat.enabled ||
+      !this.config.chat.enabled.issues ||
       this.shouldSkipForBot() ||
       this.shouldSkipForMention() ||
       this.shouldSkipForLabels() ||

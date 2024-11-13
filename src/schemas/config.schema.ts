@@ -110,17 +110,18 @@ const summarySchema = z.object({
 });
 
 const chatTriggerSchema = z.object({
-  trigger: z
+  enabled: z
     .object({
+      issues: z.boolean().optional(),
       discussions: z.boolean().optional(),
-      reviews: z.boolean().optional(),
-      issues: z.boolean().optional()
+      'pull-requests': z.boolean().optional()
     })
     .partial()
 });
 
 const chatSchema = z.object({
   chat: baseFeatureSchema
+    .omit({ enabled: true })
     .merge(chatTriggerSchema)
     .merge(
       z.object({

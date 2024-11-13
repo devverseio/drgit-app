@@ -45,7 +45,7 @@ export class ChatPullRequestReviewHandler {
     const { comment } = this.context.payload;
 
     return (
-      !this.config.chat.enabled ||
+      !this.config.chat.enabled['pull-requests'] ||
       !comment.in_reply_to_id ||
       this.shouldSkipForBot() ||
       this.shouldSkipForMention() ||
