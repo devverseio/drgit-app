@@ -1,4 +1,3 @@
-import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
@@ -136,22 +135,9 @@ export class PullRequestChatHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async getParentComment(): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
-    const {
-      comment,
-      repository: { owner, name }
-    } = this.context.payload;
-
-    return this.context.octokit.pulls.getReviewComment({
-      owner: owner.login,
-      repo: name,
-      comment_id: comment.in_reply_to_id!
-    });
-  }
-
   private async generateReplyContent(apiKey: string, model: string): Promise<string> {
     const { comment } = this.context.payload;
-    const parentComment = await this.getParentComment();
+    const parentComment = await this.commentService.getReviewComment(this.context, comment.in_reply_to_id!);
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({

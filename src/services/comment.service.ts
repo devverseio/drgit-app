@@ -15,6 +15,21 @@ interface AddDiscussionCommentResponse {
 export class CommentService {
   constructor() {}
 
+  getReviewComment(
+    context: Context<'pull_request_review_comment'>,
+    commentId: number
+  ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
+    const {
+      repository: { owner, name }
+    } = context.payload;
+
+    return context.octokit.pulls.getReviewComment({
+      owner: owner.login,
+      repo: name,
+      comment_id: commentId!
+    });
+  }
+
   createComment(
     context: Context<'pull_request'>,
     body: string
