@@ -6,17 +6,15 @@ import {
   ReviewHandler,
   SummaryHandler
 } from '~handlers';
-import { AppService, ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
+import { AppService, ConfigService, OpenAiService } from '~services';
 
 export default (app: Probot): void => {
-  const githubService = GitHubService.getInstance();
-  const configService = ConfigService.getInstance(githubService);
-  const templateService = TemplateService.getInstance();
+  const configService = ConfigService.getInstance();
   const openAiService = new OpenAiService();
   const appService = AppService.getInstance();
 
-  const reviewHandler = new ReviewHandler(githubService, configService, templateService, openAiService);
-  const summaryHandler = new SummaryHandler(githubService, configService, templateService, openAiService);
+  const reviewHandler = new ReviewHandler(configService, openAiService);
+  const summaryHandler = new SummaryHandler(configService, openAiService);
 
   app.on(
     [
@@ -34,29 +32,11 @@ export default (app: Probot): void => {
     }
   );
 
-  const chatPullRequestReviewHandler = new PullRequestChatHandler(
-    githubService,
-    configService,
-    templateService,
-    openAiService,
-    appService
-  );
+  const chatPullRequestReviewHandler = new PullRequestChatHandler(configService, openAiService, appService);
 
-  const chatDiscussionHandler = new DiscussionChatHandler(
-    githubService,
-    configService,
-    templateService,
-    openAiService,
-    appService
-  );
+  const chatDiscussionHandler = new DiscussionChatHandler(configService, openAiService, appService);
 
-  const chatIssueHandler = new IssueChatHandler(
-    githubService,
-    configService,
-    templateService,
-    openAiService,
-    appService
-  );
+  const chatIssueHandler = new IssueChatHandler(configService, openAiService, appService);
 
   app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], async (context) => {
     await appService.init(context);

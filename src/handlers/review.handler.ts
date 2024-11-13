@@ -22,9 +22,7 @@ export class ReviewHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private githubService: GitHubService,
     private configService: ConfigService,
-    private templateService: TemplateService,
     private openAiService: OpenAiService
   ) {
     this.queue = new RateLimitedQueue();
@@ -50,7 +48,7 @@ export class ReviewHandler {
         return;
       }
 
-      const fileContents = await this.githubService.getPullRequestFilesContent(this.context);
+      const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
       const diffPositions = await this.getDiffPositions();
       const openAiProvider = this.openAiService.createProvider(apiKey);
 
@@ -63,7 +61,7 @@ export class ReviewHandler {
               combinedDiff.map(async (diff) => {
                 const result = await this.generateReport(file.content, diff.content, openAiProvider);
 
-                return this.githubService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
+                return GitHubService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
             );
           }
@@ -178,10 +176,7 @@ export class ReviewHandler {
   private async createApiKeyMissingComment(context: Context): Promise<void> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
-    await this.githubService.createComment(
-      context,
-      this.templateService.render(apiKeyMissingCommentTemplate, replacement)
-    );
+    await GitHubService.createComment(context, TemplateService.render(apiKeyMissingCommentTemplate, replacement));
   }
 
   private shouldSkip(): boolean {
@@ -264,11 +259,11 @@ export class ReviewHandler {
   }
 
   private async generateReport(content: string, diff: string, openAiProvider: OpenAIProvider): Promise<string> {
-    const prompt = this.templateService.render(reviewPromptTemplate, {
+    const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
     });
-    const system = this.templateService.render(reviewSystemTemplate, {
+    const system = TemplateService.render(reviewSystemTemplate, {
       tone: toneDescription[this.config.review.tone],
       language: this.config.language,
       profile: profileDescription[this.config.review.tools.profile]
@@ -299,12 +294,12 @@ export class ReviewHandler {
         message: error.message,
         stack: error.stack || 'No stack trace available'
       };
-      await this.githubService.createComment(
+      await GitHubService.createComment(
         this.context,
-        this.templateService.render(richErrorOccurredCommentTemplate, replacement)
+        TemplateService.render(richErrorOccurredCommentTemplate, replacement)
       );
     } else {
-      await this.githubService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
+      await GitHubService.createComment(this.context, TemplateService.render(errorOccurredCommentTemplate));
     }
   }
 }

@@ -26,9 +26,7 @@ export class SummaryHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private githubService: GitHubService,
     private configService: ConfigService,
-    private templateService: TemplateService,
     private openAiService: OpenAiService
   ) {
     this.queue = new RateLimitedQueue();
@@ -54,21 +52,21 @@ export class SummaryHandler {
         return;
       }
 
-      const fileContents = await this.githubService.getPullRequestFilesContent(this.context);
+      const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
       const openAiProvider = this.openAiService.createProvider(apiKey);
       const summaryFileContexts = await this.generateFileContexts(fileContents, openAiProvider);
       const existingSummaryComment = await this.findExistingSummaryComment();
       const summary = await this.generateSummary(summaryFileContexts, openAiProvider, existingSummaryComment?.body);
 
       if (existingSummaryComment?.id) {
-        await this.githubService.updateComment(context, existingSummaryComment.id, summary);
+        await GitHubService.updateComment(context, existingSummaryComment.id, summary);
       } else {
-        const summaryCommentBody = this.templateService.render(summaryCommentTemplate, {
+        const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
           summary,
           updatedAt: new Date().toUTCString()
         });
 
-        await this.githubService.createComment(context, summaryCommentBody);
+        await GitHubService.createComment(context, summaryCommentBody);
       }
     } catch (error) {
       this.handleError(error);
@@ -96,10 +94,7 @@ export class SummaryHandler {
   private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
     const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
 
-    return this.githubService.createComment(
-      this.context,
-      this.templateService.render(apiKeyMissingCommentTemplate, replacement)
-    );
+    return GitHubService.createComment(this.context, TemplateService.render(apiKeyMissingCommentTemplate, replacement));
   }
 
   private shouldSkip(): boolean {
@@ -237,16 +232,16 @@ export class SummaryHandler {
       const result = await generateText({
         topP: aiConfig.summaryTopP,
         model: openAiProvider(aiConfig.model),
-        system: this.templateService.render(summarySystemTemplate, {
+        system: TemplateService.render(summarySystemTemplate, {
           tone: toneDescription[this.config.summary.tone],
           language: this.config.language
         }),
         prompt: existingSummaryCommentBody
-          ? this.templateService.render(summaryUpdatePromptTemplate, {
+          ? TemplateService.render(summaryUpdatePromptTemplate, {
               existingSummary: existingSummaryCommentBody,
               filesContext
             })
-          : this.templateService.render(summaryCreatePromptTemplate, {
+          : TemplateService.render(summaryCreatePromptTemplate, {
               filesContext
             })
       });
@@ -272,12 +267,12 @@ export class SummaryHandler {
       const { message, name, stack } = error;
       const replacement: TemplateReplacement = { name, message, stack: stack || 'No stack trace available' };
 
-      await this.githubService.createComment(
+      await GitHubService.createComment(
         this.context,
-        this.templateService.render(richErrorOccurredCommentTemplate, replacement)
+        TemplateService.render(richErrorOccurredCommentTemplate, replacement)
       );
     } else {
-      await this.githubService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
+      await GitHubService.createComment(this.context, TemplateService.render(errorOccurredCommentTemplate));
     }
   }
 }

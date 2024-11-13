@@ -13,9 +13,7 @@ export class PullRequestChatHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private githubService: GitHubService,
     private configService: ConfigService,
-    private templateService: TemplateService,
     private openAiService: OpenAiService,
     private appService: AppService
   ) {
@@ -37,7 +35,7 @@ export class PullRequestChatHandler {
 
     const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
 
-    await this.githubService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
+    await GitHubService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
   }
 
   private shouldSkip(): boolean {
@@ -137,20 +135,20 @@ export class PullRequestChatHandler {
 
   private async generateReplyContent(apiKey: string, model: string): Promise<string> {
     const { comment } = this.context.payload;
-    const parentComment = await this.githubService.getReviewComment(this.context, comment.in_reply_to_id!);
+    const parentComment = await GitHubService.getReviewComment(this.context, comment.in_reply_to_id!);
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({
-        system: this.templateService.render(chatSystemTemplate, {
+        system: TemplateService.render(chatSystemTemplate, {
           context: parentComment.data.body,
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
         model: openAiProvider(model),
-        prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
+        prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
 
-    return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
+    return TemplateService.render(chatCommentTemplate, { response: replyMessage.text });
   }
 }

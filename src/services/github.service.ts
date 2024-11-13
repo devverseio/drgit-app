@@ -8,19 +8,7 @@ import { addDiscussionCommentGraphql } from '~graphql';
 import { decodeBase64ToText } from '~helpers';
 
 export class GitHubService {
-  private static instance: GitHubService;
-
-  private constructor() {}
-
-  public static getInstance(): GitHubService {
-    if (!GitHubService.instance) {
-      GitHubService.instance = new GitHubService();
-    }
-
-    return GitHubService.instance;
-  }
-
-  getGitHubRepoVariable(
+  static getGitHubRepoVariable(
     variableName: string,
     context: Context<'pull_request'>
   ): Promise<RestEndpointMethodTypes['actions']['getRepoVariable']['response']> {
@@ -33,7 +21,7 @@ export class GitHubService {
     });
   }
 
-  getFileFromRepo(
+  static getFileFromRepo(
     owner: string,
     repo: string,
     context: Context<'pull_request'>
@@ -47,7 +35,7 @@ export class GitHubService {
     });
   }
 
-  async getPullRequestFilesContent(context: Context<'pull_request'>): Promise<FileContent[]> {
+  static async getPullRequestFilesContent(context: Context<'pull_request'>): Promise<FileContent[]> {
     try {
       const { owner, name } = context.payload.repository;
       const { sha } = context.payload.pull_request.head;
@@ -87,7 +75,7 @@ export class GitHubService {
     }
   }
 
-  getReviewComment(
+  static getReviewComment(
     context: Context<'pull_request_review_comment'>,
     commentId: number
   ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
@@ -102,7 +90,7 @@ export class GitHubService {
     });
   }
 
-  createComment(
+  static createComment(
     context: Context<'pull_request'>,
     body: string
   ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
@@ -119,7 +107,7 @@ export class GitHubService {
     });
   }
 
-  createReviewComment(
+  static createReviewComment(
     context: Context<'pull_request'>,
     body: string,
     path: string,
@@ -141,7 +129,7 @@ export class GitHubService {
     });
   }
 
-  async createPullRequestReviewComment(
+  static async createPullRequestReviewComment(
     context: Context<'pull_request_review_comment'>,
     body: string,
     comment: PullRequestReviewComment
@@ -161,7 +149,7 @@ export class GitHubService {
     });
   }
 
-  async createIssueComment(
+  static async createIssueComment(
     context: Context<'issue_comment'>,
     body: string
   ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
@@ -178,7 +166,7 @@ export class GitHubService {
     });
   }
 
-  async createDiscussionComment(
+  static async createDiscussionComment(
     context: Context<'discussion_comment'>,
     body: string
   ): Promise<AddDiscussionCommentResponse['addDiscussionComment']['comment']> {
@@ -196,7 +184,7 @@ export class GitHubService {
     return response.addDiscussionComment.comment;
   }
 
-  async updateComment(
+  static async updateComment(
     context: Context<'pull_request'>,
     commentId: number,
     body: string

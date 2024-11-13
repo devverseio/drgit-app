@@ -13,9 +13,7 @@ export class IssueChatHandler {
   private queue: RateLimitedQueue;
 
   constructor(
-    private githubService: GitHubService,
     private configService: ConfigService,
-    private templateService: TemplateService,
     private openAiService: OpenAiService,
     private appService: AppService
   ) {
@@ -37,7 +35,7 @@ export class IssueChatHandler {
 
     const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
 
-    await this.githubService.createIssueComment(this.context, replyContent);
+    await GitHubService.createIssueComment(this.context, replyContent);
   }
 
   private shouldSkip(): boolean {
@@ -126,17 +124,17 @@ export class IssueChatHandler {
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queue.schedule(() =>
       generateText({
-        system: this.templateService.render(chatSystemTemplate, {
+        system: TemplateService.render(chatSystemTemplate, {
           // TODO Should make a context of all issue comments
           context: comment.body,
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
         model: openAiProvider(model),
-        prompt: this.templateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
+        prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
 
-    return this.templateService.render(chatCommentTemplate, { response: replyMessage.text });
+    return TemplateService.render(chatCommentTemplate, { response: replyMessage.text });
   }
 }
