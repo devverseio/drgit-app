@@ -1,16 +1,8 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { Context } from 'probot';
+import { AddDiscussionCommentResponse } from '~common/types';
 import { addDiscussionCommentGraphql } from '~graphql';
-
-interface AddDiscussionCommentResponse {
-  addDiscussionComment: {
-    comment: {
-      id: string;
-      body: string;
-    };
-  };
-}
 
 export class CommentService {
   constructor() {}
