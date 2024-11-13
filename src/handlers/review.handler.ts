@@ -2,7 +2,6 @@ import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
-import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
@@ -31,7 +30,7 @@ export class ReviewHandler {
     this.queue = new RateLimitedQueue();
   }
 
-  async handle(context: Context<'pull_request'>): Promise<void> {
+  async handle(context: typeof this.context): Promise<void> {
     this.context = context;
 
     try {
@@ -62,7 +61,7 @@ export class ReviewHandler {
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(file.content, diff.content, config.model, openAiProvider);
+                const result = await this.generateReport(file.content, diff.content, openAiProvider);
 
                 return this.commentService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
@@ -192,6 +191,7 @@ export class ReviewHandler {
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForDraftPullRequests() ||
       this.shouldSkipForLockedPullRequests() ||
       this.shouldSkipForMergedPullRequests() ||
       this.shouldSkipUser()
@@ -201,42 +201,54 @@ export class ReviewHandler {
   private shouldSkipForClosedPullRequests(): boolean {
     const { state } = this.context.payload.pull_request;
 
-    return this.config.review['stop-on'].closed && state === 'closed';
+    return this.config.review['stop-on']['pull-requests'].closed && state === 'closed';
+  }
+
+  private shouldSkipForDraftPullRequests(): boolean {
+    const { draft } = this.context.payload.pull_request;
+
+    return this.config.review['stop-on']['pull-requests'].draft && draft;
   }
 
   private shouldSkipForLockedPullRequests(): boolean {
     const { locked } = this.context.payload.pull_request;
 
-    return this.config.review['stop-on'].locked && locked;
+    return this.config.review['stop-on']['pull-requests'].locked && locked;
   }
 
   private shouldSkipForMergedPullRequests(): boolean {
     const { merged } = this.context.payload.pull_request;
 
-    return this.config.review['stop-on'].merged && !!merged;
+    return this.config.review['stop-on']['pull-requests'].merged && !!merged;
   }
 
   private shouldSkipForLabels(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+    return this.config.review.ignore['pull-requests'].label.some((ignored) =>
+      labels.some((label) => label.name.toLowerCase().includes(ignored.toLowerCase()))
+    );
   }
 
   private shouldSkipForTitles(): boolean {
     const { title } = this.context.payload.pull_request;
 
-    return this.config.review.ignore.title.some((ignored) => title.includes(ignored));
+    return this.config.review.ignore['pull-requests'].title.some((ignored) =>
+      title.toLowerCase().includes(ignored.toLowerCase())
+    );
   }
 
   private shouldSkipForBranches(): boolean {
     const { ref } = this.context.payload.pull_request.head;
 
-    return this.config.review.ignore.branch.some((ignored) => ref.includes(ignored));
+    return this.config.review.ignore['pull-requests'].branch.some((ignored) =>
+      ref.toLowerCase().includes(ignored.toLowerCase())
+    );
   }
 
   private shouldSkipUser(): boolean {
     const { user } = this.context.payload.pull_request;
-    const { always, never } = this.config.review.allow;
+    const { always, never } = this.config.review.allow['pull-requests'];
 
     // Allow everyone if both lists are empty
     if (!always.length && !never.length) {
@@ -251,12 +263,7 @@ export class ReviewHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async generateReport(
-    content: string,
-    diff: string,
-    model: SupportedModel,
-    openAiProvider: OpenAIProvider
-  ): Promise<string> {
+  private async generateReport(content: string, diff: string, openAiProvider: OpenAIProvider): Promise<string> {
     const prompt = this.templateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
@@ -270,7 +277,7 @@ export class ReviewHandler {
     return this.queue.schedule(async () => {
       try {
         const result = await generateText({
-          model: openAiProvider(model),
+          model: openAiProvider(aiConfig.model),
           topP: aiConfig.reviewTopP,
           system,
           prompt

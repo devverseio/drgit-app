@@ -1,6 +1,16 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { PullRequestReviewComment } from '@octokit/webhooks-types';
 import { Context } from 'probot';
+import { addDiscussionCommentGraphql } from '~graphql';
+
+interface AddDiscussionCommentResponse {
+  addDiscussionComment: {
+    comment: {
+      id: string;
+      body: string;
+    };
+  };
+}
 
 export class CommentService {
   constructor() {}
@@ -44,7 +54,7 @@ export class CommentService {
     });
   }
 
-  async createReplyForReviewComment(
+  async createPullRequestReviewComment(
     context: Context<'pull_request_review_comment'>,
     body: string,
     comment: PullRequestReviewComment
@@ -62,6 +72,41 @@ export class CommentService {
       comment_id: id,
       body
     });
+  }
+
+  async createIssueComment(
+    context: Context<'issue_comment'>,
+    body: string
+  ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
+    const {
+      octokit,
+      payload: { repository, issue }
+    } = context;
+
+    return octokit.issues.createComment({
+      owner: repository.owner.login,
+      repo: repository.name,
+      issue_number: issue.number,
+      body
+    });
+  }
+
+  async createDiscussionComment(
+    context: Context<'discussion_comment'>,
+    body: string
+  ): Promise<AddDiscussionCommentResponse['addDiscussionComment']['comment']> {
+    const {
+      octokit,
+      payload: { discussion }
+    } = context;
+    const discussionId = discussion.node_id;
+
+    const response = await octokit.graphql<AddDiscussionCommentResponse>(addDiscussionCommentGraphql, {
+      discussionId,
+      body
+    });
+
+    return response.addDiscussionComment.comment;
   }
 
   async updateComment(

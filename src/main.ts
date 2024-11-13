@@ -1,5 +1,11 @@
 import { Probot } from 'probot';
-import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
+import {
+  ChatDiscussionHandler,
+  ChatIssueHandler,
+  ChatPullRequestReviewHandler,
+  ReviewHandler,
+  SummaryHandler
+} from '~handlers';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 
 export default (app: Probot): void => {
@@ -28,11 +34,47 @@ export default (app: Probot): void => {
     }
   );
 
-  const chatHandler = new ChatHandler(commentService, configService, templateService, openAiService, appService);
+  const chatPullRequestReviewHandler = new ChatPullRequestReviewHandler(
+    commentService,
+    configService,
+    templateService,
+    openAiService,
+    appService
+  );
+
+  const chatDiscussionHandler = new ChatDiscussionHandler(
+    commentService,
+    configService,
+    templateService,
+    openAiService,
+    appService
+  );
+
+  const chatIssueHandler = new ChatIssueHandler(
+    commentService,
+    configService,
+    templateService,
+    openAiService,
+    appService
+  );
 
   app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], async (context) => {
     await appService.init(context);
 
-    chatHandler.handle(context);
+    chatPullRequestReviewHandler.handle(context);
+  });
+
+  app.on(['issue_comment.created', 'issue_comment.edited'], async (context) => {
+    // TODO Implement the chat feature
+    await appService.init(context);
+
+    chatIssueHandler.handle(context);
+  });
+
+  app.on(['discussion_comment.created', 'discussion_comment.edited'], async (context) => {
+    // TODO Implement the chat feature
+    await appService.init(context);
+
+    chatDiscussionHandler.handle(context);
   });
 };

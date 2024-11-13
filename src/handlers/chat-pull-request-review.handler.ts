@@ -3,11 +3,12 @@ import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
+import { aiConfig } from '~configs';
 import { AppService, CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { RateLimitedQueue } from '~utils';
 
-export class ChatHandler {
+export class ChatPullRequestReviewHandler {
   private context!: Context<'pull_request_review_comment'>;
   private config!: Config;
   private queue: RateLimitedQueue;
@@ -22,7 +23,7 @@ export class ChatHandler {
     this.queue = new RateLimitedQueue();
   }
 
-  async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
+  async handle(context: typeof this.context): Promise<void> {
     this.context = context;
 
     const [apiKey, config] = await Promise.all([
@@ -35,9 +36,9 @@ export class ChatHandler {
       return;
     }
 
-    const replyContent = await this.generateReplyContent(apiKey, this.config.model);
+    const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
 
-    await this.commentService.createReplyForReviewComment(this.context, replyContent, this.context.payload.comment);
+    await this.commentService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
   }
 
   private shouldSkip(): boolean {
@@ -72,19 +73,25 @@ export class ChatHandler {
   private shouldSkipForLabels(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return this.config.chat.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+    return this.config.chat.ignore['pull-requests'].label.some((ignored) =>
+      labels.some((label) => label.name.toLowerCase().includes(ignored.toLowerCase()))
+    );
   }
 
   private shouldSkipForTitles(): boolean {
     const { title } = this.context.payload.pull_request;
 
-    return this.config.chat.ignore.title.some((ignored) => title.includes(ignored));
+    return this.config.chat.ignore['pull-requests'].title.some((ignored) =>
+      title.toLowerCase().includes(ignored.toLowerCase())
+    );
   }
 
   private shouldSkipForBranches(): boolean {
     const { ref } = this.context.payload.pull_request.head;
 
-    return this.config.chat.ignore.branch.some((ignored) => ref.includes(ignored));
+    return this.config.chat.ignore['pull-requests'].branch.some((ignored) =>
+      ref.toLowerCase().includes(ignored.toLowerCase())
+    );
   }
 
   private shouldSkipForBot(): boolean {
@@ -97,24 +104,24 @@ export class ChatHandler {
   private shouldSkipForClosedPullRequests(): boolean {
     const { state } = this.context.payload.pull_request;
 
-    return this.config.chat['stop-on'].closed && state === 'closed';
+    return this.config.chat['stop-on']['pull-requests'].closed && state === 'closed';
   }
 
   private shouldSkipForLockedPullRequests(): boolean {
     const { locked } = this.context.payload.pull_request;
 
-    return this.config.chat['stop-on'].locked && locked;
+    return this.config.chat['stop-on']['pull-requests'].locked && locked;
   }
 
   private shouldSkipForMergedPullRequests(): boolean {
     const { merged_at } = this.context.payload.pull_request;
 
-    return this.config.chat['stop-on'].merged && !!merged_at;
+    return this.config.chat['stop-on']['pull-requests'].merged && !!merged_at;
   }
 
   private shouldSkipUser(): boolean {
     const { comment } = this.context.payload;
-    const { always, never } = this.config.chat.allow;
+    const { always, never } = this.config.chat.allow['pull-requests'];
 
     // Allow everyone if both lists are empty
     if (!always.length && !never.length) {

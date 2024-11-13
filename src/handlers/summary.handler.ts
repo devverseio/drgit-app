@@ -34,7 +34,7 @@ export class SummaryHandler {
     this.queue = new RateLimitedQueue();
   }
 
-  async handle(context: Context): Promise<void> {
+  async handle(context: typeof this.context): Promise<void> {
     this.context = context;
 
     try {
@@ -109,6 +109,7 @@ export class SummaryHandler {
       this.shouldSkipForTitles() ||
       this.shouldSkipForBranches() ||
       this.shouldSkipForClosedPullRequests() ||
+      this.shouldSkipForDraftPullRequests() ||
       this.shouldSkipForLockedPullRequests() ||
       this.shouldSkipForMergedPullRequests() ||
       this.shouldSkipUser()
@@ -118,42 +119,54 @@ export class SummaryHandler {
   private shouldSkipForClosedPullRequests(): boolean {
     const { state } = this.context.payload.pull_request;
 
-    return this.config.summary['stop-on'].closed && state === 'closed';
+    return this.config.summary['stop-on']['pull-requests'].closed && state === 'closed';
+  }
+
+  private shouldSkipForDraftPullRequests(): boolean {
+    const { draft } = this.context.payload.pull_request;
+
+    return this.config.summary['stop-on']['pull-requests'].draft && draft;
   }
 
   private shouldSkipForLockedPullRequests(): boolean {
     const { locked } = this.context.payload.pull_request;
 
-    return this.config.summary['stop-on'].locked && locked;
+    return this.config.summary['stop-on']['pull-requests'].locked && locked;
   }
 
   private shouldSkipForMergedPullRequests(): boolean {
     const { merged } = this.context.payload.pull_request;
 
-    return this.config.summary['stop-on'].merged && !!merged;
+    return this.config.summary['stop-on']['pull-requests'].merged && !!merged;
   }
 
   private shouldSkipForLabels(): boolean {
     const { labels } = this.context.payload.pull_request;
 
-    return this.config.summary.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
+    return this.config.summary.ignore['pull-requests'].label.some((ignored) =>
+      labels.some((label) => label.name.toLowerCase().includes(ignored.toLowerCase()))
+    );
   }
 
   private shouldSkipForTitles(): boolean {
     const { title } = this.context.payload.pull_request;
 
-    return this.config.summary.ignore.title.some((ignored) => title.includes(ignored));
+    return this.config.summary.ignore['pull-requests'].title.some((ignored) =>
+      title.toLowerCase().includes(ignored.toLowerCase())
+    );
   }
 
   private shouldSkipForBranches(): boolean {
     const { ref } = this.context.payload.pull_request.head;
 
-    return this.config.summary.ignore.branch.some((ignored) => ref.includes(ignored));
+    return this.config.summary.ignore['pull-requests'].branch.some((ignored) =>
+      ref.toLowerCase().includes(ignored.toLowerCase())
+    );
   }
 
   private shouldSkipUser(): boolean {
     const { user } = this.context.payload.pull_request;
-    const { always, never } = this.config.summary.allow;
+    const { always, never } = this.config.summary.allow['pull-requests'];
 
     // Allow everyone if both lists are empty
     if (!always.length && !never.length) {
@@ -177,7 +190,7 @@ export class SummaryHandler {
         fileContents
           .filter((file) => isTextContent(file.content))
           .map(async (file) => {
-            const contentTpm = calculateContentTokens(file.content ?? '', this.config.model);
+            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model);
 
             if (contentTpm > aiConfig.maxTpm) {
               return this.makeSkippedLargeFileContext(file);
@@ -187,7 +200,7 @@ export class SummaryHandler {
               try {
                 const result = await generateObject<SummaryFileContext>({
                   topP: aiConfig.summaryTopP,
-                  model: openAiProvider(this.config.model),
+                  model: openAiProvider(aiConfig.model),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
                   schema: z.object({
@@ -223,7 +236,7 @@ export class SummaryHandler {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: aiConfig.summaryTopP,
-        model: openAiProvider(this.config.model),
+        model: openAiProvider(aiConfig.model),
         system: this.templateService.render(summarySystemTemplate, {
           tone: toneDescription[this.config.summary.tone],
           language: this.config.language

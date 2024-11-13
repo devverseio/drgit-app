@@ -1,40 +1,76 @@
-import { Profile, SupportedModel, Tone } from '~common/enums';
+import { Profile, Tone } from '~common/enums';
 import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
-  model: SupportedModel.GPT_4_O_MINI,
   review: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] },
-    'stop-on': { closed: true, locked: false, merged: true },
+    ignore: { 'pull-requests': { label: [], title: [], branch: [] } },
+    'stop-on': { 'pull-requests': { closed: true, locked: false, merged: true, draft: true } },
     tone: Tone.INFORMAL,
     tools: {
       profile: Profile.ASSERTIVE
     },
     allow: {
-      always: [],
-      never: []
+      'pull-requests': { always: [], never: [] }
     }
   },
   summary: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] },
-    'stop-on': { closed: true, locked: false, merged: true },
+    ignore: {
+      'pull-requests': {
+        label: [],
+        title: [],
+        branch: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
     tone: Tone.INFORMAL,
     allow: {
-      always: [],
-      never: []
+      'pull-requests': {
+        always: [],
+        never: []
+      }
     }
   },
   chat: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] },
-    'stop-on': { closed: true, locked: false, merged: true },
+    ignore: {
+      'pull-requests': { label: [], title: [], branch: [] },
+      discussions: { title: [], category: [] },
+      issues: { label: [], title: [] }
+    },
+    'stop-on': {
+      'pull-requests': { closed: true, locked: false, merged: true, draft: true },
+      discussions: { closed: true, locked: false },
+      issues: { closed: true, locked: false, draft: true }
+    },
     auto: true,
     tone: Tone.INFORMAL,
     allow: {
-      always: [],
-      never: []
+      'pull-requests': {
+        always: [],
+        never: []
+      },
+      discussions: {
+        always: [],
+        never: []
+      },
+      issues: {
+        always: [],
+        never: []
+      }
+    },
+    trigger: {
+      discussions: true,
+      reviews: true,
+      issues: true
     }
   },
   language: 'English (United States)',
