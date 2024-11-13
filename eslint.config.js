@@ -9,7 +9,7 @@ import yamlParser from 'yaml-eslint-parser';
 
 export default [
   {
-    files: ['**/*.{js,ts,json,yml}'],
+    files: ['**/*.{js,ts,json,yml,yaml}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module'
@@ -66,7 +66,7 @@ export default [
   },
   {
     files: [
-      '**/*.yml'
+      '**/*.{yml,yaml}'
     ],
     languageOptions: {
       parser: yamlParser // Use yaml-eslint-parser for YAML files
