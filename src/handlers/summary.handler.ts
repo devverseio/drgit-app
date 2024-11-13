@@ -8,7 +8,7 @@ import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~c
 import { aiConfig, appConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
-import { ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
+import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
@@ -18,19 +18,16 @@ import {
   summarySystemTemplate,
   summaryUpdatePromptTemplate
 } from '~templates';
-import { RateLimitedQueue } from '~utils';
 
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
-  private queue: RateLimitedQueue;
 
   constructor(
     private configService: ConfigService,
-    private openAiService: OpenAiService
-  ) {
-    this.queue = new RateLimitedQueue();
-  }
+    private openAiService: OpenAiService,
+    private queue: RateLimitedQueueService
+  ) {}
 
   async handle(context: typeof this.context): Promise<void> {
     this.context = context;

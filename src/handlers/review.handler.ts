@@ -6,7 +6,7 @@ import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement 
 import { aiConfig, appConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { cleanDiffString } from '~helpers';
-import { ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
+import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
@@ -14,19 +14,16 @@ import {
   reviewSystemTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
-import { RateLimitedQueue } from '~utils';
 
 export class ReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
-  private queue: RateLimitedQueue;
 
   constructor(
     private configService: ConfigService,
-    private openAiService: OpenAiService
-  ) {
-    this.queue = new RateLimitedQueue();
-  }
+    private openAiService: OpenAiService,
+    private queue: RateLimitedQueueService
+  ) {}
 
   async handle(context: typeof this.context): Promise<void> {
     this.context = context;

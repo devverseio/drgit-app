@@ -6,15 +6,16 @@ import {
   ReviewHandler,
   SummaryHandler
 } from '~handlers';
-import { AppService, ConfigService, OpenAiService } from '~services';
+import { AppService, ConfigService, OpenAiService, RateLimitedQueueService } from '~services';
 
 export default (app: Probot): void => {
   const configService = ConfigService.getInstance();
   const openAiService = new OpenAiService();
   const appService = AppService.getInstance();
+  const queueService = RateLimitedQueueService.getInstance();
 
-  const reviewHandler = new ReviewHandler(configService, openAiService);
-  const summaryHandler = new SummaryHandler(configService, openAiService);
+  const reviewHandler = new ReviewHandler(configService, openAiService, queueService);
+  const summaryHandler = new SummaryHandler(configService, openAiService, queueService);
 
   app.on(
     [
@@ -32,11 +33,16 @@ export default (app: Probot): void => {
     }
   );
 
-  const chatPullRequestReviewHandler = new PullRequestChatHandler(configService, openAiService, appService);
+  const chatPullRequestReviewHandler = new PullRequestChatHandler(
+    configService,
+    openAiService,
+    appService,
+    queueService
+  );
 
-  const chatDiscussionHandler = new DiscussionChatHandler(configService, openAiService, appService);
+  const chatDiscussionHandler = new DiscussionChatHandler(configService, openAiService, appService, queueService);
 
-  const chatIssueHandler = new IssueChatHandler(configService, openAiService, appService);
+  const chatIssueHandler = new IssueChatHandler(configService, openAiService, appService, queueService);
 
   app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], async (context) => {
     await appService.init(context);

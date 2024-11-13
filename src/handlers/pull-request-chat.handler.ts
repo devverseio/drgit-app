@@ -3,22 +3,26 @@ import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
-import { AppService, ConfigService, GitHubService, OpenAiService, TemplateService } from '~services';
+import {
+  AppService,
+  ConfigService,
+  GitHubService,
+  OpenAiService,
+  RateLimitedQueueService,
+  TemplateService
+} from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
-import { RateLimitedQueue } from '~utils';
 
 export class PullRequestChatHandler {
   private context!: Context<'pull_request_review_comment'>;
   private config!: Config;
-  private queue: RateLimitedQueue;
 
   constructor(
     private configService: ConfigService,
     private openAiService: OpenAiService,
-    private appService: AppService
-  ) {
-    this.queue = new RateLimitedQueue();
-  }
+    private appService: AppService,
+    private queue: RateLimitedQueueService
+  ) {}
 
   async handle(context: typeof this.context): Promise<void> {
     this.context = context;
