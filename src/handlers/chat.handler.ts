@@ -127,10 +127,7 @@ export class ChatHandler {
   }
 
   private shouldSkipBots(): boolean {
-    const { comment } = this.context.payload;
-    const slug = this.appService.getBotSlug();
-
-    return comment.user.login === slug;
+    return this.context.isBot;
   }
 
   private shouldSkipIfClosed(): boolean {
