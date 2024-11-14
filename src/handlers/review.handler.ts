@@ -269,7 +269,7 @@ export class ReviewHandler {
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: openAiProvider(aiConfig.model),
+          model: openAiProvider(aiConfig.models.review),
           topP: aiConfig.reviewTopP,
           system,
           prompt

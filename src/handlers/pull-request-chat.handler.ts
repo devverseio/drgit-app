@@ -37,7 +37,7 @@ export class PullRequestChatHandler {
       return;
     }
 
-    const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
+    const replyContent = await this.generateReplyContent(apiKey);
 
     await GitHubService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
   }
@@ -137,7 +137,7 @@ export class PullRequestChatHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async generateReplyContent(apiKey: string, model: string): Promise<string> {
+  private async generateReplyContent(apiKey: string): Promise<string> {
     const { comment } = this.context.payload;
     const parentComment = await GitHubService.getReviewComment(this.context, comment.in_reply_to_id!);
     const openAiProvider = this.openAiService.createProvider(apiKey);
@@ -148,7 +148,7 @@ export class PullRequestChatHandler {
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: openAiProvider(model),
+        model: openAiProvider(aiConfig.models.chat),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );

@@ -37,7 +37,7 @@ export class IssueChatHandler {
       return;
     }
 
-    const replyContent = await this.generateReplyContent(apiKey, aiConfig.model);
+    const replyContent = await this.generateReplyContent(apiKey);
 
     await GitHubService.createIssueComment(this.context, replyContent);
   }
@@ -123,7 +123,7 @@ export class IssueChatHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async generateReplyContent(apiKey: string, model: string): Promise<string> {
+  private async generateReplyContent(apiKey: string): Promise<string> {
     const { comment } = this.context.payload;
     const openAiProvider = this.openAiService.createProvider(apiKey);
     const replyMessage = await this.queueService.schedule(() =>
@@ -134,7 +134,7 @@ export class IssueChatHandler {
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: openAiProvider(model),
+        model: openAiProvider(aiConfig.models.chat),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
