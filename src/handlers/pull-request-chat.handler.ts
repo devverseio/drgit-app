@@ -18,13 +18,13 @@ export class PullRequestChatHandler {
   private config!: Config;
 
   constructor(
-    private configService: ConfigService,
-    private openAiService: OpenAiService,
-    private appService: AppService,
-    private queueService: RateLimitedQueueService
+    private readonly configService: ConfigService,
+    private readonly openAiService: OpenAiService,
+    private readonly appService: AppService,
+    private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: typeof this.context): Promise<void> {
+  async handle(context: Context<'pull_request_review_comment'>): Promise<void> {
     this.context = context;
 
     const [apiKey, config] = await Promise.all([
@@ -45,30 +45,28 @@ export class PullRequestChatHandler {
   private shouldSkip(): boolean {
     const { comment } = this.context.payload;
 
-    return (
-      !this.config.chat.enabled['pull-requests'] ||
-      !comment.in_reply_to_id ||
-      this.shouldSkipForBot() ||
-      this.shouldSkipForMention() ||
-      this.shouldSkipForLabels() ||
-      this.shouldSkipForTitles() ||
-      this.shouldSkipForBranches() ||
-      this.shouldSkipForClosedPullRequests() ||
-      this.shouldSkipForLockedPullRequests() ||
-      this.shouldSkipForMergedPullRequests() ||
-      this.shouldSkipUser()
-    );
+    const skipChecks = [
+      (): boolean => !this.config.chat.enabled['pull-requests'],
+      (): boolean => !comment.in_reply_to_id,
+      (): boolean => this.shouldSkipForBot(),
+      (): boolean => this.shouldSkipForMention(),
+      (): boolean => this.shouldSkipForLabels(),
+      (): boolean => this.shouldSkipForTitles(),
+      (): boolean => this.shouldSkipForBranches(),
+      (): boolean => this.shouldSkipForClosedPullRequests(),
+      (): boolean => this.shouldSkipForLockedPullRequests(),
+      (): boolean => this.shouldSkipForMergedPullRequests(),
+      (): boolean => this.shouldSkipUser()
+    ];
+
+    return skipChecks.some((check) => check());
   }
 
   private shouldSkipForMention(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
-    if (this.config.chat.auto) {
-      return false;
-    }
-
-    return !comment.body.includes(`@${slug}`);
+    return !this.config.chat.auto && !comment.body.includes(`@${slug}`);
   }
 
   private shouldSkipForLabels(): boolean {
@@ -130,11 +128,12 @@ export class PullRequestChatHandler {
     }
 
     const username = comment.user.login.toLowerCase();
-    const isExcepted = never.some((n) => n.toLowerCase() === username);
-    const isAllowed = always.some((n) => n.toLowerCase() === username);
 
     // Skip if user is excepted or not explicitly allowed
-    return isExcepted || !isAllowed;
+    return (
+      never.some((handle) => handle.toLowerCase() === username) ||
+      !always.some((handle) => handle.toLowerCase() === username)
+    );
   }
 
   private async generateReplyContent(apiKey: string): Promise<string> {

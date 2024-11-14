@@ -24,12 +24,12 @@ export class SummaryHandler {
   private config!: Config;
 
   constructor(
-    private configService: ConfigService,
-    private openAiService: OpenAiService,
-    private queueService: RateLimitedQueueService
+    private readonly configService: ConfigService,
+    private readonly openAiService: OpenAiService,
+    private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: typeof this.context): Promise<void> {
+  async handle(context: Context<'pull_request'>): Promise<void> {
     this.context = context;
 
     try {
@@ -95,17 +95,19 @@ export class SummaryHandler {
   }
 
   private shouldSkip(): boolean {
-    return (
-      !this.config.summary.enabled ||
-      this.shouldSkipForLabels() ||
-      this.shouldSkipForTitles() ||
-      this.shouldSkipForBranches() ||
-      this.shouldSkipForClosedPullRequests() ||
-      this.shouldSkipForDraftPullRequests() ||
-      this.shouldSkipForLockedPullRequests() ||
-      this.shouldSkipForMergedPullRequests() ||
-      this.shouldSkipUser()
-    );
+    const skipChecks = [
+      (): boolean => !this.config.summary.enabled,
+      (): boolean => this.shouldSkipForLabels(),
+      (): boolean => this.shouldSkipForTitles(),
+      (): boolean => this.shouldSkipForBranches(),
+      (): boolean => this.shouldSkipForClosedPullRequests(),
+      (): boolean => this.shouldSkipForDraftPullRequests(),
+      (): boolean => this.shouldSkipForLockedPullRequests(),
+      (): boolean => this.shouldSkipForMergedPullRequests(),
+      (): boolean => this.shouldSkipUser()
+    ];
+
+    return skipChecks.some((check) => check());
   }
 
   private shouldSkipForClosedPullRequests(): boolean {
@@ -166,11 +168,12 @@ export class SummaryHandler {
     }
 
     const username = user.login.toLowerCase();
-    const isExcepted = never.some((n) => n.toLowerCase() === username);
-    const isAllowed = always.some((n) => n.toLowerCase() === username);
 
     // Skip if user is excepted or not explicitly allowed
-    return isExcepted || !isAllowed;
+    return (
+      never.some((handle) => handle.toLowerCase() === username) ||
+      !always.some((handle) => handle.toLowerCase() === username)
+    );
   }
 
   private async generateFileContexts(
