@@ -100,35 +100,35 @@ export class SummaryHandler {
       (): boolean => this.shouldSkipForLabels(),
       (): boolean => this.shouldSkipForTitles(),
       (): boolean => this.shouldSkipForBranches(),
-      (): boolean => this.shouldSkipForClosedPullRequests(),
-      (): boolean => this.shouldSkipForDraftPullRequests(),
-      (): boolean => this.shouldSkipForLockedPullRequests(),
-      (): boolean => this.shouldSkipForMergedPullRequests(),
-      (): boolean => this.shouldSkipUser()
+      (): boolean => this.shouldSkipIfClosed(),
+      (): boolean => this.shouldSkipIfDraft(),
+      (): boolean => this.shouldSkipIfLocked(),
+      (): boolean => this.shouldSkipIfMerged(),
+      (): boolean => this.shouldSkipUsers()
     ];
 
     return skipChecks.some((check) => check());
   }
 
-  private shouldSkipForClosedPullRequests(): boolean {
+  private shouldSkipIfClosed(): boolean {
     const { state } = this.context.payload.pull_request;
 
     return this.config.summary['stop-on']['pull-requests'].closed && state === 'closed';
   }
 
-  private shouldSkipForDraftPullRequests(): boolean {
+  private shouldSkipIfDraft(): boolean {
     const { draft } = this.context.payload.pull_request;
 
     return this.config.summary['stop-on']['pull-requests'].draft && draft;
   }
 
-  private shouldSkipForLockedPullRequests(): boolean {
+  private shouldSkipIfLocked(): boolean {
     const { locked } = this.context.payload.pull_request;
 
     return this.config.summary['stop-on']['pull-requests'].locked && locked;
   }
 
-  private shouldSkipForMergedPullRequests(): boolean {
+  private shouldSkipIfMerged(): boolean {
     const { merged } = this.context.payload.pull_request;
 
     return this.config.summary['stop-on']['pull-requests'].merged && !!merged;
@@ -158,7 +158,7 @@ export class SummaryHandler {
     );
   }
 
-  private shouldSkipUser(): boolean {
+  private shouldSkipUsers(): boolean {
     const { user } = this.context.payload.pull_request;
     const { always, never } = this.config.summary.allow['pull-requests'];
 
