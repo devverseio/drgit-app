@@ -45,26 +45,26 @@ export class DiscussionChatHandler {
   private shouldSkip(): boolean {
     const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.chat.enabled.discussions,
-      (): boolean => this.shouldSkipForBot(),
-      (): boolean => this.shouldSkipForMention(),
-      (): boolean => this.shouldSkipForCategory(),
-      (): boolean => this.shouldSkipForTitles(),
+      (): boolean => this.shouldSkipBots(),
+      (): boolean => this.shouldSkipIfNotMentioned(),
+      (): boolean => this.shouldSkipIfCategoryIgnored(),
+      (): boolean => this.shouldSkipIfTitlesIgnored(),
       (): boolean => this.shouldSkipIfClosed(),
       (): boolean => this.shouldSkipIfLocked(),
-      (): boolean => this.shouldSkipUser()
+      (): boolean => this.shouldSkipUsers()
     ];
 
     return skipChecks.some((check) => check());
   }
 
-  private shouldSkipForMention(): boolean {
+  private shouldSkipIfNotMentioned(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
     return !this.config.chat.auto && !comment.body.includes(`@${slug}`);
   }
 
-  private shouldSkipForCategory(): boolean {
+  private shouldSkipIfCategoryIgnored(): boolean {
     const { category } = this.context.payload.discussion;
 
     return this.config.chat.ignore.discussions.category.some((ignored) =>
@@ -72,7 +72,7 @@ export class DiscussionChatHandler {
     );
   }
 
-  private shouldSkipForTitles(): boolean {
+  private shouldSkipIfTitlesIgnored(): boolean {
     const { title } = this.context.payload.discussion;
 
     return this.config.chat.ignore.discussions.title.some((ignored) =>
@@ -80,7 +80,7 @@ export class DiscussionChatHandler {
     );
   }
 
-  private shouldSkipForBot(): boolean {
+  private shouldSkipBots(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getBotSlug();
 
@@ -99,7 +99,7 @@ export class DiscussionChatHandler {
     return this.config.chat['stop-on'].discussions.closed && state !== 'open';
   }
 
-  private shouldSkipUser(): boolean {
+  private shouldSkipUsers(): boolean {
     const { comment } = this.context.payload;
     const { always, never } = this.config.chat.allow.discussions;
 

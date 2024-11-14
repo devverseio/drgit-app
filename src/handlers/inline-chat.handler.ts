@@ -48,11 +48,11 @@ export class InlineChatHandler {
   private shouldSkip(): boolean {
     const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.chat.enabled['pull-requests'],
-      (): boolean => this.shouldSkipForBots(),
-      (): boolean => this.shouldSkipForMention(),
-      (): boolean => this.shouldSkipForLabels(),
-      (): boolean => this.shouldSkipForTitles(),
-      (): boolean => this.shouldSkipForBranches(),
+      (): boolean => this.shouldSkipBots(),
+      (): boolean => this.shouldSkipIfNotMentioned(),
+      (): boolean => this.shouldSkipIfLabelsIgnored(),
+      (): boolean => this.shouldSkipIfTitlesIgnored(),
+      (): boolean => this.shouldSkipIfBranchesIgnored(),
       (): boolean => this.shouldSkipIfClosed(),
       (): boolean => this.shouldSkipIfLocked(),
       (): boolean => this.shouldSkipIfDraft(),
@@ -63,14 +63,14 @@ export class InlineChatHandler {
     return skipChecks.some((check) => check());
   }
 
-  private shouldSkipForMention(): boolean {
+  private shouldSkipIfNotMentioned(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
     return !this.config.chat.auto && !comment.body.includes(`@${slug}`);
   }
 
-  private shouldSkipForLabels(): boolean {
+  private shouldSkipIfLabelsIgnored(): boolean {
     const { labels } = this.context.payload.pull_request;
 
     return this.config.chat.ignore['pull-requests'].label.some((ignored) =>
@@ -78,7 +78,7 @@ export class InlineChatHandler {
     );
   }
 
-  private shouldSkipForTitles(): boolean {
+  private shouldSkipIfTitlesIgnored(): boolean {
     const { title } = this.context.payload.pull_request;
 
     return this.config.chat.ignore['pull-requests'].title.some((ignored) =>
@@ -86,7 +86,7 @@ export class InlineChatHandler {
     );
   }
 
-  private shouldSkipForBranches(): boolean {
+  private shouldSkipIfBranchesIgnored(): boolean {
     const { ref } = this.context.payload.pull_request.head;
 
     return this.config.chat.ignore['pull-requests'].branch.some((ignored) =>
@@ -94,7 +94,7 @@ export class InlineChatHandler {
     );
   }
 
-  private shouldSkipForBots(): boolean {
+  private shouldSkipBots(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getBotSlug();
 

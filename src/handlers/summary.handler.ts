@@ -97,9 +97,9 @@ export class SummaryHandler {
   private shouldSkip(): boolean {
     const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.summary.enabled,
-      (): boolean => this.shouldSkipForLabels(),
-      (): boolean => this.shouldSkipForTitles(),
-      (): boolean => this.shouldSkipForBranches(),
+      (): boolean => this.shouldSkipIfLabelsIgnored(),
+      (): boolean => this.shouldSkipForIfTitlesIgnored(),
+      (): boolean => this.shouldSkipIfBranchesIgnored(),
       (): boolean => this.shouldSkipIfClosed(),
       (): boolean => this.shouldSkipIfDraft(),
       (): boolean => this.shouldSkipIfLocked(),
@@ -134,7 +134,7 @@ export class SummaryHandler {
     return this.config.summary['stop-on']['pull-requests'].merged && !!merged;
   }
 
-  private shouldSkipForLabels(): boolean {
+  private shouldSkipIfLabelsIgnored(): boolean {
     const { labels } = this.context.payload.pull_request;
 
     return this.config.summary.ignore['pull-requests'].label.some((ignored) =>
@@ -142,7 +142,7 @@ export class SummaryHandler {
     );
   }
 
-  private shouldSkipForTitles(): boolean {
+  private shouldSkipForIfTitlesIgnored(): boolean {
     const { title } = this.context.payload.pull_request;
 
     return this.config.summary.ignore['pull-requests'].title.some((ignored) =>
@@ -150,7 +150,7 @@ export class SummaryHandler {
     );
   }
 
-  private shouldSkipForBranches(): boolean {
+  private shouldSkipIfBranchesIgnored(): boolean {
     const { ref } = this.context.payload.pull_request.head;
 
     return this.config.summary.ignore['pull-requests'].branch.some((ignored) =>

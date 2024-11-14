@@ -54,11 +54,11 @@ export class ChatHandler {
         Promise.resolve(
           !(issue.pull_request ? this.config.chat.enabled['pull-requests'] : this.config.chat.enabled.issues)
         ),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipForBots()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipForMention()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipForLabels()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipForTitles()),
-      (): Promise<boolean> => this.shouldSkipForBranches(),
+      (): Promise<boolean> => Promise.resolve(this.shouldSkipBots()),
+      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfNotMentioned()),
+      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfLabelsIgnored()),
+      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfTitlesIgnored()),
+      (): Promise<boolean> => this.shouldSkipIfBranchesIgnored(),
       (): Promise<boolean> => Promise.resolve(this.shouldSkipIfClosed()),
       (): Promise<boolean> => Promise.resolve(this.shouldSkipIfLocked()),
       (): Promise<boolean> => Promise.resolve(this.shouldSkipIfDraft()),
@@ -71,7 +71,7 @@ export class ChatHandler {
     return promises.some((check) => check());
   }
 
-  private async shouldSkipForBranches(): Promise<boolean> {
+  private async shouldSkipIfBranchesIgnored(): Promise<boolean> {
     const { issue } = this.context.payload;
 
     if (!issue.pull_request?.url) {
@@ -103,14 +103,14 @@ export class ChatHandler {
     return this.config.chat['stop-on']['pull-requests'].merged && pullRequest.data.merged;
   }
 
-  private shouldSkipForMention(): boolean {
+  private shouldSkipIfNotMentioned(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
     return !this.config.chat.auto && !comment.body.includes(`@${slug}`);
   }
 
-  private shouldSkipForLabels(): boolean {
+  private shouldSkipIfLabelsIgnored(): boolean {
     const { issue } = this.context.payload;
 
     return (issue.pull_request ? this.config.chat.ignore['pull-requests'] : this.config.chat.ignore.issues).label.some(
@@ -118,7 +118,7 @@ export class ChatHandler {
     );
   }
 
-  private shouldSkipForTitles(): boolean {
+  private shouldSkipIfTitlesIgnored(): boolean {
     const { issue } = this.context.payload;
 
     return (issue.pull_request ? this.config.chat.ignore['pull-requests'] : this.config.chat.ignore.issues).title.some(
@@ -126,7 +126,7 @@ export class ChatHandler {
     );
   }
 
-  private shouldSkipForBots(): boolean {
+  private shouldSkipBots(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getBotSlug();
 

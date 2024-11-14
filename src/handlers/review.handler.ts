@@ -179,9 +179,9 @@ export class ReviewHandler {
   private shouldSkip(): boolean {
     const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.review.enabled,
-      (): boolean => this.shouldSkipForLabels(),
-      (): boolean => this.shouldSkipForTitles(),
-      (): boolean => this.shouldSkipForBranches(),
+      (): boolean => this.shouldSkipIfLabelsIgnored(),
+      (): boolean => this.shouldSkipIfTitlesIgnored(),
+      (): boolean => this.shouldSkipIfBranchesIgnored(),
       (): boolean => this.shouldSkipIfClosed(),
       (): boolean => this.shouldSkipIfDraft(),
       (): boolean => this.shouldSkipIfLocked(),
@@ -216,7 +216,7 @@ export class ReviewHandler {
     return this.config.review['stop-on']['pull-requests'].merged && !!merged;
   }
 
-  private shouldSkipForLabels(): boolean {
+  private shouldSkipIfLabelsIgnored(): boolean {
     const { labels } = this.context.payload.pull_request;
 
     return this.config.review.ignore['pull-requests'].label.some((ignored) =>
@@ -224,7 +224,7 @@ export class ReviewHandler {
     );
   }
 
-  private shouldSkipForTitles(): boolean {
+  private shouldSkipIfTitlesIgnored(): boolean {
     const { title } = this.context.payload.pull_request;
 
     return this.config.review.ignore['pull-requests'].title.some((ignored) =>
@@ -232,7 +232,7 @@ export class ReviewHandler {
     );
   }
 
-  private shouldSkipForBranches(): boolean {
+  private shouldSkipIfBranchesIgnored(): boolean {
     const { ref } = this.context.payload.pull_request.head;
 
     return this.config.review.ignore['pull-requests'].branch.some((ignored) =>
