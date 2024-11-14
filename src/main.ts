@@ -43,21 +43,36 @@ export default (app: Probot): void => {
 
   const chatIssueHandler = new IssueChatHandler(configService, openAiService, appService, queueService);
 
-  app.on(['pull_request_review_comment.created', 'pull_request_review_comment.edited'], async (context) => {
-    await appService.init(context);
+  app.on(
+    [
+      'pull_request_review_comment.created'
+    ],
+    async (context) => {
+      await appService.init(context);
 
-    chatPullRequestReviewHandler.handle(context);
-  });
+      chatPullRequestReviewHandler.handle(context);
+    }
+  );
 
-  app.on(['issue_comment.created', 'issue_comment.edited'], async (context) => {
-    await appService.init(context);
+  app.on(
+    [
+      'issue_comment.created'
+    ],
+    async (context) => {
+      await appService.init(context);
 
-    chatIssueHandler.handle(context);
-  });
+      chatIssueHandler.handle(context);
+    }
+  );
 
-  app.on(['discussion_comment.created', 'discussion_comment.edited'], async (context) => {
-    await appService.init(context);
+  app.on(
+    [
+      'discussion_comment.created'
+    ],
+    async (context) => {
+      await appService.init(context);
 
-    chatDiscussionHandler.handle(context);
-  });
+      chatDiscussionHandler.handle(context);
+    }
+  );
 };
