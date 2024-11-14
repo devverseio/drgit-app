@@ -1,9 +1,29 @@
 import { createOpenAI, OpenAIProvider } from '@ai-sdk/openai';
+import { LanguageModelV1 } from 'ai';
+import { envs } from '~common/consts';
+import { SupportedModel } from '~common/enums';
 
 export class OpenAiService {
-  constructor() {}
+  private static instance: OpenAiService;
+  private provider: OpenAIProvider;
 
-  createProvider(apiKey: string): OpenAIProvider {
-    return createOpenAI({ apiKey, compatibility: 'strict' });
+  private constructor() {
+    this.provider = createOpenAI({ apiKey: envs.openAiKey, compatibility: 'strict' });
+  }
+
+  public static getInstance(): OpenAiService {
+    if (!OpenAiService.instance) {
+      OpenAiService.instance = new OpenAiService();
+    }
+
+    return OpenAiService.instance;
+  }
+
+  public getModel(model: SupportedModel): LanguageModelV1 {
+    return this.provider(model);
+  }
+
+  public getProvider(): OpenAIProvider {
+    return this.provider;
   }
 }

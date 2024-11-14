@@ -13,7 +13,7 @@ export class ConfigService {
   async getApiKey(context: Context): Promise<string> {
     const {
       data: { value: apiKey }
-    } = await getGitHubRepoVariable(appConfig.openAiApiKeyName, context);
+    } = await getGitHubRepoVariable(appConfig.drGitHubApiKeyName, context);
 
     return apiKey;
   }

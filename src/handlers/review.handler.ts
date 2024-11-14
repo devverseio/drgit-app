@@ -1,15 +1,13 @@
-import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
 import { SupportedModel } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
-import { aiConfig, appConfig } from '~configs';
+import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
 import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
 import {
-  apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
   reviewPromptTemplate,
   reviewSystemTemplate,
@@ -35,17 +33,7 @@ export class ReviewHandler {
     this.context = context;
 
     try {
-      const [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(this.context),
-        this.configService.getConfig(this.context)]);
-
-      if (!apiKey) {
-        await this.createApiKeyMissingComment(this.context);
-
-        return;
-      }
-
-      this.config = config;
+      this.config = await this.configService.getConfig(this.context);
 
       if (this.shouldSkip()) {
         return;
@@ -53,7 +41,6 @@ export class ReviewHandler {
 
       const fileContents = await getPullRequestFilesContent(this.context);
       const diffPositions = await this.getDiffPositions();
-      const openAiProvider = this.openAiService.createProvider(apiKey);
 
       await Promise.all(
         fileContents.flatMap(async (file) => {
@@ -62,7 +49,7 @@ export class ReviewHandler {
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(file.content, diff.content, config.model, openAiProvider);
+                const result = await this.generateReport(file.content, diff.content, this.config.model);
 
                 return this.commentService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
@@ -176,15 +163,6 @@ export class ReviewHandler {
     return result;
   }
 
-  private async createApiKeyMissingComment(context: Context): Promise<void> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
-
-    await this.commentService.createComment(
-      context,
-      this.templateService.render(apiKeyMissingCommentTemplate, replacement)
-    );
-  }
-
   private shouldSkip(): boolean {
     return (
       !this.config.review.enabled ||
@@ -251,12 +229,7 @@ export class ReviewHandler {
     return isExcepted || !isAllowed;
   }
 
-  private async generateReport(
-    content: string,
-    diff: string,
-    model: SupportedModel,
-    openAiProvider: OpenAIProvider
-  ): Promise<string> {
+  private async generateReport(content: string, diff: string, model: SupportedModel): Promise<string> {
     const prompt = this.templateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
@@ -270,7 +243,7 @@ export class ReviewHandler {
     return this.queue.schedule(async () => {
       try {
         const result = await generateText({
-          model: openAiProvider(model),
+          model: this.openAiService.getModel(model),
           topP: aiConfig.reviewTopP,
           system,
           prompt
