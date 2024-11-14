@@ -1,11 +1,5 @@
 import { Probot } from 'probot';
-import {
-  DiscussionChatHandler,
-  IssueChatHandler,
-  PullRequestChatHandler,
-  ReviewHandler,
-  SummaryHandler
-} from '~handlers';
+import { ChatHandler, DiscussionChatHandler, InlineChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
 import { AppService, ConfigService, OpenAiService, RateLimitedQueueService } from '~services';
 
 export default (app: Probot): void => {
@@ -32,25 +26,21 @@ export default (app: Probot): void => {
     }
   );
 
-  const chatPullRequestReviewHandler = new PullRequestChatHandler(
-    configService,
-    openAiService,
-    appService,
-    queueService
-  );
+  const inlineChatHandler = new InlineChatHandler(configService, openAiService, appService, queueService);
 
   const chatDiscussionHandler = new DiscussionChatHandler(configService, openAiService, appService, queueService);
 
-  const chatIssueHandler = new IssueChatHandler(configService, openAiService, appService, queueService);
+  const chatHandler = new ChatHandler(configService, openAiService, appService, queueService);
 
   app.on(
     [
+      // Inline comments that occurs in PRs only
       'pull_request_review_comment.created'
     ],
     async (context) => {
       await appService.init(context);
 
-      chatPullRequestReviewHandler.handle(context);
+      inlineChatHandler.handle(context);
     }
   );
 
@@ -61,7 +51,7 @@ export default (app: Probot): void => {
     async (context) => {
       await appService.init(context);
 
-      chatIssueHandler.handle(context);
+      await chatHandler.handle(context);
     }
   );
 
@@ -72,7 +62,7 @@ export default (app: Probot): void => {
     async (context) => {
       await appService.init(context);
 
-      chatDiscussionHandler.handle(context);
+      await chatDiscussionHandler.handle(context);
     }
   );
 };

@@ -95,7 +95,7 @@ export class SummaryHandler {
   }
 
   private shouldSkip(): boolean {
-    const skipChecks = [
+    const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.summary.enabled,
       (): boolean => this.shouldSkipForLabels(),
       (): boolean => this.shouldSkipForTitles(),

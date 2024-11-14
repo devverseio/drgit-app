@@ -58,7 +58,7 @@ export class ReviewHandler {
               combinedDiff.map(async (diff) => {
                 const result = await this.generateReport(file.content, diff.content, openAiProvider);
 
-                return GitHubService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
+                return GitHubService.createInlineReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
             );
           }
@@ -177,7 +177,7 @@ export class ReviewHandler {
   }
 
   private shouldSkip(): boolean {
-    const skipChecks = [
+    const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.review.enabled,
       (): boolean => this.shouldSkipForLabels(),
       (): boolean => this.shouldSkipForTitles(),

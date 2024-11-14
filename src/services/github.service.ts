@@ -1,5 +1,5 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { PullRequestReviewComment } from '@octokit/webhooks-types';
+import { OctokitResponse } from '@octokit/types';
 import { Context } from 'probot';
 import { AddDiscussionCommentResponse, FileContent } from '~common/types';
 import { appConfig } from '~configs';
@@ -107,7 +107,11 @@ export class GitHubService {
     });
   }
 
-  static createReviewComment(
+  static get<T>(context: Context, url: string): Promise<OctokitResponse<T, number>> {
+    return context.octokit.request(`GET ${url}`);
+  }
+
+  static createInlineReviewComment(
     context: Context<'pull_request'>,
     body: string,
     path: string,
@@ -131,20 +135,18 @@ export class GitHubService {
 
   static async createPullRequestReviewComment(
     context: Context<'pull_request_review_comment'>,
-    body: string,
-    comment: PullRequestReviewComment
+    body: string
   ): Promise<RestEndpointMethodTypes['pulls']['createReplyForReviewComment']['response']> {
     const {
       octokit,
-      payload: { repository, pull_request }
+      payload: { repository, pull_request, comment }
     } = context;
-    const { id } = comment;
 
     return octokit.pulls.createReplyForReviewComment({
       owner: repository.owner.login,
       repo: repository.name,
       pull_number: pull_request.number,
-      comment_id: id,
+      comment_id: comment.id,
       body
     });
   }

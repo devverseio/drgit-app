@@ -43,14 +43,14 @@ export class DiscussionChatHandler {
   }
 
   private shouldSkip(): boolean {
-    const skipChecks = [
+    const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.chat.enabled.discussions,
       (): boolean => this.shouldSkipForBot(),
       (): boolean => this.shouldSkipForMention(),
       (): boolean => this.shouldSkipForCategory(),
       (): boolean => this.shouldSkipForTitles(),
-      (): boolean => this.shouldSkipForClosedDiscussions(),
-      (): boolean => this.shouldSkipForLockedDiscussions(),
+      (): boolean => this.shouldSkipIfClosed(),
+      (): boolean => this.shouldSkipIfLocked(),
       (): boolean => this.shouldSkipUser()
     ];
 
@@ -87,13 +87,13 @@ export class DiscussionChatHandler {
     return comment.user.login === slug;
   }
 
-  private shouldSkipForLockedDiscussions(): boolean {
+  private shouldSkipIfLocked(): boolean {
     const { locked } = this.context.payload.discussion;
 
     return this.config.chat['stop-on'].discussions.locked && locked;
   }
 
-  private shouldSkipForClosedDiscussions(): boolean {
+  private shouldSkipIfClosed(): boolean {
     const { state } = this.context.payload.discussion;
 
     return this.config.chat['stop-on'].discussions.closed && state !== 'open';
@@ -129,7 +129,7 @@ export class DiscussionChatHandler {
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: openAiProvider(aiConfig.models.chat),
+        model: openAiProvider(aiConfig.models.inlineChat),
         prompt: TemplateService.render(chatPromptTemplate, {
           username: comment.user.login,
           body: comment.body

@@ -13,7 +13,7 @@ import {
 } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 
-export class PullRequestChatHandler {
+export class InlineChatHandler {
   private context!: Context<'pull_request_review_comment'>;
   private config!: Config;
 
@@ -39,24 +39,25 @@ export class PullRequestChatHandler {
 
     const replyContent = await this.generateReplyContent(apiKey);
 
-    await GitHubService.createPullRequestReviewComment(this.context, replyContent, this.context.payload.comment);
+    await GitHubService.createPullRequestReviewComment(
+      this.context,
+      TemplateService.render(chatCommentTemplate, { response: replyContent })
+    );
   }
 
   private shouldSkip(): boolean {
-    const { comment } = this.context.payload;
-
-    const skipChecks = [
+    const skipChecks: Array<() => boolean> = [
       (): boolean => !this.config.chat.enabled['pull-requests'],
-      (): boolean => !comment.in_reply_to_id,
-      (): boolean => this.shouldSkipForBot(),
+      (): boolean => this.shouldSkipForBots(),
       (): boolean => this.shouldSkipForMention(),
       (): boolean => this.shouldSkipForLabels(),
       (): boolean => this.shouldSkipForTitles(),
       (): boolean => this.shouldSkipForBranches(),
-      (): boolean => this.shouldSkipForClosedPullRequests(),
-      (): boolean => this.shouldSkipForLockedPullRequests(),
-      (): boolean => this.shouldSkipForMergedPullRequests(),
-      (): boolean => this.shouldSkipUser()
+      (): boolean => this.shouldSkipIfClosed(),
+      (): boolean => this.shouldSkipIfLocked(),
+      (): boolean => this.shouldSkipIfDraft(),
+      (): boolean => this.shouldSkipIfMerged(),
+      (): boolean => this.shouldSkipUsers()
     ];
 
     return skipChecks.some((check) => check());
@@ -93,32 +94,38 @@ export class PullRequestChatHandler {
     );
   }
 
-  private shouldSkipForBot(): boolean {
+  private shouldSkipForBots(): boolean {
     const { comment } = this.context.payload;
     const slug = this.appService.getBotSlug();
 
     return comment.user.login === slug;
   }
 
-  private shouldSkipForClosedPullRequests(): boolean {
+  private shouldSkipIfClosed(): boolean {
     const { state } = this.context.payload.pull_request;
 
     return this.config.chat['stop-on']['pull-requests'].closed && state === 'closed';
   }
 
-  private shouldSkipForLockedPullRequests(): boolean {
+  private shouldSkipIfLocked(): boolean {
     const { locked } = this.context.payload.pull_request;
 
     return this.config.chat['stop-on']['pull-requests'].locked && locked;
   }
 
-  private shouldSkipForMergedPullRequests(): boolean {
+  private shouldSkipIfDraft(): boolean {
+    const { draft } = this.context.payload.pull_request;
+
+    return this.config.chat['stop-on']['pull-requests'].draft && !!draft;
+  }
+
+  private shouldSkipIfMerged(): boolean {
     const { merged_at } = this.context.payload.pull_request;
 
     return this.config.chat['stop-on']['pull-requests'].merged && !!merged_at;
   }
 
-  private shouldSkipUser(): boolean {
+  private shouldSkipUsers(): boolean {
     const { comment } = this.context.payload;
     const { always, never } = this.config.chat.allow['pull-requests'];
 
@@ -138,8 +145,10 @@ export class PullRequestChatHandler {
 
   private async generateReplyContent(apiKey: string): Promise<string> {
     const { comment } = this.context.payload;
-    const parentComment = await GitHubService.getReviewComment(this.context, comment.in_reply_to_id!);
     const openAiProvider = this.openAiService.createProvider(apiKey);
+
+    const parentComment = await GitHubService.getReviewComment(this.context, comment.in_reply_to_id!);
+
     const replyMessage = await this.queueService.schedule(() =>
       generateText({
         system: TemplateService.render(chatSystemTemplate, {
@@ -147,11 +156,11 @@ export class PullRequestChatHandler {
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: openAiProvider(aiConfig.models.chat),
+        model: openAiProvider(aiConfig.models.inlineChat),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
 
-    return TemplateService.render(chatCommentTemplate, { response: replyMessage.text });
+    return replyMessage.text;
   }
 }
