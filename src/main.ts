@@ -64,6 +64,14 @@ export default (app: Probot): void => {
       'issue_comment.created'
     ],
     async (context) => {
+      const apiKey = await configService.getApiKey(context);
+
+      if (!apiKey) {
+        // TODO Notify the user
+
+        return;
+      }
+
       await appService.init(context);
 
       await chatHandler.handle(context);
@@ -75,6 +83,14 @@ export default (app: Probot): void => {
       'discussion_comment.created'
     ],
     async (context) => {
+      const apiKey = await configService.getApiKey(context);
+
+      if (!apiKey) {
+        // TODO Notify the user
+
+        return;
+      }
+
       await appService.init(context);
 
       await chatDiscussionHandler.handle(context);

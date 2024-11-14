@@ -34,7 +34,10 @@ export class DiscussionChatHandler {
 
     const replyContent = await this.generateReplyContent();
 
-    await GitHubService.createDiscussionComment(this.context, replyContent);
+    await GitHubService.createDiscussionComment(
+      this.context,
+      TemplateService.render(chatCommentTemplate, { response: replyContent })
+    );
   }
 
   private shouldSkip(): boolean {
@@ -128,6 +131,6 @@ export class DiscussionChatHandler {
       })
     );
 
-    return TemplateService.render(chatCommentTemplate, { response: replyMessage.text });
+    return replyMessage.text;
   }
 }
