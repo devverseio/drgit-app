@@ -1,81 +1,56 @@
 import { z } from 'zod';
 import { Profile, Tone } from '~common/enums';
 
-const githubHandleRegex = /^(?:[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}|[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*(_[a-zA-Z0-9]+))$/i;
+const githubHandleValidationRegex =
+  /^(?:[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}|[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*(_[a-zA-Z0-9]+))$/i;
 const githubHandlesSchema = z
   .array(z.string())
-  .refine((value) => value.every((v) => githubHandleRegex.test(v)), 'Invalid GitHub handle');
+  .refine((value) => value.every((v) => githubHandleValidationRegex.test(v)), 'Invalid GitHub handle');
 
 const baseFeatureSchema = z.object({
   enabled: z.boolean(),
   tone: z.nativeEnum(Tone).optional()
 });
 
+const featureAllowanceSchema = z.object({
+  always: githubHandlesSchema.optional(),
+  never: githubHandlesSchema.optional()
+});
+
+const featureStopOnSchema = z
+  .object({
+    closed: z.boolean().optional(),
+    locked: z.boolean().optional(),
+    draft: z.boolean().optional(),
+    merged: z.boolean().optional()
+  })
+  .partial();
+
+const featureIgnoreSchema = z
+  .object({
+    label: z.array(z.string()).optional(),
+    title: z.array(z.string()).optional(),
+    branch: z.array(z.string()).optional(),
+    category: z.array(z.string()).optional()
+  })
+  .partial();
+
 const allowanceSchema = z.object({
-  issues: z
-    .object({
-      always: githubHandlesSchema.optional(),
-      never: githubHandlesSchema.optional()
-    })
-    .optional(),
-  discussions: z
-    .object({
-      always: githubHandlesSchema.optional(),
-      never: githubHandlesSchema.optional()
-    })
-    .optional(),
-  'pull-requests': z
-    .object({
-      always: githubHandlesSchema.optional(),
-      never: githubHandlesSchema.optional()
-    })
-    .optional()
+  issues: featureAllowanceSchema.optional(),
+  discussions: featureAllowanceSchema.optional(),
+  'pull-requests': featureAllowanceSchema.optional()
 });
 
 const stopOnSchema = z.object({
-  issues: z
-    .object({
-      closed: z.boolean().optional(),
-      locked: z.boolean().optional(),
-      draft: z.boolean().optional()
-    })
-    .optional(),
-  discussions: z
-    .object({
-      closed: z.boolean().optional(),
-      locked: z.boolean().optional()
-    })
-    .optional(),
-  'pull-requests': z
-    .object({
-      closed: z.boolean().optional(),
-      locked: z.boolean().optional(),
-      merged: z.boolean().optional(),
-      draft: z.boolean().optional()
-    })
-    .optional()
+  issues: featureStopOnSchema.omit({ merged: true }).partial().optional(),
+  discussions: featureStopOnSchema.omit({ draft: true, merged: true }).partial().optional(),
+  'pull-requests': featureStopOnSchema.optional()
 });
 
 const ignoreSchema = z.object({
-  issues: z
-    .object({
-      label: z.array(z.string()).optional(),
-      title: z.array(z.string()).optional()
-    })
-    .optional(),
-  discussions: z
-    .object({
-      title: z.array(z.string()).optional(),
-      category: z.array(z.string()).optional()
-    })
-    .optional(),
-  'pull-requests': z
-    .object({
-      label: z.array(z.string()).optional(),
-      title: z.array(z.string()).optional(),
-      branch: z.array(z.string()).optional()
-    })
-    .optional()
+  issues: featureIgnoreSchema.omit({ category: true, branch: true }).optional(),
+  discussions: featureIgnoreSchema.omit({ label: true, branch: true }).optional(),
+  'pull-requests': featureIgnoreSchema.omit({ category: true }).optional()
 });
 
 const profileSchema = z
