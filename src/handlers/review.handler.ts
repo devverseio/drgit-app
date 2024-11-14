@@ -1,4 +1,3 @@
-import { OpenAIProvider } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
@@ -29,17 +28,7 @@ export class ReviewHandler {
     this.context = context;
 
     try {
-      const [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(this.context),
-        this.configService.getConfig(this.context)]);
-
-      if (!apiKey) {
-        await this.createApiKeyMissingComment(this.context);
-
-        return;
-      }
-
-      this.config = config;
+      this.config = await this.configService.getConfig(this.context);
 
       if (this.shouldSkip()) {
         return;
@@ -47,7 +36,6 @@ export class ReviewHandler {
 
       const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
       const diffPositions = await this.getDiffPositions();
-      const openAiProvider = this.openAiService.createProvider(apiKey);
 
       await Promise.all(
         fileContents.flatMap(async (file) => {
@@ -56,7 +44,7 @@ export class ReviewHandler {
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(file.content, diff.content, openAiProvider);
+                const result = await this.generateReport(file.content, diff.content);
 
                 return GitHubService.createInlineReviewComment(this.context, result, file.name, diff.endDiffPosition);
               })
@@ -171,7 +159,7 @@ export class ReviewHandler {
   }
 
   private async createApiKeyMissingComment(context: Context): Promise<void> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.openAiApiKeyName };
+    const replacement: TemplateReplacement = { apiKeyName: appConfig.drGitHubApiKeyName };
 
     await GitHubService.createComment(context, TemplateService.render(apiKeyMissingCommentTemplate, replacement));
   }
@@ -258,7 +246,7 @@ export class ReviewHandler {
     );
   }
 
-  private async generateReport(content: string, diff: string, openAiProvider: OpenAIProvider): Promise<string> {
+  private async generateReport(content: string, diff: string): Promise<string> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
@@ -272,7 +260,7 @@ export class ReviewHandler {
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: openAiProvider(aiConfig.models.review),
+          model: this.openAiService.getModel(aiConfig.models.review),
           topP: aiConfig.reviewTopP,
           system,
           prompt

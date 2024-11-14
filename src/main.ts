@@ -4,7 +4,7 @@ import { AppService, ConfigService, OpenAiService, RateLimitedQueueService } fro
 
 export default (app: Probot): void => {
   const configService = ConfigService.getInstance();
-  const openAiService = new OpenAiService();
+  const openAiService = OpenAiService.getInstance();
   const appService = AppService.getInstance();
   const queueService = RateLimitedQueueService.getInstance();
 
@@ -15,10 +15,17 @@ export default (app: Probot): void => {
     [
       'pull_request.opened',
       'pull_request.synchronize',
-      'pull_request.reopened' // TODO This should be removed for production
+      'pull_request.reopened' // FIX This should be removed for production
 
     ],
     async (context) => {
+      const apiKey = await configService.getApiKey(context);
+
+      if (!apiKey) {
+        // TODO Notify the user
+        return;
+      }
+
       await appService.init(context);
 
       await summaryHandler.handle(context);
@@ -38,9 +45,17 @@ export default (app: Probot): void => {
       'pull_request_review_comment.created'
     ],
     async (context) => {
+      const apiKey = await configService.getApiKey(context);
+
+      if (!apiKey) {
+        // TODO Notify the user
+
+        return;
+      }
+
       await appService.init(context);
 
-      inlineChatHandler.handle(context);
+      await inlineChatHandler.handle(context);
     }
   );
 

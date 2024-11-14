@@ -26,18 +26,13 @@ export class DiscussionChatHandler {
 
   async handle(context: Context<'discussion_comment'>): Promise<void> {
     this.context = context;
-
-    const [apiKey, config] = await Promise.all([
-      this.configService.getApiKey(this.context),
-      this.configService.getConfig(this.context)]);
-
-    this.config = config;
+    this.config = await this.configService.getConfig(this.context);
 
     if (this.shouldSkip()) {
       return;
     }
 
-    const replyContent = await this.generateReplyContent(apiKey);
+    const replyContent = await this.generateReplyContent();
 
     await GitHubService.createDiscussionComment(this.context, replyContent);
   }
@@ -114,9 +109,8 @@ export class DiscussionChatHandler {
     );
   }
 
-  private async generateReplyContent(apiKey: string): Promise<string> {
+  private async generateReplyContent(): Promise<string> {
     const { comment } = this.context.payload;
-    const openAiProvider = this.openAiService.createProvider(apiKey);
 
     const replyMessage = await this.queueService.schedule(() =>
       generateText({
@@ -126,7 +120,7 @@ export class DiscussionChatHandler {
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: openAiProvider(aiConfig.models.inlineChat),
+        model: this.openAiService.getModel(aiConfig.models.inlineChat),
         prompt: TemplateService.render(chatPromptTemplate, {
           username: comment.user.login,
           body: comment.body
