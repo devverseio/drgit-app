@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
+import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
@@ -21,7 +22,7 @@ import {
 } from '~templates';
 import { ChatSkipConditions } from '~utils';
 
-export class ChatHandler {
+export class ChatHandler implements Handler<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'> {
   private context!: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
   private config!: Config;
   private apiKey!: string;

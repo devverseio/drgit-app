@@ -45,15 +45,12 @@ export class AppService {
   getBotSlug(): string | undefined {
     this.ensureInitialized();
 
-    if (!this.appData!.slug) {
-      return undefined;
-    }
-
-    return `${this.appData!.slug}[bot]`;
+    return this.appData!.slug ? `${this.appData!.slug}[bot]` : undefined;
   }
 
   getAppNodeId(): string {
     this.ensureInitialized();
+
     return this.appData!.node_id;
   }
 }

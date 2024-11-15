@@ -3,6 +3,7 @@ import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { toneDescription } from '~common/consts';
+import { Handler } from '~common/interfaces';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
 import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
@@ -18,7 +19,7 @@ import {
 } from '~templates';
 import { SummarySkipConditions } from '~utils';
 
-export class SummaryHandler {
+export class SummaryHandler implements Handler<'pull_request'> {
   private context!: Context<'pull_request'>;
   private config!: Config;
   private apiKey!: string;

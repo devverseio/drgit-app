@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
+import { Handler } from '~common/interfaces';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
 import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
@@ -14,7 +15,7 @@ import {
 } from '~templates';
 import { ReviewSkipConditions } from '~utils';
 
-export class ReviewHandler {
+export class ReviewHandler implements Handler<'pull_request'> {
   private context!: Context<'pull_request'>;
   private config!: Config;
   private apiKey!: string;
