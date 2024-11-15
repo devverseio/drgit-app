@@ -2,6 +2,7 @@ import { createOpenAI, OpenAIProvider } from '@ai-sdk/openai';
 import { LanguageModelV1 } from 'ai';
 import { envs } from '~common/consts';
 import { SupportedModel } from '~common/enums';
+import { hashSha256 } from '~helpers';
 
 export class OpenAiService {
   private static instance: OpenAiService;
@@ -22,7 +23,7 @@ export class OpenAiService {
   public getModel(model: SupportedModel, apiKey: string): LanguageModelV1 {
     return this.provider(model, {
       logprobs: false,
-      user: apiKey
+      user: hashSha256(apiKey)
     });
   }
 
