@@ -19,8 +19,11 @@ export class OpenAiService {
     return OpenAiService.instance;
   }
 
-  public getModel(model: SupportedModel): LanguageModelV1 {
-    return this.provider(model);
+  public getModel(model: SupportedModel, apiKey: string): LanguageModelV1 {
+    return this.provider(model, {
+      logprobs: false,
+      user: apiKey
+    });
   }
 
   public getProvider(): OpenAIProvider {

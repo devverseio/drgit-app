@@ -17,6 +17,7 @@ import { ReviewSkipConditions } from '~utils';
 export class ReviewHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
+  private apiKey!: string;
 
   constructor(
     private readonly configService: ConfigService,
@@ -24,8 +25,9 @@ export class ReviewHandler {
     private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: Context<'pull_request'>): Promise<void> {
+  async handle(context: Context<'pull_request'>, apiKey: string): Promise<void> {
     this.context = context;
+    this.apiKey = apiKey;
 
     try {
       this.config = await this.configService.getConfig(this.context);
@@ -173,7 +175,7 @@ export class ReviewHandler {
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: this.openAiService.getModel(aiConfig.models.review),
+          model: this.openAiService.getModel(aiConfig.models.review, this.apiKey),
           topP: aiConfig.reviewTopP,
           system,
           prompt

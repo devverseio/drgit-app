@@ -24,6 +24,7 @@ import { ChatSkipConditions } from '~utils';
 export class ChatHandler {
   private context!: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
   private config!: Config;
+  private apiKey!: string;
 
   constructor(
     private readonly configService: ConfigService,
@@ -33,9 +34,11 @@ export class ChatHandler {
   ) {}
 
   async handle(
-    context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>
+    context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
+    apiKey: string
   ): Promise<void> {
     this.context = context;
+    this.apiKey = apiKey;
     this.config = await this.configService.getConfig(this.context);
 
     const shouldSkip = await new ChatSkipConditions(this.context, this.config, this.appService).shouldSkip();
@@ -64,7 +67,8 @@ export class ChatHandler {
           language: this.config.language
         }),
         model: this.openAiService.getModel(
-          isPullRequest(this.context.payload) ? aiConfig.models.inlineChat : aiConfig.models.chat
+          isPullRequest(this.context.payload) ? aiConfig.models.inlineChat : aiConfig.models.chat,
+          this.apiKey
         ),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })

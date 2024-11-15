@@ -21,6 +21,7 @@ import { SummarySkipConditions } from '~utils';
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
   private config!: Config;
+  private apiKey!: string;
 
   constructor(
     private readonly configService: ConfigService,
@@ -28,8 +29,9 @@ export class SummaryHandler {
     private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: Context<'pull_request'>): Promise<void> {
+  async handle(context: Context<'pull_request'>, apiKey: string): Promise<void> {
     this.context = context;
+    this.apiKey = apiKey;
 
     try {
       this.config = await this.configService.getConfig(this.context);
@@ -93,7 +95,7 @@ export class SummaryHandler {
               try {
                 const result = await generateObject<SummaryFileContext>({
                   topP: aiConfig.summaryTopP,
-                  model: this.openAiService.getModel(aiConfig.models.summary),
+                  model: this.openAiService.getModel(aiConfig.models.summary, this.apiKey),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
                   schema: z.object({
@@ -128,7 +130,7 @@ export class SummaryHandler {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: aiConfig.summaryTopP,
-        model: this.openAiService.getModel(aiConfig.models.summary),
+        model: this.openAiService.getModel(aiConfig.models.summary, this.apiKey),
         system: TemplateService.render(summarySystemTemplate, {
           tone: toneDescription[this.config.summary.tone],
           language: this.config.language

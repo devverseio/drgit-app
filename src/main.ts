@@ -28,8 +28,8 @@ export default (app: Probot): void => {
 
       await appService.init(context);
 
-      await summaryHandler.handle(context);
-      await reviewHandler.handle(context);
+      await summaryHandler.handle(context, apiKey);
+      await reviewHandler.handle(context, apiKey);
     }
   );
 
@@ -53,7 +53,7 @@ export default (app: Probot): void => {
 
       await appService.init(context);
 
-      await chatHandler.handle(context);
+      await chatHandler.handle(context, apiKey);
     }
   );
 };

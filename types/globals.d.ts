@@ -9,6 +9,7 @@ declare global {
       readonly GITHUB_CLIENT_ID: string;
       readonly GITHUB_CLIENT_SECRET: string;
       readonly OPEN_AI_KEY: string;
+      readonly HASH_KEY: string;
     }
   }
 }
