@@ -22,33 +22,38 @@ export class AppService {
         const { data } = await context.octokit.apps.getAuthenticated();
 
         this.appData = data;
-      } catch {
-        throw new InternalError('Initialization of app data failed.');
+      } catch (error: unknown) {
+        throw new InternalError(
+          `Initialization of app data failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+        );
       }
     }
   }
 
-  getAppSlug(): string | undefined {
+  private ensureInitialized(): void {
     if (!this.appData) {
       throw new InternalError('AppService not initialized. Call init() first.');
     }
-
-    return this.appData.slug;
   }
 
-  getBotSlug(): string {
-    if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
+  getAppSlug(): string | undefined {
+    this.ensureInitialized();
+
+    return this.appData!.slug;
+  }
+
+  getBotSlug(): string | undefined {
+    this.ensureInitialized();
+
+    if (!this.appData!.slug) {
+      return undefined;
     }
 
-    return `${this.appData.slug}[bot]`;
+    return `${this.appData!.slug}[bot]`;
   }
 
   getAppNodeId(): string {
-    if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
-    }
-
-    return this.appData.node_id;
+    this.ensureInitialized();
+    return this.appData!.node_id;
   }
 }

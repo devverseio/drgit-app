@@ -1,5 +1,5 @@
 import tsconfigPaths from 'vite-tsconfig-paths';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, UserConfigExport } from 'vitest/config';
 
 export default defineConfig({
   plugins: [tsconfigPaths()],
@@ -11,4 +11,4 @@ export default defineConfig({
     },
     setupFiles: './tests/setup.ts'
   }
-});
+} satisfies UserConfigExport);

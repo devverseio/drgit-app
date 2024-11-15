@@ -4,9 +4,24 @@
   "private": true,
   "description": "Dr. GitHub is an advanced tool designed to analyze and review your Pull Requests",
   "keywords": [
-    "drgithub"
+    "drgithub",
+    "github",
+    "pull-requests",
+    "analysis",
+    "review"
   ],
   "homepage": "https://github.com/devverseio/drgithub",
+  "bugs": {
+    "url": "https://github.com/devverseio/drgithub/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/devverseio/drgithub.git"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/devverseio"
+  },
   "license": "UNLICENSED",
   "author": {
     "name": "Chinmaya Sa",

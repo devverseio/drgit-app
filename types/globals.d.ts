@@ -1,3 +1,4 @@
+// Extend the NodeJS namespace to include custom environment variables
 declare global {
   namespace NodeJS {
     interface ProcessEnv {
@@ -14,4 +15,5 @@ declare global {
   }
 }
 
+// Ensure the file is treated as a module
 export {};
