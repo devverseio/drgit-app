@@ -6,15 +6,14 @@ const githubHandleValidationRegex =
 const githubHandlesSchema = z
   .array(z.string())
   .refine((value) => value.every((v) => githubHandleValidationRegex.test(v)), 'Invalid GitHub handle');
-
 const baseFeatureSchema = z.object({
   enabled: z.boolean(),
   tone: z.nativeEnum(Tone).optional()
 });
 
 const featureAllowanceSchema = z.object({
-  always: githubHandlesSchema.optional(),
-  never: githubHandlesSchema.optional()
+  always: githubHandlesSchema.optional().transform((handles) => handles?.map((handle) => handle.toLowerCase())),
+  never: githubHandlesSchema.optional().transform((handles) => handles?.map((handle) => handle.toLowerCase()))
 });
 
 const featureStopOnSchema = z
@@ -28,10 +27,22 @@ const featureStopOnSchema = z
 
 const featureIgnoreSchema = z
   .object({
-    label: z.array(z.string()).optional(),
-    title: z.array(z.string()).optional(),
-    branch: z.array(z.string()).optional(),
-    category: z.array(z.string()).optional()
+    labels: z
+      .array(z.string())
+      .optional()
+      .transform((labels) => labels?.map((label) => label.toLowerCase())),
+    titles: z
+      .array(z.string())
+      .optional()
+      .transform((titles) => titles?.map((title) => title.toLowerCase())),
+    branches: z
+      .array(z.string())
+      .optional()
+      .transform((branches) => branches?.map((branch) => branch.toLowerCase())),
+    categories: z
+      .array(z.string())
+      .optional()
+      .transform((categories) => categories?.map((category) => category.toLowerCase()))
   })
   .partial();
 
@@ -48,9 +59,9 @@ const stopOnSchema = z.object({
 });
 
 const ignoreSchema = z.object({
-  issues: featureIgnoreSchema.omit({ category: true, branch: true }).optional(),
-  discussions: featureIgnoreSchema.omit({ label: true, branch: true }).optional(),
-  'pull-requests': featureIgnoreSchema.omit({ category: true }).optional()
+  issues: featureIgnoreSchema.omit({ categories: true, branches: true }).optional(),
+  discussions: featureIgnoreSchema.omit({ labels: true, branches: true }).optional(),
+  'pull-requests': featureIgnoreSchema.omit({ categories: true }).optional()
 });
 
 const profileSchema = z

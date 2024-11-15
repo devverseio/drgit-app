@@ -2,17 +2,17 @@ import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
-import { aiConfig, appConfig } from '~configs';
+import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { cleanDiffString } from '~helpers';
 import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
-  apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
   reviewPromptTemplate,
   reviewSystemTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
+import { ReviewSkipConditions } from '~utils';
 
 export class ReviewHandler {
   private context!: Context<'pull_request'>;
@@ -29,8 +29,9 @@ export class ReviewHandler {
 
     try {
       this.config = await this.configService.getConfig(this.context);
+      const shouldSkip = new ReviewSkipConditions(this.context, this.config).shouldSkip();
 
-      if (this.shouldSkip()) {
+      if (shouldSkip) {
         return;
       }
 
@@ -156,94 +157,6 @@ export class ReviewHandler {
     result.push(combinedLineGroup);
 
     return result;
-  }
-
-  private async createApiKeyMissingComment(context: Context): Promise<void> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.drGitHubApiKeyName };
-
-    await GitHubService.createComment(context, TemplateService.render(apiKeyMissingCommentTemplate, replacement));
-  }
-
-  private shouldSkip(): boolean {
-    const skipChecks: Array<() => boolean> = [
-      (): boolean => !this.config.review.enabled,
-      (): boolean => this.shouldSkipIfLabelsIgnored(),
-      (): boolean => this.shouldSkipIfTitlesIgnored(),
-      (): boolean => this.shouldSkipIfBranchesIgnored(),
-      (): boolean => this.shouldSkipIfClosed(),
-      (): boolean => this.shouldSkipIfDraft(),
-      (): boolean => this.shouldSkipIfLocked(),
-      (): boolean => this.shouldSkipIfMerged(),
-      (): boolean => this.shouldSkipUsers()
-    ];
-
-    return skipChecks.some((check) => check());
-  }
-
-  private shouldSkipIfClosed(): boolean {
-    const { state } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on']['pull-requests'].closed && state === 'closed';
-  }
-
-  private shouldSkipIfDraft(): boolean {
-    const { draft } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on']['pull-requests'].draft && draft;
-  }
-
-  private shouldSkipIfLocked(): boolean {
-    const { locked } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on']['pull-requests'].locked && locked;
-  }
-
-  private shouldSkipIfMerged(): boolean {
-    const { merged } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on']['pull-requests'].merged && !!merged;
-  }
-
-  private shouldSkipIfLabelsIgnored(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
-    return this.config.review.ignore['pull-requests'].label.some((ignored) =>
-      labels.some((label) => label.name.toLowerCase().includes(ignored.toLowerCase()))
-    );
-  }
-
-  private shouldSkipIfTitlesIgnored(): boolean {
-    const { title } = this.context.payload.pull_request;
-
-    return this.config.review.ignore['pull-requests'].title.some((ignored) =>
-      title.toLowerCase().includes(ignored.toLowerCase())
-    );
-  }
-
-  private shouldSkipIfBranchesIgnored(): boolean {
-    const { ref } = this.context.payload.pull_request.head;
-
-    return this.config.review.ignore['pull-requests'].branch.some((ignored) =>
-      ref.toLowerCase().includes(ignored.toLowerCase())
-    );
-  }
-
-  private shouldSkipUsers(): boolean {
-    const { user } = this.context.payload.pull_request;
-    const { always, never } = this.config.review.allow['pull-requests'];
-
-    // Allow everyone if both lists are empty
-    if (!always.length && !never.length) {
-      return false;
-    }
-
-    const username = user.login.toLowerCase();
-
-    // Skip if user is excepted or not explicitly allowed
-    return (
-      never.some((handle) => handle.toLowerCase() === username) ||
-      !always.some((handle) => handle.toLowerCase() === username)
-    );
   }
 
   private async generateReport(content: string, diff: string): Promise<string> {

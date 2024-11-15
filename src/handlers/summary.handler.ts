@@ -4,12 +4,11 @@ import { Context } from 'probot';
 import { z } from 'zod';
 import { toneDescription } from '~common/consts';
 import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
-import { aiConfig, appConfig } from '~configs';
+import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
 import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
-  apiKeyMissingCommentTemplate,
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate,
   summaryCommentTemplate,
@@ -17,6 +16,7 @@ import {
   summarySystemTemplate,
   summaryUpdatePromptTemplate
 } from '~templates';
+import { SummarySkipConditions } from '~utils';
 
 export class SummaryHandler {
   private context!: Context<'pull_request'>;
@@ -33,8 +33,9 @@ export class SummaryHandler {
 
     try {
       this.config = await this.configService.getConfig(this.context);
+      const shouldSkip = new SummarySkipConditions(this.context, this.config).shouldSkip();
 
-      if (this.shouldSkip()) {
+      if (shouldSkip) {
         return;
       }
 
@@ -74,94 +75,6 @@ export class SummaryHandler {
 
     // FIX This should be handled automatically or use a better way to detect
     return comments.find((comment) => comment.body?.includes('## Summary by Dr. GitHub'));
-  }
-
-  private async createApiKeyMissingComment(): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const replacement: TemplateReplacement = { apiKeyName: appConfig.drGitHubApiKeyName };
-
-    return GitHubService.createComment(this.context, TemplateService.render(apiKeyMissingCommentTemplate, replacement));
-  }
-
-  private shouldSkip(): boolean {
-    const skipChecks: Array<() => boolean> = [
-      (): boolean => !this.config.summary.enabled,
-      (): boolean => this.shouldSkipIfLabelsIgnored(),
-      (): boolean => this.shouldSkipForIfTitlesIgnored(),
-      (): boolean => this.shouldSkipIfBranchesIgnored(),
-      (): boolean => this.shouldSkipIfClosed(),
-      (): boolean => this.shouldSkipIfDraft(),
-      (): boolean => this.shouldSkipIfLocked(),
-      (): boolean => this.shouldSkipIfMerged(),
-      (): boolean => this.shouldSkipUsers()
-    ];
-
-    return skipChecks.some((check) => check());
-  }
-
-  private shouldSkipIfClosed(): boolean {
-    const { state } = this.context.payload.pull_request;
-
-    return this.config.summary['stop-on']['pull-requests'].closed && state === 'closed';
-  }
-
-  private shouldSkipIfDraft(): boolean {
-    const { draft } = this.context.payload.pull_request;
-
-    return this.config.summary['stop-on']['pull-requests'].draft && draft;
-  }
-
-  private shouldSkipIfLocked(): boolean {
-    const { locked } = this.context.payload.pull_request;
-
-    return this.config.summary['stop-on']['pull-requests'].locked && locked;
-  }
-
-  private shouldSkipIfMerged(): boolean {
-    const { merged } = this.context.payload.pull_request;
-
-    return this.config.summary['stop-on']['pull-requests'].merged && !!merged;
-  }
-
-  private shouldSkipIfLabelsIgnored(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
-    return this.config.summary.ignore['pull-requests'].label.some((ignored) =>
-      labels.some((label) => label.name.toLowerCase().includes(ignored.toLowerCase()))
-    );
-  }
-
-  private shouldSkipForIfTitlesIgnored(): boolean {
-    const { title } = this.context.payload.pull_request;
-
-    return this.config.summary.ignore['pull-requests'].title.some((ignored) =>
-      title.toLowerCase().includes(ignored.toLowerCase())
-    );
-  }
-
-  private shouldSkipIfBranchesIgnored(): boolean {
-    const { ref } = this.context.payload.pull_request.head;
-
-    return this.config.summary.ignore['pull-requests'].branch.some((ignored) =>
-      ref.toLowerCase().includes(ignored.toLowerCase())
-    );
-  }
-
-  private shouldSkipUsers(): boolean {
-    const { user } = this.context.payload.pull_request;
-    const { always, never } = this.config.summary.allow['pull-requests'];
-
-    // Allow everyone if both lists are empty
-    if (!always.length && !never.length) {
-      return false;
-    }
-
-    const username = user.login.toLowerCase();
-
-    // Skip if user is excepted or not explicitly allowed
-    return (
-      never.some((handle) => handle.toLowerCase() === username) ||
-      !always.some((handle) => handle.toLowerCase() === username)
-    );
   }
 
   private async generateFileContexts(fileContents: FileContent[]): Promise<SummaryFileContext[]> {

@@ -4,7 +4,7 @@ import { Config } from '~common/types';
 export const defaultConfig: Config = {
   review: {
     enabled: true,
-    ignore: { 'pull-requests': { label: [], title: [], branch: [] } },
+    ignore: { 'pull-requests': { labels: [], titles: [], branches: [] } },
     'stop-on': { 'pull-requests': { closed: true, locked: false, merged: true, draft: true } },
     tone: Tone.INFORMAL,
     tools: {
@@ -18,9 +18,9 @@ export const defaultConfig: Config = {
     enabled: true,
     ignore: {
       'pull-requests': {
-        label: [],
-        title: [],
-        branch: []
+        labels: [],
+        titles: [],
+        branches: []
       }
     },
     'stop-on': {
@@ -42,9 +42,9 @@ export const defaultConfig: Config = {
   chat: {
     enabled: { 'pull-requests': true, discussions: true, issues: true },
     ignore: {
-      'pull-requests': { label: [], title: [], branch: [] },
-      discussions: { title: [], category: [] },
-      issues: { label: [], title: [] }
+      'pull-requests': { labels: [], titles: [], branches: [] },
+      discussions: { titles: [], categories: [] },
+      issues: { labels: [], titles: [] }
     },
     'stop-on': {
       'pull-requests': { closed: true, locked: false, merged: true, draft: true },

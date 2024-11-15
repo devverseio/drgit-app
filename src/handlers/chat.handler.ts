@@ -1,9 +1,9 @@
-import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
-import { Config, TemplateReplacement } from '~common/types';
+import { Config } from '~common/types';
 import { aiConfig } from '~configs';
+import { isDiscussion, isPullRequest } from '~helpers';
 import {
   AppService,
   ConfigService,
@@ -19,9 +19,10 @@ import {
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate
 } from '~templates';
+import { ChatSkipConditions } from '~utils';
 
 export class ChatHandler {
-  private context!: Context<'issue_comment'>;
+  private context!: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
   private config!: Config;
 
   constructor(
@@ -31,169 +32,40 @@ export class ChatHandler {
     private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: Context<'issue_comment'>): Promise<void> {
+  async handle(
+    context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>
+  ): Promise<void> {
     this.context = context;
+    this.config = await this.configService.getConfig(this.context);
+
+    const shouldSkip = await new ChatSkipConditions(this.context, this.config, this.appService).shouldSkip();
+
+    if (shouldSkip) {
+      return;
+    }
 
     try {
-      this.config = await this.configService.getConfig(this.context);
-
-      if (await this.shouldSkip()) {
-        return;
-      }
-
       const replyContent = await this.generateReplyContent();
-
-      await GitHubService.createIssueComment(
-        this.context,
-        TemplateService.render(chatCommentTemplate, { response: replyContent })
-      );
+      await this.postReply(replyContent);
     } catch (error) {
-      this.handleError(error);
+      await this.handleError(error);
     }
-  }
-
-  private async shouldSkip(): Promise<boolean> {
-    const { issue } = this.context.payload;
-
-    const skipChecks: Array<() => Promise<boolean>> = [
-      (): Promise<boolean> =>
-        Promise.resolve(
-          !(issue.pull_request ? this.config.chat.enabled['pull-requests'] : this.config.chat.enabled.issues)
-        ),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipBots()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfNotMentioned()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfLabelsIgnored()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfTitlesIgnored()),
-      (): Promise<boolean> => this.shouldSkipIfBranchesIgnored(),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfClosed()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfLocked()),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipIfDraft()),
-      (): Promise<boolean> => this.shouldSkipIfMerged(),
-      (): Promise<boolean> => Promise.resolve(this.shouldSkipUsers())
-    ];
-
-    const promises = await Promise.all(skipChecks);
-
-    return promises.some((check) => check());
-  }
-
-  private async shouldSkipIfBranchesIgnored(): Promise<boolean> {
-    const { issue } = this.context.payload;
-
-    if (!issue.pull_request?.url) {
-      return false;
-    }
-
-    const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
-      this.context,
-      issue.pull_request.url
-    );
-
-    return this.config.chat.ignore['pull-requests'].branch.some((ignored) =>
-      pullRequest.data.head.ref.toLowerCase().includes(ignored.toLowerCase())
-    );
-  }
-
-  private async shouldSkipIfMerged(): Promise<boolean> {
-    const { issue } = this.context.payload;
-
-    if (!issue.pull_request?.url) {
-      return false;
-    }
-
-    const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
-      this.context,
-      issue.pull_request.url
-    );
-
-    return this.config.chat['stop-on']['pull-requests'].merged && pullRequest.data.merged;
-  }
-
-  private shouldSkipIfNotMentioned(): boolean {
-    const { comment } = this.context.payload;
-    const slug = this.appService.getAppSlug();
-
-    return !this.config.chat.auto && !comment.body.includes(`@${slug}`);
-  }
-
-  private shouldSkipIfLabelsIgnored(): boolean {
-    const { issue } = this.context.payload;
-
-    return (issue.pull_request ? this.config.chat.ignore['pull-requests'] : this.config.chat.ignore.issues).label.some(
-      (ignored) => issue.labels.some((label) => label.name.toLowerCase().includes(ignored.toLowerCase()))
-    );
-  }
-
-  private shouldSkipIfTitlesIgnored(): boolean {
-    const { issue } = this.context.payload;
-
-    return (issue.pull_request ? this.config.chat.ignore['pull-requests'] : this.config.chat.ignore.issues).title.some(
-      (ignored) => issue.title.toLowerCase().includes(ignored.toLowerCase())
-    );
-  }
-
-  private shouldSkipBots(): boolean {
-    return this.context.isBot;
-  }
-
-  private shouldSkipIfClosed(): boolean {
-    const { issue } = this.context.payload;
-
-    return (
-      (issue.pull_request ? this.config.chat['stop-on']['pull-requests'] : this.config.chat['stop-on'].issues).closed &&
-      issue.state === 'closed'
-    );
-  }
-
-  private shouldSkipIfDraft(): boolean {
-    const { issue } = this.context.payload;
-
-    return (
-      (issue.pull_request ? this.config.chat['stop-on']['pull-requests'] : this.config.chat['stop-on'].issues).draft &&
-      !!issue.draft
-    );
-  }
-
-  private shouldSkipIfLocked(): boolean {
-    const { issue } = this.context.payload;
-
-    return (
-      (issue.pull_request ? this.config.chat['stop-on']['pull-requests'] : this.config.chat['stop-on'].issues).locked &&
-      issue.locked
-    );
-  }
-
-  private shouldSkipUsers(): boolean {
-    const { comment, issue } = this.context.payload;
-    const { always, never } = issue.pull_request
-      ? this.config.chat.allow['pull-requests']
-      : this.config.chat.allow.issues;
-
-    // Allow everyone if both lists are empty
-    if (!always.length && !never.length) {
-      return false;
-    }
-
-    const username = comment.user.login.toLowerCase();
-
-    // Skip if user is excepted or not explicitly allowed
-    return (
-      never.some((handle) => handle.toLowerCase() === username) ||
-      !always.some((handle) => handle.toLowerCase() === username)
-    );
   }
 
   private async generateReplyContent(): Promise<string> {
     const { comment } = this.context.payload;
+    const contextBody = await this.getContextBody();
 
     const replyMessage = await this.queueService.schedule(() =>
       generateText({
         system: TemplateService.render(chatSystemTemplate, {
-          context: comment.body,
+          context: contextBody,
           tone: toneDescription[this.config.chat.tone],
           language: this.config.language
         }),
-        model: this.openAiService.getModel(aiConfig.models.chat),
+        model: this.openAiService.getModel(
+          isPullRequest(this.context.payload) ? aiConfig.models.inlineChat : aiConfig.models.chat
+        ),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
     );
@@ -201,9 +73,36 @@ export class ChatHandler {
     return replyMessage.text;
   }
 
+  private async postReply(replyContent: string): Promise<void> {
+    const renderedContent = TemplateService.render(chatCommentTemplate, { response: replyContent });
+
+    if (isDiscussion(this.context.payload)) {
+      await GitHubService.createDiscussionComment(this.context, renderedContent);
+    } else if (isPullRequest(this.context.payload)) {
+      await GitHubService.createPullRequestReviewComment(this.context, renderedContent);
+    } else {
+      await GitHubService.createIssueComment(this.context, renderedContent);
+    }
+  }
+
+  private async getContextBody(): Promise<string> {
+    const { comment } = this.context.payload;
+
+    if (isPullRequest(this.context.payload) && this.context.payload.comment.in_reply_to_id) {
+      const reviewComment = await GitHubService.getReviewComment(
+        this.context,
+        this.context.payload.comment.in_reply_to_id
+      );
+
+      return reviewComment.data.body;
+    }
+
+    return comment.body;
+  }
+
   private async handleError(error: unknown): Promise<void> {
     if (error instanceof Error) {
-      const replacement: TemplateReplacement = {
+      const replacement = {
         name: error.name,
         message: error.message,
         stack: error.stack || 'No stack trace available'

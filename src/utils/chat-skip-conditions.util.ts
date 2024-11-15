@@ -1,0 +1,217 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
+import { Label } from '@octokit/webhooks-types';
+import { Context } from 'probot';
+import { Config } from '~common/types';
+import { isDiscussion, isPullRequest } from '~helpers';
+import { AppService, GitHubService } from '~services';
+import { ChatConfig } from './chat-config.util';
+
+export class ChatSkipConditions {
+  constructor(
+    private readonly context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
+    private readonly config: Config,
+    private readonly appService: AppService
+  ) {}
+
+  async shouldSkip(): Promise<boolean> {
+    const skipChecks = [
+      this.isDisabled(),
+      this.isBot(),
+      !this.isAutoReplied(),
+      this.isCategoryIgnored(),
+      this.isTitleIgnored(),
+      this.isClosed(),
+      this.isLocked(),
+      this.isUserIgnored(),
+      this.isLabelIgnored(),
+      this.isBranchIgnored(),
+      this.isDraft(),
+      this.isMerged()
+    ];
+
+    return (await Promise.all(skipChecks)).some(Boolean);
+  }
+
+  private isBot(): boolean {
+    return this.context.isBot;
+  }
+
+  private isDisabled(): boolean {
+    return !ChatConfig.getChatEnabled(this.context, this.config);
+  }
+
+  private isAutoReplied(): boolean {
+    const { comment } = this.context.payload;
+    const slug = this.appService.getAppSlug();
+
+    return ChatConfig.getChatAuto(this.config) || comment.body.includes(`@${slug}`);
+  }
+
+  private isCategoryIgnored(): boolean {
+    if (isDiscussion(this.context.payload)) {
+      const { category } = this.context.payload.discussion;
+
+      return ChatConfig.getChatIgnoreCategory(this.config).some((ignored) =>
+        category.slug.toLowerCase().includes(ignored.toLowerCase())
+      );
+    }
+
+    return false;
+  }
+
+  private isTitleIgnored(): boolean {
+    const title = this.getTitle();
+
+    return ChatConfig.getChatIgnoreTitle(this.context, this.config).some((ignored) =>
+      title.toLowerCase().includes(ignored.toLowerCase())
+    );
+  }
+
+  private isLocked(): boolean {
+    const locked = this.getLocked();
+
+    return ChatConfig.getChatStopOnLocked(this.context, this.config) && locked;
+  }
+
+  private isClosed(): boolean {
+    const closed = this.getClosed();
+
+    return ChatConfig.getChatStopOnClosed(this.context, this.config) && closed;
+  }
+
+  private isUserIgnored(): boolean {
+    const { comment } = this.context.payload;
+    const user = comment.user.login.toLowerCase();
+    const { always, never } = ChatConfig.getChatAllow(this.context, this.config);
+
+    // Skip if user is excepted or not explicitly allowed
+    return never.includes(user) || (!always.includes(user) && always.length > 0);
+  }
+
+  private isLabelIgnored(): boolean {
+    const labels = this.getLabels();
+
+    return ChatConfig.getChatIgnoreLabel(this.context, this.config).some((ignored) =>
+      labels.some((label) => label.name.toLowerCase().includes(ignored))
+    );
+  }
+
+  private async isBranchIgnored(): Promise<boolean> {
+    const branchName = await this.getBranchName();
+
+    return (
+      !!branchName &&
+      ChatConfig.getChatIgnoreBranch(this.context, this.config).some((ignored) => ignored === branchName.toLowerCase())
+    );
+  }
+
+  private isDraft(): boolean {
+    const draft = this.getDraft();
+
+    return ChatConfig.getChatStopOnDraft(this.context, this.config) && draft;
+  }
+
+  private async isMerged(): Promise<boolean> {
+    const merged = this.getMerged();
+
+    return ChatConfig.getChatStopOnMerged(this.context, this.config) && merged;
+  }
+
+  private getTitle(): string {
+    if (isDiscussion(this.context.payload)) {
+      return this.context.payload.discussion.title;
+    }
+
+    if (isPullRequest(this.context.payload)) {
+      return this.context.payload.pull_request.title;
+    }
+
+    return this.context.payload.issue.title;
+  }
+
+  private getLocked(): boolean {
+    if (isDiscussion(this.context.payload)) {
+      return this.context.payload.discussion.locked;
+    }
+
+    if (isPullRequest(this.context.payload)) {
+      return this.context.payload.pull_request.locked;
+    }
+
+    return this.context.payload.issue.locked;
+  }
+
+  private getClosed(): boolean {
+    if (isDiscussion(this.context.payload)) {
+      return this.context.payload.discussion.state !== 'open';
+    }
+
+    if (isPullRequest(this.context.payload)) {
+      return this.context.payload.pull_request.state === 'closed';
+    }
+
+    return this.context.payload.issue.state === 'closed';
+  }
+
+  private getLabels(): Label[] {
+    if (isDiscussion(this.context.payload)) {
+      return [];
+    } else if (isPullRequest(this.context.payload)) {
+      return this.context.payload.pull_request.labels;
+    } else {
+      return this.context.payload.issue.labels;
+    }
+  }
+
+  private async getBranchName(): Promise<string | null> {
+    if (isDiscussion(this.context.payload)) {
+      return null;
+    } else if (isPullRequest(this.context.payload)) {
+      return this.context.payload.pull_request.head.ref;
+    } else {
+      const { issue } = this.context.payload;
+
+      if (!issue.pull_request?.url) {
+        return null;
+      }
+
+      const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
+        this.context,
+        issue.pull_request.url
+      );
+
+      return pullRequest.data.head.ref;
+    }
+  }
+
+  private getDraft(): boolean {
+    if (isDiscussion(this.context.payload)) {
+      return false;
+    } else if (isPullRequest(this.context.payload)) {
+      return !!this.context.payload.pull_request.draft;
+    } else {
+      return !!this.context.payload.issue.draft;
+    }
+  }
+
+  private async getMerged(): Promise<boolean> {
+    if (isDiscussion(this.context.payload)) {
+      return false;
+    } else if (isPullRequest(this.context.payload)) {
+      return !!this.context.payload.pull_request.merged_at;
+    } else {
+      const { issue } = this.context.payload;
+
+      if (!issue.pull_request?.url) {
+        return false;
+      }
+
+      const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
+        this.context,
+        issue.pull_request.url
+      );
+
+      return pullRequest.data.merged;
+    }
+  }
+}
