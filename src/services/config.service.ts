@@ -14,11 +14,11 @@ export class ConfigService {
   private constructor() {}
 
   public static getInstance(): ConfigService {
-    if (!ConfigService.instance) {
-      ConfigService.instance = new ConfigService();
+    if (!this.instance) {
+      this.instance = new ConfigService();
     }
 
-    return ConfigService.instance;
+    return this.instance;
   }
 
   async getApiKey(context: Context): Promise<string> {

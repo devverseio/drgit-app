@@ -13,11 +13,10 @@ export class OpenAiService {
   }
 
   public static getInstance(): OpenAiService {
-    if (!OpenAiService.instance) {
-      OpenAiService.instance = new OpenAiService();
+    if (!this.instance) {
+      this.instance = new OpenAiService();
     }
-
-    return OpenAiService.instance;
+    return this.instance;
   }
 
   public getModel(model: SupportedModel, apiKey: string): LanguageModelV1 {

@@ -53,10 +53,10 @@ export class MailService {
   }
 
   static getInstance(): MailService {
-    if (!MailService.instance) {
-      MailService.instance = new MailService();
+    if (!this.instance) {
+      this.instance = new MailService();
     }
-    return MailService.instance;
+    return this.instance;
   }
 
   async send(to: string, subject: string, template: TemplateOptions): Promise<void> {
