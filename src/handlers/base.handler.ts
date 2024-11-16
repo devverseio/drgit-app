@@ -3,6 +3,7 @@ import { Context } from 'probot';
 import { Config } from '~common/types';
 import { UserErrorEvent } from '~events';
 import { isBaseError } from '~helpers';
+import { appLogger } from '~loggers';
 
 export abstract class BaseHandler<EventName extends EmitterWebhookEventName> {
   abstract handle(context: Context<EventName>, apiKey: string, config: Config): Promise<void>;
@@ -20,9 +21,11 @@ export abstract class BaseHandler<EventName extends EmitterWebhookEventName> {
           repositoryUrl
 
         ]);
+
+        return;
       }
-    } else {
-      // TODO Log internal error
     }
+
+    appLogger.error(error);
   }
 }

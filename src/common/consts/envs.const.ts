@@ -2,6 +2,13 @@ export const envs = {
   openAiKey: process.env.OPEN_AI_KEY,
   hashKey: process.env.HASH_KEY,
   nodeEnv: process.env.NODE_ENV,
+  probot: {
+    port: Number(process.env.PORT || 8080),
+    webhookPath: process.env.WEBHOOK_PROXY_URL,
+    privateKey: process.env.PRIVATE_KEY,
+    secret: process.env.WEBHOOK_SECRET,
+    appId: process.env.APP_ID
+  },
   mail: {
     username: process.env.EMAIL_USERNAME,
     clientId: process.env.EMAIL_CLIENT_ID,

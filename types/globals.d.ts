@@ -7,7 +7,7 @@ declare global {
       readonly PORT: number;
       readonly PRIVATE_KEY: string;
       readonly WEBHOOK_SECRET: string;
-      readonly NODE_ENV: string;
+      readonly NODE_ENV: 'production' | 'development';
       readonly GITHUB_CLIENT_ID: string;
       readonly GITHUB_CLIENT_SECRET: string;
       readonly OPEN_AI_KEY: string;
