@@ -1,4 +1,4 @@
-## Summary by Dr. GitHub
+## Summary by Dr. Git
 
 {{summary}}
 

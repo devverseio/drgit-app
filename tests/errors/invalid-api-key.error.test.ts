@@ -3,10 +3,10 @@ import { InvalidApiKeyError } from '../../src/errors/invalid-api-key.error';
 
 describe('InvalidApiKeyError', () => {
   it('should create an instance with default message and statusCode', () => {
-    const error = new InvalidApiKeyError('Invalid Dr. GitHub API key');
+    const error = new InvalidApiKeyError('Invalid Dr. Git API key');
 
     expect(error).toBeInstanceOf(Error);
-    expect(error.message).toBe('Invalid Dr. GitHub API key');
+    expect(error.message).toBe('Invalid Dr. Git API key');
     expect(error.type).toBe('user');
   });
 

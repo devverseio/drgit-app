@@ -1,3 +1,3 @@
-@{{username}} replied to Dr. GitHub's comment on GitHub:
+@{{username}} replied to Dr. Git's comment on GitHub:
 
 {{body}}

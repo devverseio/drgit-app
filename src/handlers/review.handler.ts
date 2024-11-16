@@ -173,7 +173,7 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: this.openAiService.getModel(aiConfig.models.review, this.apiKey),
+          model: this.openAiService.getModel(aiConfig.models.incrementalReview, this.apiKey),
           topP: aiConfig.reviewTopP,
           system,
           prompt

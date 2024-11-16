@@ -26,10 +26,10 @@ export class ConfigService {
     try {
       const {
         data: { value: apiKey }
-      } = await GitHubService.getGitHubRepoVariable(appConfig.drGitHubApiKeyName, context);
+      } = await GitHubService.getGitHubRepoVariable(appConfig.drGitApiKeyName, context);
 
       if (!apiKey) {
-        throw new InvalidApiKeyError('Invalid Dr. GitHub API key', Severity.ERROR);
+        throw new InvalidApiKeyError('Invalid Dr. Git API key', Severity.ERROR);
       }
 
       return apiKey;
@@ -38,7 +38,7 @@ export class ConfigService {
       // Octokit throws RequestError if fails, but we need to check the status only because the error is not an instance of RequestError
       if (error.status) {
         if (error.status === 404) {
-          throw new InvalidApiKeyError('Invalid Dr. GitHub API key', Severity.ERROR, error);
+          throw new InvalidApiKeyError('Invalid Dr. Git API key', Severity.ERROR, error);
         }
       }
 

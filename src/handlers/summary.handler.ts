@@ -77,7 +77,7 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
     });
 
     // FIX This should be handled automatically or use a better way to detect
-    return comments.find((comment) => comment.body?.includes('## Summary by Dr. GitHub'));
+    return comments.find((comment) => comment.body?.includes('## Summary by Dr. Git'));
   }
 
   private async generateFileContexts(fileContents: FileContent[]): Promise<SummaryFileContext[]> {
