@@ -5,6 +5,7 @@ import Mail from 'nodemailer/lib/mailer';
 import { resolve } from 'path';
 import { envs } from '~common/consts';
 import { InternalError, SendEmailError } from '~errors';
+import { isError } from '~helpers';
 
 export class MailService {
   private static instance: MailService;
@@ -42,10 +43,8 @@ export class MailService {
       transporter.use('compile', nodemailerHandlebars);
 
       return transporter;
-    } catch (error) {
-      throw new InternalError(
-        `Failed to create email transporter:${error instanceof Error ? error.message : 'Unknown error'}`
-      );
+    } catch (error: unknown) {
+      throw new InternalError('Failed to create mail transporter', isError(error) ? error : undefined);
     }
   }
 
@@ -68,7 +67,7 @@ export class MailService {
     try {
       await this.transporter.sendMail(mailOptions);
     } catch (error: unknown) {
-      throw new SendEmailError(`Failed to send email: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new SendEmailError(`Failed to send email: ${isError(error) ? error.message : 'Unknown error'}`);
     }
   }
 }

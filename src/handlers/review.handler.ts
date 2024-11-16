@@ -1,21 +1,16 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
-import { Handler } from '~common/interfaces';
-import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
+import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
 import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
-import { cleanDiffString } from '~helpers';
+import { cleanDiffString, isError } from '~helpers';
 import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
-import {
-  errorOccurredCommentTemplate,
-  reviewPromptTemplate,
-  reviewSystemTemplate,
-  richErrorOccurredCommentTemplate
-} from '~templates';
+import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
+import { BaseHandler } from './base.handler';
 
-export class ReviewHandler implements Handler<'pull_request'> {
+export class ReviewHandler extends BaseHandler<'pull_request'> {
   private context!: Context<'pull_request'>;
   private config!: Config;
   private apiKey!: string;
@@ -23,7 +18,9 @@ export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService
-  ) {}
+  ) {
+    super();
+  }
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
     this.context = context;
@@ -57,8 +54,8 @@ export class ReviewHandler implements Handler<'pull_request'> {
           return [];
         })
       );
-    } catch (error) {
-      this.handleError(error);
+    } catch (error: unknown) {
+      this.handleError(error, this.config, this.context.payload.repository.html_url);
     }
   }
 
@@ -184,25 +181,9 @@ export class ReviewHandler implements Handler<'pull_request'> {
         return result.text;
       } catch (error: unknown) {
         throw new GenerateReportError(
-          `Error generating review: ${error instanceof Error ? error.message : 'An unknown error occurred'}`
+          `Error generating review: ${isError(error) ? error.message : 'An unknown error occurred'}`
         );
       }
     });
-  }
-
-  private async handleError(error: unknown): Promise<void> {
-    if (error instanceof Error) {
-      const replacement: TemplateReplacement = {
-        name: error.name,
-        message: error.message,
-        stack: error.stack || 'No stack trace available'
-      };
-      await GitHubService.createComment(
-        this.context,
-        TemplateService.render(richErrorOccurredCommentTemplate, replacement)
-      );
-    } else {
-      await GitHubService.createComment(this.context, TemplateService.render(errorOccurredCommentTemplate));
-    }
   }
 }

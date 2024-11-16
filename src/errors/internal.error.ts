@@ -1,16 +1,7 @@
-/**
- * Base class for custom internal errors
- */
-export class InternalError extends Error {
-  constructor(message: string) {
-    super(message);
+import { BaseError } from './base.error';
 
-    this.name = this.constructor.name;
-
-    Error.captureStackTrace(this, this.constructor);
-  }
-
-  override toString(): string {
-    return `${this.name}: ${this.message}`;
+export class InternalError extends BaseError {
+  constructor(message = 'Internal error occurred', cause?: Error) {
+    super(message, 'system', cause);
   }
 }

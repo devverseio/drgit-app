@@ -1,7 +1,7 @@
-import { InternalError } from './internal.error';
+import { BaseError } from './base.error';
 
-export class DiffError extends InternalError {
-  constructor(message = 'Error in diff operation') {
-    super(message);
+export class DiffError extends BaseError {
+  constructor(message = 'Error in diff operation', cause?: Error) {
+    super(message, 'system', cause);
   }
 }

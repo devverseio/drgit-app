@@ -1,7 +1,7 @@
-import { InternalError } from './internal.error';
+import { BaseError } from './base.error';
 
-export class GetFileContentError extends InternalError {
-  constructor(message = 'Error getting file content') {
-    super(message);
+export class GetFileContentError extends BaseError {
+  constructor(message = 'Error getting file content', cause?: Error) {
+    super(message, 'system', cause);
   }
 }

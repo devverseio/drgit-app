@@ -3,8 +3,8 @@ import { Context } from 'probot';
 import { defaultConfig } from '~common/consts';
 import { Config } from '~common/types';
 import { appConfig } from '~configs';
-import { InternalError, InvalidConfigError } from '~errors';
-import { decodeBase64ToText, parseYaml } from '~helpers';
+import { InvalidConfigError } from '~errors';
+import { decodeBase64ToText, isInvalidConfigError, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
 import { GitHubService } from './github.service';
 
@@ -34,8 +34,12 @@ export class ConfigService {
       const { owner, repo } = context.repo();
       const response = await GitHubService.getFileFromRepo(owner, repo, context);
 
+      if (response.status !== 200) {
+        return defaultConfig;
+      }
+
       if (Array.isArray(response.data) || response.data.type !== 'file' || !response.data.content) {
-        throw new InternalError('Cannot read the config file');
+        throw new InvalidConfigError('Invalid configuration file');
       }
 
       const userConfig = parseYaml(decodeBase64ToText(response.data.content));
@@ -46,7 +50,7 @@ export class ConfigService {
 
       return _.merge(defaultConfig, userConfig);
     } catch (error: unknown) {
-      if (error instanceof InvalidConfigError) {
+      if (isInvalidConfigError(error)) {
         throw error;
       }
 

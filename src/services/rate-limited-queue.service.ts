@@ -25,7 +25,7 @@ export class RateLimitedQueueService {
     return RateLimitedQueueService.instance;
   }
 
-  async schedule<T>(task: () => Promise<T>): Promise<T> {
+  schedule<T>(task: () => Promise<T>): Promise<T> {
     return this.queue.add(() => pRetry(task, this.defaultRetryOptions)) as Promise<T>;
   }
 }

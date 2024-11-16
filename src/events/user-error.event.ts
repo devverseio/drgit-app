@@ -1,22 +1,25 @@
 import { EventEmitter } from 'events';
-import { Config, EventPayload } from '~common/types';
+import { Config } from '~common/types';
+import { EventErrorPayload } from './payloads';
 
-export class UserErrorEvent extends EventEmitter<Record<'user.error', [EventPayload, Config]>> {
+export class UserErrorEvent extends EventEmitter<Record<'user.error', [EventErrorPayload, Config, string]>> {
   constructor() {
     super();
   }
 
   emitErrorEvent([
     payload,
-    config
+    config,
+    repositoryUrl
   ]: [
-    EventPayload,
-    Config
+    EventErrorPayload,
+    Config,
+    string
   ]): void {
-    this.emit('user.error', payload, config);
+    this.emit('user.error', payload, config, repositoryUrl);
   }
 
-  onErrorEvent(listener: (payload: [EventPayload, Config]) => void): void {
-    this.on('user.error', (payload, config) => listener([payload, config]));
+  onErrorEvent(listener: (payload: [EventErrorPayload, Config, string]) => void): void {
+    this.on('user.error', (payload, config, repositoryUrl) => listener([payload, config, repositoryUrl]));
   }
 }

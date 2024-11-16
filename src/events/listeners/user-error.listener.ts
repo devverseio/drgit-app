@@ -1,6 +1,7 @@
 import { Severity } from '~common/enums';
-import { Config, EventPayload } from '~common/types';
-import { UserErrorEvent } from '~events';
+import { Config } from '~common/types';
+import { EventErrorPayload, UserErrorEvent } from '~events';
+import { isError } from '~helpers';
 import { MailService, RateLimitedQueueService } from '~services';
 
 export const listenUserError = (userErrorEvent: UserErrorEvent): void => {
@@ -10,12 +11,14 @@ export const listenUserError = (userErrorEvent: UserErrorEvent): void => {
   userErrorEvent.onErrorEvent(
     async ([
       payload,
-      config
+      config,
+      repositoryUrl
     ]: [
-      EventPayload,
-      Config
+      EventErrorPayload,
+      Config,
+      string
     ]) => {
-      const { subject, text } = payload;
+      const { error } = payload;
 
       // TODO Create a class for handling email notifications
       try {
@@ -26,17 +29,20 @@ export const listenUserError = (userErrorEvent: UserErrorEvent): void => {
         ) {
           config.debug.integrations.email.owners.map((owner) =>
             queue.schedule(() =>
-              emailService.send(owner, subject, {
+              emailService.send(owner, 'Something went wrong', {
                 template: 'error.view',
                 context: {
-                  content: text
+                  errorMessage: error.message,
+                  errorCause: isError(error.cause) ? error.cause.message : 'Unknown error',
+                  errorStackTrace: error.stack,
+                  repositoryUrl
                 }
               })
             )
           );
         }
       } catch {
-        // TODO Catch error
+        // TODO Log internal error
       }
     }
   );

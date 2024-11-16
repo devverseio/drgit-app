@@ -112,7 +112,7 @@ export class ChatSkipConditions {
   }
 
   private async isMerged(): Promise<boolean> {
-    const merged = this.getMerged();
+    const merged = await this.getMerged();
 
     return ChatConfig.getChatStopOnMerged(this.context, this.config) && merged;
   }

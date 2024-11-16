@@ -2,13 +2,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Email</title>
+    <title>Something went wrong</title>
   </head>
   <body>
-    <h1>Hello</h1>
+    <h1>Hey there!</h1>
     <div>
-      <h2>Here's your email content:</h2>
-      <div>{{content}}</div>
+      <h2>Something went wrong</h2>
+      <div>{{errorMessage}}</div>
+      <div>{{errorCause}}</div>
+      <div>{{errorStackTrace}}</div>
     </div>
+    <div>You receive this email because you are subscribed to {{repositoryUrl}}.</div>
   </body>
 </html>

@@ -1,21 +1,15 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
-import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
 import { AppService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
-import {
-  chatCommentTemplate,
-  chatPromptTemplate,
-  chatSystemTemplate,
-  errorOccurredCommentTemplate,
-  richErrorOccurredCommentTemplate
-} from '~templates';
+import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
+import { BaseHandler } from './base.handler';
 
-export class ChatHandler implements Handler<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'> {
+export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'> {
   private context!: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
   private config!: Config;
   private apiKey!: string;
@@ -24,7 +18,9 @@ export class ChatHandler implements Handler<'issue_comment' | 'discussion_commen
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,
     private readonly queueService: RateLimitedQueueService
-  ) {}
+  ) {
+    super();
+  }
 
   async handle(
     context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
@@ -35,17 +31,18 @@ export class ChatHandler implements Handler<'issue_comment' | 'discussion_commen
     this.apiKey = apiKey;
     this.config = config;
 
-    const shouldSkip = await new ChatSkipConditions(this.context, this.config, this.appService).shouldSkip();
-
-    if (shouldSkip) {
-      return;
-    }
-
     try {
+      const shouldSkip = await new ChatSkipConditions(this.context, this.config, this.appService).shouldSkip();
+
+      if (shouldSkip) {
+        return;
+      }
+
       const replyContent = await this.generateReplyContent();
-      await this.postReply(replyContent);
-    } catch (error) {
-      await this.handleError(error);
+
+      await this.createComment(replyContent);
+    } catch (error: unknown) {
+      this.handleError(error, this.config, this.context.payload.repository.html_url);
     }
   }
 
@@ -71,7 +68,7 @@ export class ChatHandler implements Handler<'issue_comment' | 'discussion_commen
     return replyMessage.text;
   }
 
-  private async postReply(replyContent: string): Promise<void> {
+  private async createComment(replyContent: string): Promise<void> {
     const renderedContent = TemplateService.render(chatCommentTemplate, { response: replyContent });
 
     if (isDiscussion(this.context.payload)) {
@@ -96,21 +93,5 @@ export class ChatHandler implements Handler<'issue_comment' | 'discussion_commen
     }
 
     return comment.body;
-  }
-
-  private async handleError(error: unknown): Promise<void> {
-    if (error instanceof Error) {
-      const replacement = {
-        name: error.name,
-        message: error.message,
-        stack: error.stack || 'No stack trace available'
-      };
-      await GitHubService.createComment(
-        this.context,
-        TemplateService.render(richErrorOccurredCommentTemplate, replacement)
-      );
-    } else {
-      await GitHubService.createComment(this.context, TemplateService.render(errorOccurredCommentTemplate));
-    }
   }
 }

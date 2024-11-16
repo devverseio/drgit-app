@@ -1,6 +1,7 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
-import { InternalError } from '~errors';
+import { InternalError, OctokitError } from '~errors';
+import { isError } from '~helpers';
 
 export class AppService {
   private static instance: AppService;
@@ -23,9 +24,7 @@ export class AppService {
 
         this.appData = data;
       } catch (error: unknown) {
-        throw new InternalError(
-          `Initialization of app data failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-        );
+        throw new OctokitError('Failed to get authenticated app data', isError(error) ? error : undefined);
       }
     }
   }
