@@ -30,22 +30,10 @@ const featureStopOnSchema = z
 
 const featureIgnoreSchema = z
   .object({
-    labels: z
-      .array(z.string())
-      .optional()
-      .transform((labels) => labels?.map((label) => label.toLowerCase())),
-    titles: z
-      .array(z.string())
-      .optional()
-      .transform((titles) => titles?.map((title) => title.toLowerCase())),
-    branches: z
-      .array(z.string())
-      .optional()
-      .transform((branches) => branches?.map((branch) => branch.toLowerCase())),
-    categories: z
-      .array(z.string())
-      .optional()
-      .transform((categories) => categories?.map((category) => category.toLowerCase()))
+    labels: z.array(z.string().transform((label) => label.toLowerCase())).optional(),
+    titles: z.array(z.string().transform((title) => title.toLowerCase())).optional(),
+    branches: z.array(z.string().transform((branch) => branch.toLowerCase())).optional(),
+    categories: z.array(z.string().transform((category) => category.toLowerCase())).optional()
   })
   .partial();
 

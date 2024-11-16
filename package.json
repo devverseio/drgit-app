@@ -34,7 +34,8 @@
     }
   ],
   "sideEffects": [
-    "src/templates/**/*.md"
+    "src/templates/**/*.md",
+    "src/services/mail.service.ts"
   ],
   "type": "module",
   "exports": {

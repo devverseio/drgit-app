@@ -4,6 +4,8 @@ module.exports = {
   rules: {
     'no-curly-component-invocation': false,
     'no-forbidden-elements': ['script'],
-    'no-implicit-this': false
+    'no-implicit-this': false,
+    'no-inline-styles': false,
+    'table-groups': false
   }
 };

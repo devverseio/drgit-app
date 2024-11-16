@@ -4,23 +4,25 @@ import { FileContent } from '~common/types';
 export const calculateTokens = (fileContents: FileContent[], modelName: TiktokenModel): number => {
   const encoding = encodeForModel(modelName);
 
-  const tokens = fileContents.reduce<number>((acc, file) => {
-    const tokens = encoding.encode(file.content);
-    return acc + tokens.length;
-  }, 0);
+  try {
+    const tokens = fileContents.reduce<number>((acc, file) => encoding.encode(file.content).length + acc, 0);
 
-  // Clean up encoding resources
-  encoding.free();
-
-  return tokens;
+    return tokens;
+  } finally {
+    // Clean up encoding resources
+    encoding.free();
+  }
 };
 
 export const calculateContentTokens = (content: string, modelName: TiktokenModel): number => {
   const encoding = encodeForModel(modelName);
-  const tokens = encoding.encode(content);
 
-  // Clean up encoding resources
-  encoding.free();
+  try {
+    const tokens = encoding.encode(content);
 
-  return tokens.length;
+    return tokens.length;
+  } finally {
+    // Clean up encoding resources
+    encoding.free();
+  }
 };

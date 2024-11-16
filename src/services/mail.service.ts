@@ -1,4 +1,4 @@
-import handlebars from 'express-handlebars';
+import { create as createHandlebars } from 'express-handlebars';
 import nodemailer, { Transporter } from 'nodemailer';
 import nodemailerExpressHandlebars, { TemplateOptions } from 'nodemailer-express-handlebars';
 import Mail from 'nodemailer/lib/mailer';
@@ -29,19 +29,22 @@ export class MailService {
           clientSecret: envs.mail.clientSecret,
           refreshToken: envs.mail.refreshToken,
           accessToken: envs.mail.accessToken,
-          expires: 1000 * 60 * 60 // one hour
+          expires: 3600000 // one hour in milliseconds
         }
       });
-      const viewEngine = handlebars.create({
-        partialsDir: resolve(import.meta.dirname, '../views/partials/'),
+
+      const viewEngine = createHandlebars({
+        partialsDir: resolve(import.meta.url, '../views/partials/'),
         defaultLayout: false
       });
-      const nodemailerHandlebars = nodemailerExpressHandlebars({
-        viewEngine,
-        viewPath: resolve(import.meta.dirname, '../views/emails')
-      });
 
-      transporter.use('compile', nodemailerHandlebars);
+      transporter.use(
+        'compile',
+        nodemailerExpressHandlebars({
+          viewEngine,
+          viewPath: resolve(import.meta.url, '../views/emails')
+        })
+      );
 
       return transporter;
     } catch (error: unknown) {
@@ -53,7 +56,6 @@ export class MailService {
     if (!MailService.instance) {
       MailService.instance = new MailService();
     }
-
     return MailService.instance;
   }
 

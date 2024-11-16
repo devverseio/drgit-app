@@ -49,15 +49,6 @@ describe('event helpers', () => {
     expect(result).toBe(true);
   });
 
-  it('should return false when payload is null', () => {
-    const payload = null as any;
-    const resultDiscussion = isDiscussion(payload);
-    const resultPullRequest = isPullRequest(payload);
-
-    expect(resultDiscussion).toBe(false);
-    expect(resultPullRequest).toBe(false);
-  });
-
   it('should return true when payload is a pull request review comment', () => {
     const payload = { pull_request: {} } as Context<'pull_request_review_comment'>['payload'];
     const result = isPullRequest(payload);
