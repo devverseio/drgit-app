@@ -1,5 +1,6 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
+import { Severity } from '~common/enums';
 import { InternalError, OctokitError } from '~errors';
 import { isError } from '~helpers';
 
@@ -24,7 +25,11 @@ export class AppService {
 
         this.appData = data;
       } catch (error: unknown) {
-        throw new OctokitError('Failed to get authenticated app data', isError(error) ? error : undefined);
+        throw new OctokitError(
+          'Failed to get authenticated app data',
+          Severity.ERROR,
+          isError(error) ? error : undefined
+        );
       }
     }
   }

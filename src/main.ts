@@ -1,8 +1,7 @@
 import { Context, Probot } from 'probot';
 import { Config } from '~common/types';
 import { BaseError, InvalidApiKeyError } from '~errors';
-import { UserErrorEvent } from '~events';
-import { listenUserError } from '~events/listeners';
+import { UserErrorEvent, UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
 import { isInvalidApiKeyError } from '~helpers';
 import { AppService, ConfigService, OpenAiService, RateLimitedQueueService } from '~services';
@@ -18,7 +17,7 @@ export default (app: Probot): void => {
   const summaryHandler = new SummaryHandler(openAiService, queueService);
   const chatHandler = new ChatHandler(openAiService, appService, queueService);
 
-  listenUserError(userErrorEvent);
+  new UserErrorListener().listen();
 
   const notifyUserForError = (error: BaseError, config: Config, repositoryUrl: string): void => {
     userErrorEvent.emitErrorEvent([

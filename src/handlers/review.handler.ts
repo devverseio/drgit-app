@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { profileDescription, toneDescription } from '~common/consts';
+import { Severity } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
 import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
@@ -98,8 +99,8 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
         .filter(Boolean);
 
       return diffPositions;
-    } catch {
-      throw new DiffError('Error fetching diff positions');
+    } catch (error: unknown) {
+      throw new DiffError('Error fetching diff positions', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 
@@ -180,9 +181,7 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
 
         return result.text;
       } catch (error: unknown) {
-        throw new GenerateReportError(
-          `Error generating review: ${isError(error) ? error.message : 'An unknown error occurred'}`
-        );
+        throw new GenerateReportError('Error generating review', Severity.ERROR, isError(error) ? error : undefined);
       }
     });
   }

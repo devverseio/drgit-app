@@ -1,11 +1,12 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { OctokitResponse } from '@octokit/types';
 import { Context } from 'probot';
+import { Severity } from '~common/enums';
 import { AddDiscussionCommentResponse, FileContent } from '~common/types';
 import { appConfig } from '~configs';
 import { GetFileContentError } from '~errors';
 import { addDiscussionCommentGraphql } from '~graphql';
-import { decodeBase64ToText } from '~helpers';
+import { decodeBase64ToText, isError } from '~helpers';
 
 export class GitHubService {
   static getGitHubRepoVariable(
@@ -70,8 +71,8 @@ export class GitHubService {
       const contents = (await Promise.all(filePromises)).filter(Boolean) as FileContent[];
 
       return contents;
-    } catch {
-      throw new GetFileContentError();
+    } catch (error: unknown) {
+      throw new GetFileContentError('Error getting file content', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 

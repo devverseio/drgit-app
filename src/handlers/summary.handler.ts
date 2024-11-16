@@ -3,6 +3,7 @@ import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { toneDescription } from '~common/consts';
+import { Severity } from '~common/enums';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
 import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
@@ -114,11 +115,7 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
 
       return filesContexts;
     } catch (error: unknown) {
-      throw new GenerateReportError(
-        isError(error)
-          ? `Failed to generate AI report. ${error.message}`
-          : 'Failed to generate AI report. An unknown error occurred.'
-      );
+      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 
