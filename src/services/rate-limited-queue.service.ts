@@ -16,10 +16,10 @@ export class RateLimitedQueueService {
     queueOptions: Options<PriorityQueue, QueueAddOptions> = { concurrency: 5, interval: 3000 },
     retryOptions: pRetryOption = { minTimeout: 1000, maxTimeout: 5000, retries: 3, factor: 2 }
   ): RateLimitedQueueService {
-    if (!this.instance) {
-      this.instance = new RateLimitedQueueService(queueOptions, retryOptions);
+    if (!RateLimitedQueueService.instance) {
+      RateLimitedQueueService.instance = new RateLimitedQueueService(queueOptions, retryOptions);
     }
-    return this.instance;
+    return RateLimitedQueueService.instance;
   }
 
   public schedule<T>(task: () => Promise<T>): Promise<T> {

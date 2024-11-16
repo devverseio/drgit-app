@@ -1,6 +1,7 @@
 export const envs = {
   openAiKey: process.env.OPEN_AI_KEY,
   hashKey: process.env.HASH_KEY,
+  nodeEnv: process.env.NODE_ENV,
   mail: {
     username: process.env.EMAIL_USERNAME,
     clientId: process.env.EMAIL_CLIENT_ID,

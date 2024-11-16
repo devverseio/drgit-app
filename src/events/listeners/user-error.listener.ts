@@ -5,13 +5,11 @@ import { MailService, RateLimitedQueueService } from '~services';
 
 export class UserErrorListener {
   private readonly event: UserErrorEvent;
-  private readonly emailService: MailService;
   private readonly queue: RateLimitedQueueService;
 
   constructor() {
-    this.emailService = MailService.getInstance();
     this.queue = RateLimitedQueueService.getInstance();
-    this.event = new UserErrorEvent();
+    this.event = UserErrorEvent.getInstance();
   }
 
   listen(): void {
@@ -24,12 +22,18 @@ export class UserErrorListener {
     repositoryUrl
   ]: [
     EventErrorPayload,
-    Config,
+    (
+      | Config
+      | undefined
+    ),
     string
+
   ]): Promise<void> {
+    const mailService = await MailService.getInstance();
     const { error } = payload;
 
     if (
+      config &&
       config.debug.enabled &&
       config.debug.integrations.email.enabled &&
       config.debug.integrations.email.severities.includes(error.severity)
@@ -37,7 +41,7 @@ export class UserErrorListener {
       try {
         const emailTasks = config.debug.integrations.email.owners.map((owner) =>
           this.queue.schedule(() =>
-            this.emailService.send(owner, 'Something went wrong', {
+            mailService.send(owner, 'Something went wrong', {
               template: 'error.view',
               context: {
                 errorMessage: error.message,

@@ -8,7 +8,7 @@ export abstract class BaseHandler<EventName extends EmitterWebhookEventName> {
   abstract handle(context: Context<EventName>, apiKey: string, config: Config): Promise<void>;
 
   protected handleError(error: unknown, config: Config, repositoryUrl: string): void {
-    const userErrorEvent = new UserErrorEvent();
+    const userErrorEvent = UserErrorEvent.getInstance();
 
     if (isBaseError(error)) {
       if (error.type === 'user') {

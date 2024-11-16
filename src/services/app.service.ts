@@ -11,11 +11,11 @@ export class AppService {
   private constructor() {}
 
   public static getInstance(): AppService {
-    if (!this.instance) {
-      this.instance = new AppService();
+    if (!AppService.instance) {
+      AppService.instance = new AppService();
     }
 
-    return this.instance;
+    return AppService.instance;
   }
 
   async init(context: Context): Promise<void> {
