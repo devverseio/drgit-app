@@ -90,6 +90,7 @@ export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comme
       return reviewComment.data.body;
     }
 
+    // TODO Provide a proper context of previous discussions
     return this.context.payload.comment.body;
   }
 }
