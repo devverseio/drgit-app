@@ -1,41 +1,71 @@
 import { Context, Probot } from 'probot';
+import { Config } from '~common/types';
+import { BaseError } from '~errors';
+import { UserErrorEvent, UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
+import { isInvalidApiKeyError } from '~helpers';
 import { AppService, ConfigService, OpenAiService, RateLimitedQueueService } from '~services';
+import { setup } from '~setup';
 
 export default (app: Probot): void => {
+  setup();
+
+  new UserErrorListener().listen();
+
   const configService = ConfigService.getInstance();
   const openAiService = OpenAiService.getInstance();
   const appService = AppService.getInstance();
   const queueService = RateLimitedQueueService.getInstance();
+  const userErrorEvent = UserErrorEvent.getInstance();
 
-  const reviewHandler = new ReviewHandler(configService, openAiService, queueService);
-  const summaryHandler = new SummaryHandler(configService, openAiService, queueService);
-  const chatHandler = new ChatHandler(configService, openAiService, appService, queueService);
+  const reviewHandler = new ReviewHandler(openAiService, queueService);
+  const summaryHandler = new SummaryHandler(openAiService, queueService);
+  const chatHandler = new ChatHandler(openAiService, appService, queueService);
+
+  const triggerErrorNotification = (error: BaseError, config: Config | undefined, repositoryUrl: string): void => {
+    userErrorEvent.emitErrorEvent([
+      {
+        error
+      },
+      config,
+      repositoryUrl
+
+    ]);
+  };
 
   const handlePullRequestEvents = async (context: Context<'pull_request'>): Promise<void> => {
-    const apiKey = await configService.getApiKey(context);
+    let config;
+    let apiKey;
 
-    if (!apiKey) {
-      // TODO Notify the user
-      return;
+    try {
+      [apiKey, config] = await Promise.all([configService.getApiKey(context), configService.getConfig(context)]);
+
+      await appService.init(context);
+      await summaryHandler.handle(context, apiKey, config);
+      await reviewHandler.handle(context, apiKey, config);
+    } catch (error: unknown) {
+      if (isInvalidApiKeyError(error)) {
+        triggerErrorNotification(error, config, context.payload.repository.html_url);
+      }
     }
-
-    await appService.init(context);
-    await summaryHandler.handle(context, apiKey);
-    await reviewHandler.handle(context, apiKey);
   };
 
   const handleCommentEvents = async (
     context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
   ): Promise<void> => {
-    const apiKey = await configService.getApiKey(context);
+    let config;
+    let apiKey;
 
-    if (!apiKey) {
-      return;
+    try {
+      [apiKey, config] = await Promise.all([configService.getApiKey(context), configService.getConfig(context)]);
+
+      await appService.init(context);
+      await chatHandler.handle(context, apiKey, config);
+    } catch (error: unknown) {
+      if (isInvalidApiKeyError(error)) {
+        triggerErrorNotification(error, config, context.payload.repository.html_url);
+      }
     }
-
-    await appService.init(context);
-    await chatHandler.handle(context, apiKey);
   };
 
   app.on(

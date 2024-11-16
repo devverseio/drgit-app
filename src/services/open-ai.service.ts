@@ -16,7 +16,6 @@ export class OpenAiService {
     if (!OpenAiService.instance) {
       OpenAiService.instance = new OpenAiService();
     }
-
     return OpenAiService.instance;
   }
 

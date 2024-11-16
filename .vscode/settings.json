@@ -62,6 +62,7 @@
     "probot",
     "rollup",
     "smee",
+    "smpt",
     "tiktoken",
     "treemap"
   ],

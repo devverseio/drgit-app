@@ -3,39 +3,39 @@ import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { toneDescription } from '~common/consts';
-import { Handler } from '~common/interfaces';
-import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~common/types';
+import { Severity } from '~common/enums';
+import { Config, FileContent, SummaryFileContext } from '~common/types';
 import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
-import { calculateContentTokens, isTextContent } from '~helpers';
-import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { calculateContentTokens, isError, isTextContent } from '~helpers';
+import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
-  errorOccurredCommentTemplate,
-  richErrorOccurredCommentTemplate,
   summaryCommentTemplate,
   summaryCreatePromptTemplate,
   summarySystemTemplate,
   summaryUpdatePromptTemplate
 } from '~templates';
 import { SummarySkipConditions } from '~utils';
+import { BaseHandler } from './base.handler';
 
-export class SummaryHandler implements Handler<'pull_request'> {
+export class SummaryHandler extends BaseHandler<'pull_request'> {
   private context!: Context<'pull_request'>;
   private config!: Config;
   private apiKey!: string;
 
   constructor(
-    private readonly configService: ConfigService,
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService
-  ) {}
+  ) {
+    super();
+  }
 
-  async handle(context: Context<'pull_request'>, apiKey: string): Promise<void> {
+  async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
     this.context = context;
     this.apiKey = apiKey;
+    this.config = config;
 
     try {
-      this.config = await this.configService.getConfig(this.context);
       const shouldSkip = new SummarySkipConditions(this.context, this.config).shouldSkip();
 
       if (shouldSkip) {
@@ -57,8 +57,8 @@ export class SummaryHandler implements Handler<'pull_request'> {
 
         await GitHubService.createComment(context, summaryCommentBody);
       }
-    } catch (error) {
-      this.handleError(error);
+    } catch (error: unknown) {
+      this.handleError(error, this.config, this.context.payload.repository.html_url);
     }
   }
 
@@ -115,11 +115,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
 
       return filesContexts;
     } catch (error: unknown) {
-      throw new GenerateReportError(
-        error instanceof Error
-          ? `Failed to generate AI report. ${error.message}`
-          : 'Failed to generate AI report. An unknown error occurred.'
-      );
+      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 
@@ -160,19 +156,5 @@ export class SummaryHandler implements Handler<'pull_request'> {
       path,
       context: "Skipped due to the API's rate limitation."
     };
-  }
-
-  private async handleError(error: unknown): Promise<void> {
-    if (error instanceof Error) {
-      const { message, name, stack } = error;
-      const replacement: TemplateReplacement = { name, message, stack: stack || 'No stack trace available' };
-
-      await GitHubService.createComment(
-        this.context,
-        TemplateService.render(richErrorOccurredCommentTemplate, replacement)
-      );
-    } else {
-      await GitHubService.createComment(this.context, TemplateService.render(errorOccurredCommentTemplate));
-    }
   }
 }

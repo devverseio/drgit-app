@@ -1,4 +1,4 @@
-import { Profile, Tone } from '~common/enums';
+import { Profile, Severity, Tone } from '~common/enums';
 import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
@@ -65,6 +65,16 @@ export const defaultConfig: Config = {
       issues: {
         always: [],
         never: []
+      }
+    }
+  },
+  debug: {
+    enabled: false,
+    integrations: {
+      email: {
+        enabled: false,
+        severities: [Severity.ERROR],
+        owners: []
       }
     }
   },
