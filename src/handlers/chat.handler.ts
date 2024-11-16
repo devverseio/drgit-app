@@ -81,8 +81,6 @@ export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comme
   }
 
   private async getContextBody(): Promise<string> {
-    const { comment } = this.context.payload;
-
     if (isPullRequest(this.context.payload) && this.context.payload.comment.in_reply_to_id) {
       const reviewComment = await GitHubService.getReviewComment(
         this.context,
@@ -92,6 +90,6 @@ export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comme
       return reviewComment.data.body;
     }
 
-    return comment.body;
+    return this.context.payload.comment.body;
   }
 }

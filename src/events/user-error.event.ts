@@ -7,19 +7,11 @@ export class UserErrorEvent extends EventEmitter<Record<'user.error', [EventErro
     super();
   }
 
-  emitErrorEvent([
-    payload,
-    config,
-    repositoryUrl
-  ]: [
-    EventErrorPayload,
-    Config,
-    string
-  ]): void {
-    this.emit('user.error', payload, config, repositoryUrl);
+  emitErrorEvent(data: [EventErrorPayload, Config, string]): void {
+    this.emit('user.error', ...data);
   }
 
-  onErrorEvent(listener: (payload: [EventErrorPayload, Config, string]) => void): void {
-    this.on('user.error', (payload, config, repositoryUrl) => listener([payload, config, repositoryUrl]));
+  onErrorEvent(listener: (data: [EventErrorPayload, Config, string]) => void): void {
+    this.on('user.error', (...data) => listener(data));
   }
 }

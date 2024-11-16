@@ -35,21 +35,21 @@ export class UserErrorListener {
       config.debug.integrations.email.severities.includes(error.severity)
     ) {
       try {
-        await Promise.all(
-          config.debug.integrations.email.owners.map((owner) =>
-            this.queue.schedule(() =>
-              this.emailService.send(owner, 'Something went wrong', {
-                template: 'error.view',
-                context: {
-                  errorMessage: error.message,
-                  errorCause: isError(error.cause) ? error.cause.message : 'Unknown error',
-                  errorStackTrace: error.stack,
-                  repositoryUrl
-                }
-              })
-            )
+        const emailTasks = config.debug.integrations.email.owners.map((owner) =>
+          this.queue.schedule(() =>
+            this.emailService.send(owner, 'Something went wrong', {
+              template: 'error.view',
+              context: {
+                errorMessage: error.message,
+                errorCause: isError(error.cause) ? error.cause.message : 'Unknown error',
+                errorStackTrace: error.stack,
+                repositoryUrl
+              }
+            })
           )
         );
+
+        await Promise.all(emailTasks);
       } catch {
         // TODO Log internal error
       }
