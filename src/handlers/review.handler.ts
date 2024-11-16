@@ -6,7 +6,7 @@ import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement 
 import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { cleanDiffString } from '~helpers';
-import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   errorOccurredCommentTemplate,
   reviewPromptTemplate,
@@ -21,17 +21,16 @@ export class ReviewHandler implements Handler<'pull_request'> {
   private apiKey!: string;
 
   constructor(
-    private readonly configService: ConfigService,
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: Context<'pull_request'>, apiKey: string): Promise<void> {
+  async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
     this.context = context;
     this.apiKey = apiKey;
+    this.config = config;
 
     try {
-      this.config = await this.configService.getConfig(this.context);
       const shouldSkip = new ReviewSkipConditions(this.context, this.config).shouldSkip();
 
       if (shouldSkip) {

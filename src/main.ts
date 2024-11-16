@@ -1,5 +1,8 @@
 import { Context, Probot } from 'probot';
+import { Config } from '~common/types';
+import { UserErrorEvent } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
+import { listenUserError } from '~listeners';
 import { AppService, ConfigService, OpenAiService, RateLimitedQueueService } from '~services';
 
 export default (app: Probot): void => {
@@ -7,35 +10,52 @@ export default (app: Probot): void => {
   const openAiService = OpenAiService.getInstance();
   const appService = AppService.getInstance();
   const queueService = RateLimitedQueueService.getInstance();
+  const userErrorEvent = new UserErrorEvent();
 
-  const reviewHandler = new ReviewHandler(configService, openAiService, queueService);
-  const summaryHandler = new SummaryHandler(configService, openAiService, queueService);
-  const chatHandler = new ChatHandler(configService, openAiService, appService, queueService);
+  const reviewHandler = new ReviewHandler(openAiService, queueService);
+  const summaryHandler = new SummaryHandler(openAiService, queueService);
+  const chatHandler = new ChatHandler(openAiService, appService, queueService);
+
+  listenUserError(userErrorEvent);
+
+  const notifyForInvalidApiKey = (config: Config, repositoryName: string): void => {
+    userErrorEvent.emitErrorEvent([
+      {
+        subject: 'Dr. GitHub: Error Notification',
+        text: `Invalid Dr. GitHub API key: ${repositoryName}`
+      },
+      config
+
+    ]);
+  };
 
   const handlePullRequestEvents = async (context: Context<'pull_request'>): Promise<void> => {
-    const apiKey = await configService.getApiKey(context);
+    const [apiKey, config] = await Promise.all([configService.getApiKey(context), configService.getConfig(context)]);
 
     if (!apiKey) {
-      // TODO Notify the user
+      notifyForInvalidApiKey(config, context.payload.repository.full_name);
+
       return;
     }
 
     await appService.init(context);
-    await summaryHandler.handle(context, apiKey);
-    await reviewHandler.handle(context, apiKey);
+    await summaryHandler.handle(context, apiKey, config);
+    await reviewHandler.handle(context, apiKey, config);
   };
 
   const handleCommentEvents = async (
     context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
   ): Promise<void> => {
-    const apiKey = await configService.getApiKey(context);
+    const [apiKey, config] = await Promise.all([configService.getApiKey(context), configService.getConfig(context)]);
 
     if (!apiKey) {
+      notifyForInvalidApiKey(config, context.payload.repository.full_name);
+
       return;
     }
 
     await appService.init(context);
-    await chatHandler.handle(context, apiKey);
+    await chatHandler.handle(context, apiKey, config);
   };
 
   app.on(

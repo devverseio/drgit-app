@@ -8,7 +8,7 @@ import { Config, FileContent, SummaryFileContext, TemplateReplacement } from '~c
 import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
-import { ConfigService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   errorOccurredCommentTemplate,
   richErrorOccurredCommentTemplate,
@@ -25,17 +25,16 @@ export class SummaryHandler implements Handler<'pull_request'> {
   private apiKey!: string;
 
   constructor(
-    private readonly configService: ConfigService,
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService
   ) {}
 
-  async handle(context: Context<'pull_request'>, apiKey: string): Promise<void> {
+  async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
     this.context = context;
     this.apiKey = apiKey;
+    this.config = config;
 
     try {
-      this.config = await this.configService.getConfig(this.context);
       const shouldSkip = new SummarySkipConditions(this.context, this.config).shouldSkip();
 
       if (shouldSkip) {

@@ -5,14 +5,7 @@ import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
-import {
-  AppService,
-  ConfigService,
-  GitHubService,
-  OpenAiService,
-  RateLimitedQueueService,
-  TemplateService
-} from '~services';
+import { AppService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   chatCommentTemplate,
   chatPromptTemplate,
@@ -28,7 +21,6 @@ export class ChatHandler implements Handler<'issue_comment' | 'discussion_commen
   private apiKey!: string;
 
   constructor(
-    private readonly configService: ConfigService,
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,
     private readonly queueService: RateLimitedQueueService
@@ -36,11 +28,12 @@ export class ChatHandler implements Handler<'issue_comment' | 'discussion_commen
 
   async handle(
     context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
-    apiKey: string
+    apiKey: string,
+    config: Config
   ): Promise<void> {
     this.context = context;
     this.apiKey = apiKey;
-    this.config = await this.configService.getConfig(this.context);
+    this.config = config;
 
     const shouldSkip = await new ChatSkipConditions(this.context, this.config, this.appService).shouldSkip();
 

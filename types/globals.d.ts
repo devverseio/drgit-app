@@ -11,6 +11,14 @@ declare global {
       readonly GITHUB_CLIENT_SECRET: string;
       readonly OPEN_AI_KEY: string;
       readonly HASH_KEY: string;
+      readonly EMAIL_USERNAME: string;
+      readonly EMAIL_CLIENT_ID: string;
+      readonly EMAIL_CLIENT_SECRET: string;
+      readonly EMAIL_REFRESH_TOKEN: string;
+      readonly EMAIL_ACCESS_TOKEN: string;
+      readonly EMAIL_SMTP_HOST: string;
+      readonly EMAIL_SMTP_PORT: number;
+      readonly EMAIL_SMTP_SECURE: boolean;
     }
   }
 }

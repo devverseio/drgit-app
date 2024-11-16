@@ -1,5 +1,13 @@
 {
   "bracketSameLine": true,
+  "overrides": [
+    {
+      "files": "*.hbs",
+      "options": {
+        "singleQuote": false
+      }
+    }
+  ],
   "plugins": [
     "prettier-plugin-sort-json",
     "prettier-plugin-packagejson",

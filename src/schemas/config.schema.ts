@@ -1,19 +1,22 @@
 import { z } from 'zod';
-import { Profile, Tone } from '~common/enums';
+import { Profile, Severity, Tone } from '~common/enums';
 
 const githubHandleValidationRegex =
   /^(?:[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}|[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*(_[a-zA-Z0-9]+))$/i;
-const githubHandlesSchema = z
-  .array(z.string())
-  .refine((value) => value.every((v) => githubHandleValidationRegex.test(v)), 'Invalid GitHub handle');
+const githubHandlesSchema = z.array(
+  z
+    .string()
+    .refine((handle) => githubHandleValidationRegex.test(handle), 'Invalid GitHub handle')
+    .transform((handle) => handle.toLowerCase())
+);
 const baseFeatureSchema = z.object({
   enabled: z.boolean(),
   tone: z.nativeEnum(Tone).optional()
 });
 
 const featureAllowanceSchema = z.object({
-  always: githubHandlesSchema.optional().transform((handles) => handles?.map((handle) => handle.toLowerCase())),
-  never: githubHandlesSchema.optional().transform((handles) => handles?.map((handle) => handle.toLowerCase()))
+  always: githubHandlesSchema.optional(),
+  never: githubHandlesSchema.optional()
 });
 
 const featureStopOnSchema = z
@@ -70,6 +73,23 @@ const profileSchema = z
   })
   .partial();
 
+const debugSchema = z
+  .object({
+    enabled: z.boolean(),
+    integrations: z
+      .object({
+        email: z
+          .object({
+            enabled: z.boolean().optional(),
+            severities: z.array(z.nativeEnum(Severity)).optional(),
+            owners: z.array(z.string().email()).optional()
+          })
+          .partial()
+      })
+      .optional()
+  })
+  .partial();
+
 const reviewSchema = z.object({
   review: baseFeatureSchema
     .merge(
@@ -123,6 +143,7 @@ const chatSchema = z.object({
 // Main config schema
 export const configSchema = z
   .object({
+    debug: debugSchema,
     language: z.string(),
     'early-access': z.boolean()
   })
