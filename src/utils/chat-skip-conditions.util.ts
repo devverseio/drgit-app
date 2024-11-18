@@ -36,7 +36,7 @@ export class ChatSkipConditions {
   }
 
   private async isContributorOnly(): Promise<boolean> {
-    const { 'contributors-only': contributorsOnly } = ChatConfig.getChatAllow(this.context, this.config);
+    const { 'contributors-only': contributorsOnly, always } = ChatConfig.getChatAllow(this.context, this.config);
 
     if (contributorsOnly) {
       const contributors = await this.cacheService.get<
@@ -47,8 +47,11 @@ export class ChatSkipConditions {
         return true;
       }
 
-      return !contributors.some(
-        (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+      return (
+        !contributors.some(
+          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+        ) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
     }
 

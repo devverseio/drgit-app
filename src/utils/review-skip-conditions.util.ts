@@ -29,7 +29,7 @@ export class ReviewSkipConditions {
   }
 
   private async isContributorOnly(): Promise<boolean> {
-    const { 'contributors-only': contributorsOnly } = this.config.review.allow['pull-requests'];
+    const { 'contributors-only': contributorsOnly, always } = this.config.review.allow['pull-requests'];
 
     if (contributorsOnly) {
       const contributors = await this.cacheService.get<
@@ -40,8 +40,11 @@ export class ReviewSkipConditions {
         return true;
       }
 
-      return !contributors.some(
-        (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+      return (
+        !contributors.some(
+          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+        ) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
     }
 
