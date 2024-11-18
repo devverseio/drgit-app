@@ -44,6 +44,12 @@ const allowanceSchema = z.object({
   'pull-requests': featureAllowanceSchema.optional()
 });
 
+const autoChatSchema = z.object({
+  issues: z.boolean().optional(),
+  discussions: z.boolean().optional(),
+  'pull-requests': z.boolean().optional()
+});
+
 const stopOnSchema = z.object({
   issues: featureStopOnSchema.omit({ merged: true }).partial().optional(),
   discussions: featureStopOnSchema.omit({ draft: true, merged: true }).partial().optional(),
@@ -123,7 +129,7 @@ const chatSchema = z.object({
         allow: allowanceSchema,
         'stop-on': stopOnSchema,
         ignore: ignoreSchema,
-        auto: z.boolean().optional()
+        auto: autoChatSchema
       })
     )
     .partial()

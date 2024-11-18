@@ -5,8 +5,17 @@ import { isDiscussion, isPullRequest } from '~helpers';
 type EventfulContext = Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
 
 export class ChatConfig {
-  static getChatAuto(config: Config): Config['chat']['auto'] {
-    return config.chat.auto;
+  static getChatAuto(
+    context: EventfulContext,
+    config: Config
+  ): Config['chat']['auto']['discussions' | 'issues' | 'pull-requests'] {
+    if (isDiscussion(context.payload)) {
+      return config.chat['auto'].discussions;
+    } else if (isPullRequest(context.payload)) {
+      return config.chat['auto']['pull-requests'];
+    } else {
+      return context.payload.issue.pull_request ? config.chat['auto']['pull-requests'] : config.chat['auto'].issues;
+    }
   }
 
   static getChatIgnoreCategory(config: Config): Config['chat']['ignore']['discussions']['categories'] {

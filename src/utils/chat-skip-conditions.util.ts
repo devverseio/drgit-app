@@ -70,7 +70,7 @@ export class ChatSkipConditions {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
-    return ChatConfig.getChatAuto(this.config) || comment.body.includes(`@${slug}`);
+    return ChatConfig.getChatAuto(this.context, this.config) || comment.body.includes(`@${slug}`);
   }
 
   private isCategoryIgnored(): boolean {

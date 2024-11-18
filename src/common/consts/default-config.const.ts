@@ -52,7 +52,11 @@ export const defaultConfig: Config = {
       discussions: { closed: true, locked: false },
       issues: { closed: true, locked: false, draft: true }
     },
-    auto: true,
+    auto: {
+      'pull-requests': true,
+      discussions: true,
+      issues: true
+    },
     tone: Tone.INFORMAL,
     allow: {
       'pull-requests': {
