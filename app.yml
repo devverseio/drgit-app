@@ -11,6 +11,7 @@ default_events:
   - pull_request_review_comment
   - discussion_comment
   - issue_comment
+  - member
 
 default_permissions:
   actions: read
@@ -20,5 +21,6 @@ default_permissions:
   pull_requests: write
   discussions: write
   issues: write
+  members: read
 
 version: 1.0.0

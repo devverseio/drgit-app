@@ -3,14 +3,16 @@ import { Label } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
 import { isDiscussion, isPullRequest } from '~helpers';
-import { AppService, GitHubService } from '~services';
+import { AppService, CacheService, GitHubService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
 export class ChatSkipConditions {
   constructor(
     private readonly context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
     private readonly config: Config,
-    private readonly appService: AppService
+    private readonly appService: AppService,
+    private readonly cacheService: CacheService,
+    private readonly apiKey: string
   ) {}
 
   async shouldSkip(): Promise<boolean> {
@@ -26,10 +28,31 @@ export class ChatSkipConditions {
       this.isLabelIgnored(),
       this.isBranchIgnored(),
       this.isDraft(),
-      this.isMerged()
+      this.isMerged(),
+      this.isContributorOnly()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
+  }
+
+  private async isContributorOnly(): Promise<boolean> {
+    const { 'contributors-only': contributorsOnly } = ChatConfig.getChatAllow(this.context, this.config);
+
+    if (contributorsOnly) {
+      const contributors = await this.cacheService.get<
+        RestEndpointMethodTypes['repos']['listContributors']['response']['data']
+      >(`${this.apiKey}:contributor`);
+
+      if (!contributors) {
+        return true;
+      }
+
+      return !contributors.some(
+        (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+      );
+    }
+
+    return false;
   }
 
   private isBot(): boolean {

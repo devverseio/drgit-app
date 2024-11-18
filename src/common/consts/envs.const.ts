@@ -20,5 +20,11 @@ export const envs = {
       port: process.env.EMAIL_SMTP_PORT,
       secure: process.env.EMAIL_SMTP_SECURE
     }
+  },
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: process.env.REDIS_PORT,
+    password: process.env.REDIS_PASSWORD,
+    db: process.env.REDIS_DB
   }
 };

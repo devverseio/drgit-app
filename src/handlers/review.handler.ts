@@ -6,7 +6,7 @@ import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types
 import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
 import { cleanDiffString, isError } from '~helpers';
-import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
 import { BaseHandler } from './base.handler';
@@ -18,7 +18,8 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
 
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly queueService: RateLimitedQueueService
+    private readonly queueService: RateLimitedQueueService,
+    private readonly cacheService: CacheService
   ) {
     super();
   }
@@ -29,7 +30,12 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
     this.config = config;
 
     try {
-      const shouldSkip = new ReviewSkipConditions(this.context, this.config).shouldSkip();
+      const shouldSkip = await new ReviewSkipConditions(
+        this.context,
+        this.config,
+        this.cacheService,
+        apiKey
+      ).shouldSkip();
 
       if (shouldSkip) {
         return;

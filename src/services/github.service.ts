@@ -22,6 +22,19 @@ export class GitHubService {
     });
   }
 
+  static async getContributors(
+    context: Context<'pull_request'>
+  ): Promise<RestEndpointMethodTypes['repos']['listContributors']['response']['data']> {
+    const { owner, name } = context.payload.repository;
+
+    const { data } = await context.octokit.rest.repos.listContributors({
+      owner: owner.login,
+      repo: name
+    });
+
+    return data;
+  }
+
   static getFileFromRepo(
     owner: string,
     repo: string,

@@ -8,7 +8,7 @@ import { Config, FileContent, SummaryFileContext } from '~common/types';
 import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
 import { calculateContentTokens, isError, isTextContent } from '~helpers';
-import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   summaryCommentTemplate,
   summaryCreatePromptTemplate,
@@ -25,7 +25,8 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
 
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly queueService: RateLimitedQueueService
+    private readonly queueService: RateLimitedQueueService,
+    private readonly cacheService: CacheService
   ) {
     super();
   }
@@ -36,7 +37,12 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
     this.config = config;
 
     try {
-      const shouldSkip = new SummarySkipConditions(this.context, this.config).shouldSkip();
+      const shouldSkip = await new SummarySkipConditions(
+        this.context,
+        this.config,
+        this.cacheService,
+        apiKey
+      ).shouldSkip();
 
       if (shouldSkip) {
         return;

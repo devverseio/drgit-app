@@ -4,7 +4,14 @@ import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
-import { AppService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import {
+  AppService,
+  CacheService,
+  GitHubService,
+  OpenAiService,
+  RateLimitedQueueService,
+  TemplateService
+} from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
 import { BaseHandler } from './base.handler';
@@ -17,7 +24,8 @@ export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comme
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,
-    private readonly queueService: RateLimitedQueueService
+    private readonly queueService: RateLimitedQueueService,
+    private readonly cacheService: CacheService
   ) {
     super();
   }
@@ -32,7 +40,13 @@ export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comme
     this.config = config;
 
     try {
-      const shouldSkip = await new ChatSkipConditions(this.context, this.config, this.appService).shouldSkip();
+      const shouldSkip = await new ChatSkipConditions(
+        this.context,
+        this.config,
+        this.appService,
+        this.cacheService,
+        apiKey
+      ).shouldSkip();
 
       if (shouldSkip) {
         return;

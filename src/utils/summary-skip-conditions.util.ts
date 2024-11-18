@@ -1,14 +1,18 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Config } from '~common/types';
+import { CacheService } from '~services';
 
 export class SummarySkipConditions {
   constructor(
     private readonly context: Context<'pull_request'>,
-    private readonly config: Config
+    private readonly config: Config,
+    private readonly cacheService: CacheService,
+    private readonly apiKey: string
   ) {}
 
-  shouldSkip(): boolean {
-    const skipChecks: boolean[] = [
+  async shouldSkip(): Promise<boolean> {
+    const skipChecks = [
       this.isDisabled(),
       this.isLabelIgnored(),
       this.isTitleIgnored(),
@@ -17,10 +21,31 @@ export class SummarySkipConditions {
       this.isDraft(),
       this.isLocked(),
       this.isMerged(),
-      this.isUserIgnored()
+      this.isUserIgnored(),
+      this.isContributorOnly()
     ];
 
-    return skipChecks.some(Boolean);
+    return (await Promise.all(skipChecks)).some(Boolean);
+  }
+
+  private async isContributorOnly(): Promise<boolean> {
+    const { 'contributors-only': contributorsOnly } = this.config.summary.allow['pull-requests'];
+
+    if (contributorsOnly) {
+      const contributors = await this.cacheService.get<
+        RestEndpointMethodTypes['repos']['listContributors']['response']['data']
+      >(`${this.apiKey}:contributor`);
+
+      if (!contributors) {
+        return true;
+      }
+
+      return !contributors.some(
+        (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+      );
+    }
+
+    return false;
   }
 
   private isDisabled(): boolean {

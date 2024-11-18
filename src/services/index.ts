@@ -1,4 +1,5 @@
 export * from './app.service';
+export * from './cache.service';
 export * from './config.service';
 export * from './github.service';
 export * from './mail.service';

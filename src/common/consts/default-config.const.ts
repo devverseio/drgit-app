@@ -11,7 +11,7 @@ export const defaultConfig: Config = {
       profile: Profile.ASSERTIVE
     },
     allow: {
-      'pull-requests': { always: [], never: [] }
+      'pull-requests': { always: [], never: [], 'contributors-only': false }
     }
   },
   summary: {
@@ -35,7 +35,8 @@ export const defaultConfig: Config = {
     allow: {
       'pull-requests': {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       }
     }
   },
@@ -56,15 +57,18 @@ export const defaultConfig: Config = {
     allow: {
       'pull-requests': {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       },
       discussions: {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       },
       issues: {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       }
     }
   },
