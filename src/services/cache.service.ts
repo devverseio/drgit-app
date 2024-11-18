@@ -1,11 +1,12 @@
 import Redis from 'ioredis';
 import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
+import { CacheKey } from '~common/types';
 import { InternalError } from '~errors';
 import { isError } from '~helpers';
 import { appLogger } from '~loggers';
 
-export class CacheService {
+export class CacheService<Key extends string = CacheKey> {
   private static instance: CacheService;
   private readonly client: Redis;
 
@@ -36,7 +37,7 @@ export class CacheService {
     return CacheService.instance;
   }
 
-  async set<Value>(key: string, value: Value, ttl: number): Promise<void> {
+  async set<Value>(key: Key, value: Value, ttl: number): Promise<void> {
     try {
       if (ttl <= 0) {
         throw new InternalError(`TTL must be positive, received: ${ttl}`, Severity.ERROR);
@@ -50,7 +51,7 @@ export class CacheService {
     }
   }
 
-  async exists(key: string): Promise<boolean> {
+  async exists(key: Key): Promise<boolean> {
     try {
       const exists = await this.client.exists(key);
 
@@ -64,7 +65,7 @@ export class CacheService {
     }
   }
 
-  async get<Value>(key: string): Promise<Value | null> {
+  async get<Value>(key: Key): Promise<Value | null> {
     try {
       const value = await this.client.get(key);
 
@@ -78,7 +79,7 @@ export class CacheService {
     }
   }
 
-  async delete(key: string): Promise<void> {
+  async delete(key: Key): Promise<void> {
     try {
       await this.client.del(key);
     } catch (error: unknown) {

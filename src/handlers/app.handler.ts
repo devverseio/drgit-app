@@ -1,6 +1,7 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context, Probot } from 'probot';
-import { Config } from '~common/types';
+import { CacheKey, Config } from '~common/types';
+import { cacheConfig } from '~configs';
 import { BaseError, InternalError } from '~errors';
 import { UserErrorEvent, UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
@@ -107,9 +108,7 @@ export class AppHandler {
         this.configService.getConfig(context)]);
 
       const { action, member } = context.payload;
-      const contributorsCacheKey = `${apiKey}:contributors`;
-      // TODO TTL should be variable based on the repo activity
-      const contributorsCacheTtl = 60 * 60 * 24; // Cache for 24 hours
+      const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
 
       const cachedContributors =
         await this.cacheService.get<RestEndpointMethodTypes['repos']['listContributors']['response']['data']>(
@@ -123,7 +122,7 @@ export class AppHandler {
           throw new InternalError(`Unhandled too many contributors in ${context.payload.repository.name}`);
         }
 
-        await this.cacheService.set(contributorsCacheKey, contributors, contributorsCacheTtl);
+        await this.cacheService.set(contributorsCacheKey, contributors, cacheConfig.ttl);
 
         return;
       }
@@ -133,9 +132,9 @@ export class AppHandler {
           (contributor) => contributor.login !== member.login
         );
 
-        await this.cacheService.set(contributorsCacheKey, filteredCacheContributors, contributorsCacheTtl);
+        await this.cacheService.set(contributorsCacheKey, filteredCacheContributors, cacheConfig.ttl);
       } else {
-        await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], contributorsCacheTtl);
+        await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
       }
     } catch (error: unknown) {
       if (isInvalidApiKeyError(error)) {

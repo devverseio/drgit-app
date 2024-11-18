@@ -41,7 +41,7 @@ export class ChatSkipConditions {
     if (contributorsOnly) {
       const contributors = await this.cacheService.get<
         RestEndpointMethodTypes['repos']['listContributors']['response']['data']
-      >(`${this.apiKey}:contributor`);
+      >(`github/${this.apiKey}:contributors`);
 
       if (!contributors) {
         return true;
