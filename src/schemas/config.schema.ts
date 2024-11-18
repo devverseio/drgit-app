@@ -129,12 +129,17 @@ const chatSchema = z.object({
     .partial()
 });
 
+const earlyAccessSchema = z.object({
+  enabled: z.boolean().optional()
+  // "features": z.array(z.nativeEnum())
+});
+
 // Main config schema
 export const configSchema = z
   .object({
     debug: debugSchema,
     language: z.string(),
-    'early-access': z.boolean()
+    'early-access': earlyAccessSchema
   })
   .merge(reviewSchema)
   .merge(summarySchema)

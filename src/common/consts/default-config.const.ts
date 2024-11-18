@@ -83,5 +83,7 @@ export const defaultConfig: Config = {
     }
   },
   language: 'English (United States)',
-  'early-access': false
+  'early-access': {
+    enabled: false
+  }
 };
