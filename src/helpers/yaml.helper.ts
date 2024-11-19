@@ -1,7 +1,7 @@
 import yaml, { JSON_SCHEMA } from 'js-yaml';
 import { Severity } from '~common/enums';
 import { ParseYamlError } from '~errors';
-import { isError } from './gaurd.helper';
+import { isError } from './guard.helper';
 
 export const parseYaml = (content: string): unknown => {
   try {
