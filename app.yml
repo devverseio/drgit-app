@@ -23,6 +23,6 @@ default_permissions:
   discussions: write
   issues: write
   members: read
-  push: read
+  contents: read
 
 version: 'v1'
