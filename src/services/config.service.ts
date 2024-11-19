@@ -1,11 +1,10 @@
-import _ from 'lodash';
 import { Context } from 'probot';
 import { defaultConfig } from '~common/consts';
 import { Severity } from '~common/enums';
 import { CacheKey, Config } from '~common/types';
 import { appConfig, cacheConfig } from '~configs';
 import { InvalidApiKeyError, InvalidConfigError } from '~errors';
-import { decodeBase64ToText, parseYaml } from '~helpers';
+import { decodeBase64ToText, merge, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
 import { CacheService } from './cache.service';
 import { GitHubService } from './github.service';
@@ -74,7 +73,7 @@ export class ConfigService {
             throw new InvalidConfigError('Invalid configuration file');
           }
 
-          return this.cacheService.set(configCacheKey, _.merge(defaultConfig, userConfig), cacheConfig.ttl);
+          return this.cacheService.set(configCacheKey, merge(defaultConfig, userConfig), cacheConfig.ttl);
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (error: any) {
