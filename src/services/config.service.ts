@@ -71,7 +71,7 @@ export class ConfigService {
           continue; // File not found, try the next possible path
         }
 
-        throw new InvalidConfigError('Invalid configuration file');
+        throw new InvalidConfigError('Invalid configuration file', Severity.ERROR, error);
       }
     }
 
