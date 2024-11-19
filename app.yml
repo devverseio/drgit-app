@@ -25,4 +25,4 @@ default_permissions:
   members: read
   push: read
 
-version: 1.0.0
+version: 'v1'
