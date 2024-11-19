@@ -64,9 +64,8 @@ export class AppHandler {
     let apiKey: string | undefined;
 
     try {
-      [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
+      apiKey = await this.configService.getApiKey(context);
+      config = await this.configService.getConfig(context, apiKey);
 
       await this.appService.init(context);
       await this.summaryHandler.handle(context, apiKey, config);
@@ -85,9 +84,8 @@ export class AppHandler {
     let apiKey: string | undefined;
 
     try {
-      [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
+      apiKey = await this.configService.getApiKey(context);
+      config = await this.configService.getConfig(context, apiKey);
 
       await this.appService.init(context);
       await this.chatHandler.handle(context, apiKey, config);
@@ -103,9 +101,8 @@ export class AppHandler {
     let apiKey: string | undefined;
 
     try {
-      [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
+      apiKey = await this.configService.getApiKey(context);
+      config = await this.configService.getConfig(context, apiKey);
 
       const { action, member } = context.payload;
       const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;

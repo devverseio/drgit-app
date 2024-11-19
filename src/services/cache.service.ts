@@ -37,7 +37,7 @@ export class CacheService<Key extends string = CacheKey> {
     return CacheService.instance;
   }
 
-  async set<Value>(key: Key, value: Value, ttl: number): Promise<void> {
+  async set<Value>(key: Key, value: Value, ttl: number): Promise<Value> {
     try {
       if (ttl <= 0) {
         throw new InternalError(`TTL must be positive, received: ${ttl}`, Severity.ERROR);
@@ -49,6 +49,8 @@ export class CacheService<Key extends string = CacheKey> {
         new InternalError(`Failed to set cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
       );
     }
+
+    return value;
   }
 
   async exists(key: Key): Promise<boolean> {
