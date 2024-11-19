@@ -5,7 +5,7 @@ import { Severity } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
 import { aiConfig } from '~configs';
 import { DiffError, GenerateReportError } from '~errors';
-import { cleanDiffString, isError } from '~helpers';
+import { cleanDiffString } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
@@ -61,7 +61,7 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
           return [];
         })
       );
-    } catch (error: unknown) {
+    } catch (error) {
       this.handleError(error, this.config, this.context.payload.repository.html_url);
     }
   }
@@ -105,8 +105,8 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
         .filter(Boolean);
 
       return diffPositions;
-    } catch (error: unknown) {
-      throw new DiffError('Error fetching diff positions', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new DiffError('Error fetching diff positions', Severity.ERROR, error);
     }
   }
 
@@ -186,8 +186,8 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
         });
 
         return result.text;
-      } catch (error: unknown) {
-        throw new GenerateReportError('Error generating review', Severity.ERROR, isError(error) ? error : undefined);
+      } catch (error) {
+        throw new GenerateReportError('Error generating review', Severity.ERROR, error);
       }
     });
   }

@@ -55,7 +55,7 @@ export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comme
       const replyContent = await this.generateReplyContent();
 
       await this.createComment(replyContent);
-    } catch (error: unknown) {
+    } catch (error) {
       this.handleError(error, this.config, this.context.payload.repository.html_url);
     }
   }

@@ -70,7 +70,7 @@ export class AppHandler {
       await this.appService.init(context);
       await this.summaryHandler.handle(context, apiKey, config);
       await this.reviewHandler.handle(context, apiKey, config);
-    } catch (error: unknown) {
+    } catch (error) {
       if (isInvalidApiKeyError(error)) {
         this.triggerErrorNotification(error, config, context.payload.repository.html_url);
       }
@@ -89,7 +89,7 @@ export class AppHandler {
 
       await this.appService.init(context);
       await this.chatHandler.handle(context, apiKey, config);
-    } catch (error: unknown) {
+    } catch (error) {
       if (isInvalidApiKeyError(error)) {
         this.triggerErrorNotification(error, config, context.payload.repository.html_url);
       }
@@ -133,7 +133,7 @@ export class AppHandler {
       } else {
         await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
       }
-    } catch (error: unknown) {
+    } catch (error) {
       if (isInvalidApiKeyError(error)) {
         this.triggerErrorNotification(error, config, context.payload.repository.html_url);
       } else {
@@ -158,7 +158,7 @@ export class AppHandler {
       await this.cacheService.delete(`github/${apiKey}:config`);
 
       config = await this.configService.getConfig(context, apiKey);
-    } catch (error: unknown) {
+    } catch (error) {
       if (isInvalidApiKeyError(error)) {
         this.triggerErrorNotification(error, config, context.payload.repository.html_url);
       } else {

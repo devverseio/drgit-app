@@ -55,7 +55,7 @@ export class UserErrorListener {
         );
 
         await Promise.all(emailTasks);
-      } catch (error: unknown) {
+      } catch (error) {
         appLogger.error(error);
       }
     }

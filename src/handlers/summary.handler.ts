@@ -7,7 +7,7 @@ import { Severity } from '~common/enums';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
 import { aiConfig } from '~configs';
 import { GenerateReportError } from '~errors';
-import { calculateContentTokens, isError, isTextContent } from '~helpers';
+import { calculateContentTokens, isTextContent } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
   summaryCommentTemplate,
@@ -63,7 +63,7 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
 
         await GitHubService.createComment(context, summaryCommentBody);
       }
-    } catch (error: unknown) {
+    } catch (error) {
       this.handleError(error, this.config, this.context.payload.repository.html_url);
     }
   }
@@ -120,8 +120,8 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
       );
 
       return filesContexts;
-    } catch (error: unknown) {
-      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, error);
     }
   }
 

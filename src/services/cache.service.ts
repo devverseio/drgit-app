@@ -3,7 +3,6 @@ import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
 import { CacheKey } from '~common/types';
 import { InternalError } from '~errors';
-import { isError } from '~helpers';
 import { appLogger } from '~loggers';
 
 export class CacheService<Key extends string = CacheKey> {
@@ -44,10 +43,8 @@ export class CacheService<Key extends string = CacheKey> {
       }
 
       await this.client.set(key, JSON.stringify(value), 'EX', ttl);
-    } catch (error: unknown) {
-      appLogger.error(
-        new InternalError(`Failed to set cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
-      );
+    } catch (error) {
+      appLogger.error(new InternalError(`Failed to set cache for key: ${key}`, Severity.ERROR, error));
     }
 
     return value;
@@ -58,10 +55,8 @@ export class CacheService<Key extends string = CacheKey> {
       const exists = await this.client.exists(key);
 
       return exists === 1; // Returns 1 if the key exists, otherwise 0
-    } catch (error: unknown) {
-      appLogger.error(
-        new InternalError(`Failed to check if key exists: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
-      );
+    } catch (error) {
+      appLogger.error(new InternalError(`Failed to check if key exists: ${key}`, Severity.ERROR, error));
 
       return false;
     }
@@ -72,10 +67,8 @@ export class CacheService<Key extends string = CacheKey> {
       const value = await this.client.get(key);
 
       return value ? JSON.parse(value) : null;
-    } catch (error: unknown) {
-      appLogger.error(
-        new InternalError(`Failed to get cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
-      );
+    } catch (error) {
+      appLogger.error(new InternalError(`Failed to get cache for key: ${key}`, Severity.ERROR, error));
 
       return null;
     }
@@ -84,30 +77,24 @@ export class CacheService<Key extends string = CacheKey> {
   async delete(key: Key): Promise<void> {
     try {
       await this.client.del(key);
-    } catch (error: unknown) {
-      appLogger.error(
-        new InternalError(`Failed to delete cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
-      );
+    } catch (error) {
+      appLogger.error(new InternalError(`Failed to delete cache for key: ${key}`, Severity.ERROR, error));
     }
   }
 
   async flush(): Promise<void> {
     try {
       await this.client.flushdb();
-    } catch (error: unknown) {
-      appLogger.error(
-        new InternalError('Failed to flush the cache', Severity.ERROR, isError(error) ? error : undefined)
-      );
+    } catch (error) {
+      appLogger.error(new InternalError('Failed to flush the cache', Severity.ERROR, error));
     }
   }
 
   async close(): Promise<void> {
     try {
       await this.client.quit();
-    } catch (error: unknown) {
-      appLogger.error(
-        new InternalError('Failed to close Redis connection', Severity.ERROR, isError(error) ? error : undefined)
-      );
+    } catch (error) {
+      appLogger.error(new InternalError('Failed to close Redis connection', Severity.ERROR, error));
     }
   }
 }

@@ -7,7 +7,7 @@ vi.mock('p-retry', () => ({
     const attemptTask = async (attempt: number): Promise<unknown> => {
       try {
         return await task();
-      } catch (error: unknown) {
+      } catch (error) {
         if (attempt < (options?.retries || 0)) {
           return attemptTask(attempt + 1);
         }

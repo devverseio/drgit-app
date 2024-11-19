@@ -6,7 +6,6 @@ import { resolve } from 'path';
 import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
 import { InternalError, SendEmailError } from '~errors';
-import { isError } from '~helpers';
 
 export class MailService {
   private static instance: MailService;
@@ -76,8 +75,8 @@ export class MailService {
           viewPath: resolve(import.meta.dirname, 'views')
         })
       );
-    } catch (error: unknown) {
-      throw new InternalError('Failed to set up mail transporter', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new InternalError('Failed to set up mail transporter', Severity.ERROR, error);
     }
   }
 
@@ -96,8 +95,8 @@ export class MailService {
 
     try {
       await this.transporter.sendMail(mailOptions);
-    } catch (error: unknown) {
-      throw new SendEmailError('Failed to send email', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new SendEmailError('Failed to send email', Severity.ERROR, error);
     }
   }
 }

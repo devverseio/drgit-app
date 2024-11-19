@@ -5,7 +5,7 @@ import { Severity } from '~common/enums';
 import { AddDiscussionCommentResponse, FileContent } from '~common/types';
 import { GetFileContentError } from '~errors';
 import { addDiscussionCommentGraphql } from '~graphql';
-import { decodeBase64ToText, isError } from '~helpers';
+import { decodeBase64ToText } from '~helpers';
 
 export class GitHubService {
   static getGitHubRepoVariable(
@@ -84,8 +84,8 @@ export class GitHubService {
       const contents = (await Promise.all(filePromises)).filter(Boolean) as FileContent[];
 
       return contents;
-    } catch (error: unknown) {
-      throw new GetFileContentError('Error getting file content', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new GetFileContentError('Error getting file content', Severity.ERROR, error);
     }
   }
 
