@@ -3,7 +3,7 @@ export const envs = {
   hashKey: process.env.HASH_KEY,
   nodeEnv: process.env.NODE_ENV,
   probot: {
-    port: Number(process.env.PORT || 8080),
+    port: Number(process.env.PORT),
     webhookPath: process.env.WEBHOOK_PROXY_URL,
     privateKey: process.env.PRIVATE_KEY,
     secret: process.env.WEBHOOK_SECRET,
