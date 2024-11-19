@@ -1,7 +1,7 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context, Probot } from 'probot';
 import { CacheKey, Config } from '~common/types';
-import { cacheConfig } from '~configs';
+import { appConfig, cacheConfig } from '~configs';
 import { BaseError, InternalError } from '~errors';
 import { UserErrorEvent, UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
@@ -142,6 +142,31 @@ export class AppHandler {
     }
   }
 
+  private async handlePushEvent(context: Context<'push'>): Promise<void> {
+    const modifiedFiles = context.payload.commits.flatMap((commit) => commit.modified);
+
+    if (!modifiedFiles.some((modifiedFile) => appConfig.configFileNames.includes(modifiedFile))) {
+      return;
+    }
+
+    let config: Config | undefined;
+    let apiKey: string | undefined;
+
+    try {
+      apiKey = await this.configService.getApiKey(context);
+
+      await this.cacheService.delete(`github/${apiKey}:config`);
+
+      config = await this.configService.getConfig(context, apiKey);
+    } catch (error: unknown) {
+      if (isInvalidApiKeyError(error)) {
+        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
+      } else {
+        appLogger.error(error);
+      }
+    }
+  }
+
   registerEventHandlers(app: Probot): void {
     app.on(
       [
@@ -170,5 +195,7 @@ export class AppHandler {
       ],
       this.handleMemberEvents.bind(this)
     );
+
+    app.on('push', async (context) => this.handlePushEvent(context));
   }
 }
