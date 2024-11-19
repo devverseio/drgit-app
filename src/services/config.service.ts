@@ -25,6 +25,14 @@ export class ConfigService {
 
   async getApiKey(context: Context): Promise<string> {
     try {
+      const { owner, repo } = context.repo();
+      const apiKeyCacheKey: CacheKey = `github/${owner}/${repo}:key`;
+      const cachedApiKey = await this.cacheService.get<string>(apiKeyCacheKey);
+
+      if (cachedApiKey) {
+        return cachedApiKey;
+      }
+
       const {
         data: { value: apiKey }
       } = await GitHubService.getGitHubRepoVariable(appConfig.drGitApiKeyName, context);
@@ -71,12 +79,14 @@ export class ConfigService {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (error: any) {
         // Octokit throws RequestError if fails, but we need to check the status only because the error is not an instance of RequestError
-        if (error.status === 404) {
-          if (path === appConfig.configFileNames[appConfig.configFileNames.length - 1]) {
-            return this.cacheService.set(configCacheKey, defaultConfig, cacheConfig.ttl); // No config file found
-          }
+        if (error.status) {
+          if (error.status === 404) {
+            if (path === appConfig.configFileNames[appConfig.configFileNames.length - 1]) {
+              return this.cacheService.set(configCacheKey, defaultConfig, cacheConfig.ttl); // No config file found
+            }
 
-          continue; // File not found, try the next possible path
+            continue; // File not found, try the next possible path
+          }
         }
 
         throw new InvalidConfigError('Invalid configuration file', Severity.ERROR, error);

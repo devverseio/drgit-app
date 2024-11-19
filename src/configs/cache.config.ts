@@ -3,6 +3,7 @@ export const cacheConfig = {
   ttl: 60 * 60 * 24, // Cache for 24 hours
   key: {
     githubUserContributors: `github/${String}:contributors`,
-    githubUserConfig: `github/${String}:config`
+    githubUserConfig: `github/${String}:config`,
+    githubUserApiKey: `github/${String}/${String}:key`
   }
 } as const;
