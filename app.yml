@@ -21,4 +21,4 @@ default_permissions:
   discussions: write
   issues: write
 
-version: 1.0.0
+version: 'v1'
