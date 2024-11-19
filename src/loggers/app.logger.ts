@@ -1,50 +1,51 @@
-import { StreamOptions } from 'morgan';
-import { createLogger, format, Logger, transports } from 'winston';
-import { AbstractConfigSet } from 'winston/lib/winston/config';
+import pino from 'pino';
 import { envs } from '~common/consts';
 
-const configSet: AbstractConfigSet = {
-  levels: {
-    error: 0,
-    warn: 1,
-    info: 2,
-    http: 3,
-    debug: 4
-  },
-  colors: {
-    error: 'red',
-    warn: 'yellow',
-    info: 'green',
-    http: 'magenta',
-    debug: 'blue'
-  }
-};
-
-export const appLogger: Logger = createLogger({
-  levels: configSet.levels,
+// Create Pino logger with appropriate configurations
+export const appLogger = pino({
   level: envs.nodeEnv === 'development' ? 'debug' : 'info',
-  format: format.combine(
-    format.timestamp(),
-    envs.nodeEnv === 'production'
-      ? format.json()
-      : format.combine(
-          format.colorize({ colors: configSet.colors }),
-          format.printf(
-            ({ timestamp, level, message, ...meta }) =>
-              `${timestamp} [${level}]: ${message} ${Object.keys(meta).length ? JSON.stringify(meta, null, 2) : ''}`
-          )
-        )
-  ),
-  transports: envs.nodeEnv === 'production' ? [new transports.Console()] : [
-          new transports.Console(),
-          new transports.File({ filename: 'logs/error.log', level: 'error' }),
-          new transports.File({ filename: 'logs/all.log' })
-        ],
-  exitOnError: false
-});
-
-export const appLoggerStream: StreamOptions = {
-  write: (message: string): void => {
-    appLogger.http(message.trim());
+  // formatters: {
+  //   level: (label) => {
+  //     switch (label) {
+  //       case 'error':
+  //         return { level: 50 };
+  //       case 'warn':
+  //         return { level: 40 };
+  //       case 'info':
+  //         return { level: 30 };
+  //       case 'http':
+  //         return { level: 20 };
+  //       case 'debug':
+  //         return { level: 10 };
+  //       default:
+  //         return { level: 30 };
+  //     }
+  //   },
+  //   log: (object) => {
+  //     // Custom log formatting for the message
+  //     if (envs.nodeEnv === 'development') {
+  //       return { ...object, message: `${object.timestamp} [${object.levelName}]: ${object.message}` };
+  //     }
+  //     return object;
+  //   }
+  // },
+  formatters: {
+    log: (object) => {
+      // Custom log formatting for the message
+      if (envs.nodeEnv === 'development') {
+        return { ...object, message: `${object.timestamp} [${object.levelName}]: ${object.message}` };
+      }
+      return object;
+    }
+  },
+  transport: {
+    targets:
+      envs.nodeEnv === 'production'
+        ? [{ target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:standard' } }]
+        : [
+            { target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:standard' } },
+            { target: 'pino/file', options: { destination: 'logs/error.log', level: 'error', mkdir: true } },
+            { target: 'pino/file', options: { destination: 'logs/all.log', mkdir: true } }
+          ]
   }
-};
+});

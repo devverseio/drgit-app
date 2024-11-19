@@ -23,4 +23,4 @@ default_permissions:
   issues: write
   members: read
 
-version: 1.0.0
+version: 'v1'
