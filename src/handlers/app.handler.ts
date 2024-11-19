@@ -196,6 +196,6 @@ export class AppHandler {
       this.handleMemberEvents.bind(this)
     );
 
-    app.on('push', async (context) => this.handlePushEvent(context));
+    app.on('push', this.handlePushEvent.bind(this));
   }
 }
