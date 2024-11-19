@@ -46,33 +46,36 @@ export class ConfigService {
     }
   }
 
-  async getConfig(context: Context): Promise<Config> {
-    try {
-      const { owner, repo } = context.repo();
-      const response = await GitHubService.getFileFromRepo(owner, repo, context);
+  async getConfig(context: Context<'pull_request'>): Promise<Config> {
+    for (const path of appConfig.configFileNames) {
+      try {
+        const { data } = await GitHubService.getFileFromRepo(context, context.payload.repository.default_branch, path);
 
-      if (Array.isArray(response.data) || response.data.type !== 'file' || !response.data.content) {
-        throw new InvalidConfigError('Invalid configuration file');
-      }
+        if ('content' in data) {
+          const userConfig = parseYaml(decodeBase64ToText(data.content));
 
-      const userConfig = parseYaml(decodeBase64ToText(response.data.content));
+          if (!this.isUserConfigValid(userConfig)) {
+            throw new InvalidConfigError('Invalid configuration file');
+          }
 
-      if (!this.isUserConfigValid(userConfig)) {
-        throw new InvalidConfigError('Invalid configuration file');
-      }
-
-      return _.merge(defaultConfig, userConfig);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      // Octokit throws RequestError if fails, but we need to check the status only because the error is not an instance of RequestError
-      if (error.status) {
-        if (error.status === 404) {
-          return defaultConfig;
+          return _.merge(defaultConfig, userConfig);
         }
-      }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } catch (error: any) {
+        // Octokit throws RequestError if fails, but we need to check the status only because the error is not an instance of RequestError
+        if (error.status === 404) {
+          if (path === appConfig.configFileNames[appConfig.configFileNames.length - 1]) {
+            return defaultConfig; // No config file found
+          }
 
-      throw error;
+          continue; // File not found, try the next possible path
+        }
+
+        throw new InvalidConfigError('Invalid configuration file');
+      }
     }
+
+    return defaultConfig; // No config file found
   }
 
   isUserConfigValid(userConfig: unknown): userConfig is Config {

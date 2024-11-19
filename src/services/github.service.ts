@@ -3,7 +3,6 @@ import { OctokitResponse } from '@octokit/types';
 import { Context } from 'probot';
 import { Severity } from '~common/enums';
 import { AddDiscussionCommentResponse, FileContent } from '~common/types';
-import { appConfig } from '~configs';
 import { GetFileContentError } from '~errors';
 import { addDiscussionCommentGraphql } from '~graphql';
 import { decodeBase64ToText, isError } from '~helpers';
@@ -36,16 +35,17 @@ export class GitHubService {
   }
 
   static getFileFromRepo(
-    owner: string,
-    repo: string,
-    context: Context<'pull_request'>
+    context: Context<'pull_request'>,
+    branch: string,
+    path: string
   ): Promise<RestEndpointMethodTypes['repos']['getContent']['response']> {
-    const { octokit } = context;
+    const { owner, name } = context.payload.repository;
 
-    return octokit.repos.getContent({
-      owner: owner,
-      repo: repo,
-      path: appConfig.configFileName
+    return context.octokit.repos.getContent({
+      owner: owner.login,
+      repo: name,
+      ref: branch,
+      path
     });
   }
 
