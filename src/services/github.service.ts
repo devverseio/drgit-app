@@ -3,7 +3,7 @@ import { OctokitResponse } from '@octokit/types';
 import { Context } from 'probot';
 import { Severity } from '~common/enums';
 import { AddDiscussionCommentResponse, FileContent } from '~common/types';
-import { GetFileContentError } from '~errors';
+import { SystemError } from '~errors';
 import { addDiscussionCommentGraphql } from '~graphql';
 import { decodeBase64ToText } from '~helpers';
 
@@ -85,7 +85,7 @@ export class GitHubService {
 
       return contents;
     } catch (error) {
-      throw new GetFileContentError('Error getting file content', Severity.ERROR, error);
+      throw new SystemError('Error getting file content', Severity.ERROR, error);
     }
   }
 

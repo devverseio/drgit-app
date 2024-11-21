@@ -1,7 +1,7 @@
 import pino, { stdSerializers, stdTimeFunctions } from 'pino';
 import { envs } from '~common/consts';
 
-export const appLogger = pino({
+export const systemLogger = pino({
   level: envs.nodeEnv === 'development' ? 'debug' : 'info',
   serializers: stdSerializers,
   timestamp: stdTimeFunctions.isoTime,

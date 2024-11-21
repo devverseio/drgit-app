@@ -2,10 +2,9 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context, Probot } from 'probot';
 import { CacheKey, Config } from '~common/types';
 import { appConfig, cacheConfig } from '~configs';
-import { InternalError } from '~errors';
+import { SystemError } from '~errors';
 import { UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
-import { appLogger } from '~loggers';
 import {
   AppService,
   CacheService,
@@ -48,7 +47,7 @@ export class AppHandler extends ErrorHandler {
 
       new UserErrorListener().listen();
     } catch (error) {
-      appLogger.error(error);
+      this.handleError(error, undefined, '');
     }
   }
 
@@ -105,7 +104,7 @@ export class AppHandler extends ErrorHandler {
         const contributors = await GitHubService.getContributors(context);
 
         if (contributors.length >= 500) {
-          throw new InternalError(`Unhandled too many contributors in ${context.payload.repository.name}`);
+          throw new SystemError(`Unhandled too many contributors in ${context.payload.repository.name}`);
         }
 
         await this.cacheService.set(contributorsCacheKey, contributors, cacheConfig.ttl);

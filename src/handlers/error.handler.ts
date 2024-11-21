@@ -2,7 +2,7 @@ import { Config } from '~common/types';
 import { BaseError } from '~errors';
 import { UserErrorEvent } from '~events';
 import { isBaseError } from '~helpers';
-import { appLogger } from '~loggers';
+import { systemLogger } from '~loggers';
 
 export class ErrorHandler {
   private triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
@@ -22,10 +22,11 @@ export class ErrorHandler {
     if (isBaseError(error)) {
       if (error.type === 'user') {
         this.triggerErrorNotification(error, config, repositoryUrl);
+
         return;
       }
     }
 
-    appLogger.error(error);
+    systemLogger.error(error);
   }
 }

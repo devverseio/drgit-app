@@ -5,7 +5,7 @@ import Mail from 'nodemailer/lib/mailer';
 import { resolve } from 'path';
 import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
-import { InternalError, SendEmailError } from '~errors';
+import { SystemError } from '~errors';
 
 export class MailService {
   private static instance: MailService;
@@ -76,7 +76,7 @@ export class MailService {
         })
       );
     } catch (error) {
-      throw new InternalError('Failed to set up mail transporter', Severity.ERROR, error);
+      throw new SystemError('Failed to set up mail transporter', Severity.ERROR, error);
     }
   }
 
@@ -96,7 +96,7 @@ export class MailService {
     try {
       await this.transporter.sendMail(mailOptions);
     } catch (error) {
-      throw new SendEmailError('Failed to send email', Severity.ERROR, error);
+      throw new SystemError('Failed to send email', Severity.ERROR, error);
     }
   }
 }

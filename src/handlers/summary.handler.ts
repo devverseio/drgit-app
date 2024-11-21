@@ -6,7 +6,7 @@ import { toneDescription } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
 import { aiConfig } from '~configs';
-import { GenerateReportError } from '~errors';
+import { SystemError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import {
@@ -93,6 +93,7 @@ export class SummaryHandler {
                 });
                 return result.object;
               } catch {
+                // TODO I expect we don't need this line
                 return this.makeSkippedLargeFileContext(file);
               }
             });
@@ -101,7 +102,7 @@ export class SummaryHandler {
 
       return filesContexts;
     } catch (error) {
-      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, error);
+      throw new SystemError('Failed to generate summary', Severity.ERROR, error);
     }
   }
 
@@ -132,6 +133,7 @@ export class SummaryHandler {
 
       return result.text;
     } catch {
+      // TODO I expect we should throw an exception here
       return 'No summary available';
     }
   }

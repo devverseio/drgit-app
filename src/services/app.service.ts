@@ -1,7 +1,7 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Severity } from '~common/enums';
-import { InternalError, OctokitError } from '~errors';
+import { SystemError } from '~errors';
 
 export class AppService {
   private static instance: AppService;
@@ -24,14 +24,14 @@ export class AppService {
 
         this.appData = data;
       } catch (error) {
-        throw new OctokitError('Failed to get authenticated app data', Severity.ERROR, error);
+        throw new SystemError('Failed to get authenticated app data', Severity.ERROR, error);
       }
     }
   }
 
   private ensureInitialized(): void {
     if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
+      throw new SystemError('AppService not initialized. Call init() first.');
     }
   }
 

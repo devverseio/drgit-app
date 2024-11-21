@@ -2,8 +2,8 @@ import Redis from 'ioredis';
 import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
 import { CacheKey } from '~common/types';
-import { InternalError } from '~errors';
-import { appLogger } from '~loggers';
+import { SystemError } from '~errors';
+import { systemLogger } from '~loggers';
 
 export class CacheService<Key extends string = CacheKey> {
   private static instance: CacheService;
@@ -22,9 +22,9 @@ export class CacheService<Key extends string = CacheKey> {
         retryStrategy: (attempts: number): number => Math.min(attempts * 100, 2000) // Exponential backoff
       });
 
-    this.client.on('connect', () => appLogger.info('Redis connection established'));
+    this.client.on('connect', () => systemLogger.info('Redis connection established'));
     this.client.on('error', (error) =>
-      appLogger.error(new InternalError('Redis connection error', Severity.ERROR, error))
+      systemLogger.error(new SystemError('Redis connection error', Severity.ERROR, error))
     );
   }
 
@@ -39,12 +39,12 @@ export class CacheService<Key extends string = CacheKey> {
   async set<Value>(key: Key, value: Value, ttl: number): Promise<Value> {
     try {
       if (ttl <= 0) {
-        throw new InternalError(`TTL must be positive, received: ${ttl}`, Severity.ERROR);
+        throw new SystemError(`TTL must be positive, received: ${ttl}`, Severity.ERROR);
       }
 
       await this.client.set(key, JSON.stringify(value), 'EX', ttl);
     } catch (error) {
-      appLogger.error(new InternalError(`Failed to set cache for key: ${key}`, Severity.ERROR, error));
+      systemLogger.error(new SystemError(`Failed to set cache for key: ${key}`, Severity.ERROR, error));
     }
 
     return value;
@@ -56,7 +56,7 @@ export class CacheService<Key extends string = CacheKey> {
 
       return exists === 1; // Returns 1 if the key exists, otherwise 0
     } catch (error) {
-      appLogger.error(new InternalError(`Failed to check if key exists: ${key}`, Severity.ERROR, error));
+      systemLogger.error(new SystemError(`Failed to check if key exists: ${key}`, Severity.ERROR, error));
 
       return false;
     }
@@ -68,7 +68,7 @@ export class CacheService<Key extends string = CacheKey> {
 
       return value ? JSON.parse(value) : null;
     } catch (error) {
-      appLogger.error(new InternalError(`Failed to get cache for key: ${key}`, Severity.ERROR, error));
+      systemLogger.error(new SystemError(`Failed to get cache for key: ${key}`, Severity.ERROR, error));
 
       return null;
     }
@@ -78,7 +78,7 @@ export class CacheService<Key extends string = CacheKey> {
     try {
       await this.client.del(key);
     } catch (error) {
-      appLogger.error(new InternalError(`Failed to delete cache for key: ${key}`, Severity.ERROR, error));
+      systemLogger.error(new SystemError(`Failed to delete cache for key: ${key}`, Severity.ERROR, error));
     }
   }
 
@@ -86,7 +86,7 @@ export class CacheService<Key extends string = CacheKey> {
     try {
       await this.client.flushdb();
     } catch (error) {
-      appLogger.error(new InternalError('Failed to flush the cache', Severity.ERROR, error));
+      systemLogger.error(new SystemError('Failed to flush the cache', Severity.ERROR, error));
     }
   }
 
@@ -94,7 +94,7 @@ export class CacheService<Key extends string = CacheKey> {
     try {
       await this.client.quit();
     } catch (error) {
-      appLogger.error(new InternalError('Failed to close Redis connection', Severity.ERROR, error));
+      systemLogger.error(new SystemError('Failed to close Redis connection', Severity.ERROR, error));
     }
   }
 }

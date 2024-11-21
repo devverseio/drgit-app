@@ -3,7 +3,7 @@ import { defaultConfig } from '~common/consts';
 import { Severity } from '~common/enums';
 import { CacheKey, Config } from '~common/types';
 import { appConfig, cacheConfig } from '~configs';
-import { InvalidApiKeyError, InvalidConfigError } from '~errors';
+import { UserError } from '~errors';
 import { decodeBase64ToText, merge, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
 import { CacheService } from './cache.service';
@@ -37,7 +37,7 @@ export class ConfigService {
       } = await GitHubService.getGitHubRepoVariable(appConfig.drGitApiKeyName, context);
 
       if (!apiKey) {
-        throw new InvalidApiKeyError('Invalid Dr. Git API key', Severity.ERROR);
+        throw new UserError('Invalid Dr. Git API key', Severity.ERROR);
       }
 
       return apiKey;
@@ -46,7 +46,7 @@ export class ConfigService {
       // Octokit throws RequestError if fails, but we need to check the status only because the error is not an instance of RequestError
       if (error.status) {
         if (error.status === 404) {
-          throw new InvalidApiKeyError('Invalid Dr. Git API key', Severity.ERROR, error);
+          throw new UserError('Invalid Dr. Git API key', Severity.ERROR, error);
         }
       }
 
@@ -70,7 +70,7 @@ export class ConfigService {
           const userConfig = parseYaml(decodeBase64ToText(data.content));
 
           if (!this.isUserConfigValid(userConfig)) {
-            throw new InvalidConfigError('Invalid configuration file');
+            throw new UserError('Invalid configuration file');
           }
 
           return this.cacheService.set(configCacheKey, merge(defaultConfig, userConfig), cacheConfig.ttl);
@@ -88,7 +88,7 @@ export class ConfigService {
           }
         }
 
-        throw new InvalidConfigError('Invalid configuration file', Severity.ERROR, error);
+        throw new UserError('Invalid configuration file', Severity.ERROR, error);
       }
     }
 

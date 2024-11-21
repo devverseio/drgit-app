@@ -4,7 +4,7 @@ import { profileDescription, toneDescription } from '~common/consts';
 import { Severity } from '~common/enums';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
 import { aiConfig } from '~configs';
-import { DiffError, GenerateReportError } from '~errors';
+import { SystemError } from '~errors';
 import { cleanDiffString } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
@@ -86,7 +86,7 @@ export class ReviewHandler {
 
       return diffPositions;
     } catch (error) {
-      throw new DiffError('Error fetching diff positions', Severity.ERROR, error);
+      throw new SystemError('Error fetching diff positions', Severity.ERROR, error);
     }
   }
 
@@ -167,7 +167,7 @@ export class ReviewHandler {
 
         return result.text;
       } catch (error) {
-        throw new GenerateReportError('Error generating review', Severity.ERROR, error);
+        throw new SystemError('Failed to generate review', Severity.ERROR, error);
       }
     });
   }
