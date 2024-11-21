@@ -1,8 +1,7 @@
 import { Config } from '~common/types';
 import { EventErrorPayload, UserErrorEvent } from '~events';
 import { isError } from '~helpers';
-import { systemLogger } from '~loggers';
-import { MailService, RateLimitedQueueService } from '~services';
+import { ErrorService, MailService, RateLimitedQueueService } from '~services';
 
 export class UserErrorListener {
   private readonly event: UserErrorEvent;
@@ -56,7 +55,7 @@ export class UserErrorListener {
 
         await Promise.all(emailTasks);
       } catch (error) {
-        systemLogger.error(error);
+        ErrorService.handleError(error, config, repositoryUrl);
       }
     }
   }

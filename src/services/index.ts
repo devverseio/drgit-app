@@ -1,6 +1,7 @@
 export * from './app.service';
 export * from './cache.service';
 export * from './config.service';
+export * from './error.service';
 export * from './github.service';
 export * from './mail.service';
 export * from './open-ai.service';

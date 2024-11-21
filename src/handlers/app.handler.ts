@@ -9,14 +9,14 @@ import {
   AppService,
   CacheService,
   ConfigService,
+  ErrorService,
   GitHubService,
   MailService,
   OpenAiService,
   RateLimitedQueueService
 } from '~services';
-import { ErrorHandler } from './error.handler';
 
-export class AppHandler extends ErrorHandler {
+export class AppHandler {
   private readonly appService: AppService;
   private readonly configService: ConfigService;
   private readonly openAiService: OpenAiService;
@@ -28,8 +28,6 @@ export class AppHandler extends ErrorHandler {
   private readonly chatHandler: ChatHandler;
 
   constructor() {
-    super();
-
     this.appService = AppService.getInstance();
     this.configService = ConfigService.getInstance();
     this.openAiService = OpenAiService.getInstance();
@@ -47,7 +45,7 @@ export class AppHandler extends ErrorHandler {
 
       new UserErrorListener().listen();
     } catch (error) {
-      this.handleError(error, undefined, '');
+      ErrorService.handleError(error, undefined, '');
     }
   }
 
@@ -63,7 +61,7 @@ export class AppHandler extends ErrorHandler {
       await this.summaryHandler.handle(context, apiKey, config);
       await this.reviewHandler.handle(context, apiKey, config);
     } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+      ErrorService.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
@@ -80,7 +78,7 @@ export class AppHandler extends ErrorHandler {
       await this.appService.init(context);
       await this.chatHandler.handle(context, apiKey, config);
     } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+      ErrorService.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
@@ -122,7 +120,7 @@ export class AppHandler extends ErrorHandler {
         await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
       }
     } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+      ErrorService.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
@@ -143,7 +141,7 @@ export class AppHandler extends ErrorHandler {
 
       config = await this.configService.getConfig(context, apiKey);
     } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+      ErrorService.handleError(error, config, context.payload.repository.html_url);
     }
   }
 

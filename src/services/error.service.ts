@@ -4,8 +4,8 @@ import { UserErrorEvent } from '~events';
 import { isBaseError } from '~helpers';
 import { systemLogger } from '~loggers';
 
-export class ErrorHandler {
-  private triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
+export class ErrorService {
+  private static triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
     const userErrorEvent = UserErrorEvent.getInstance();
 
     userErrorEvent.emitErrorEvent([
@@ -18,7 +18,19 @@ export class ErrorHandler {
     ]);
   }
 
-  protected handleError(error: unknown, config: Config | undefined, repositoryUrl: string): void {
+  static handleError(error: unknown, config: Config | undefined, repositoryUrl: string): void {
+    if (isBaseError(error)) {
+      if (error.type === 'user') {
+        this.triggerErrorNotification(error, config, repositoryUrl);
+
+        return;
+      }
+    }
+
+    systemLogger.error(error);
+  }
+
+  static handleInfo(error: unknown, config: Config | undefined, repositoryUrl: string): void {
     if (isBaseError(error)) {
       if (error.type === 'user') {
         this.triggerErrorNotification(error, config, repositoryUrl);
