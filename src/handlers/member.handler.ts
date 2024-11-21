@@ -10,19 +10,19 @@ export class MemberHandler implements Handler<'member'> {
   constructor(private readonly cacheService: CacheService) {}
 
   async handle(context: Context<'member'>, apiKey: string): Promise<void> {
-    const { action, member } = context.payload;
+    const { action, member, repository } = context.payload;
     const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
 
-    const cachedContributors =
+    let contributors =
       await this.cacheService.get<RestEndpointMethodTypes['repos']['listContributors']['response']['data']>(
         contributorsCacheKey
       );
 
-    if (!cachedContributors) {
-      const contributors = await GitHubService.getContributors(context);
+    if (!contributors) {
+      contributors = await GitHubService.getContributors(context);
 
       if (contributors.length >= 500) {
-        throw new SystemError(`Unhandled too many contributors in ${context.payload.repository.name}`);
+        throw new SystemError(`Unhandled too many contributors in ${repository.name}`);
       }
 
       await this.cacheService.set(contributorsCacheKey, contributors, cacheConfig.ttl);
@@ -30,12 +30,9 @@ export class MemberHandler implements Handler<'member'> {
       return;
     }
 
-    if (action === 'removed') {
-      const filteredCacheContributors = cachedContributors.filter((contributor) => contributor.login !== member.login);
+    const updatedContributors =
+      action === 'removed' ? contributors.filter(({ login }) => login !== member.login) : [...contributors, member];
 
-      await this.cacheService.set(contributorsCacheKey, filteredCacheContributors, cacheConfig.ttl);
-    } else {
-      await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
-    }
+    await this.cacheService.set(contributorsCacheKey, updatedContributors, cacheConfig.ttl);
   }
 }

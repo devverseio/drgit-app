@@ -12,7 +12,9 @@ export class PushHandler implements Handler<'push'> {
   async handle(context: Context<'push'>, apiKey: string): Promise<void> {
     const modifiedFiles = context.payload.commits.flatMap((commit) => commit.modified);
 
-    if (!modifiedFiles.some((modifiedFile) => appConfig.configFileNames.includes(modifiedFile))) {
+    const hasConfigModified = modifiedFiles.some((modifiedFile) => appConfig.configFileNames.includes(modifiedFile));
+
+    if (!hasConfigModified) {
       return;
     }
 
