@@ -29,16 +29,4 @@ export class ErrorService {
 
     systemLogger.error(error);
   }
-
-  static handleInfo(error: unknown, config: Config | undefined, repositoryUrl: string): void {
-    if (isBaseError(error)) {
-      if (error.type === 'user') {
-        this.triggerErrorNotification(error, config, repositoryUrl);
-
-        return;
-      }
-    }
-
-    systemLogger.error(error);
-  }
 }
