@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDescription } from '~common/consts';
+import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
@@ -17,7 +18,7 @@ import { ChatSkipConditions } from '~utils';
 
 type CommentEvent = 'issue_comment' | 'discussion_comment' | 'pull_request_review_comment';
 
-export class ChatHandler {
+export class ChatHandler implements Handler<CommentEvent> {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,

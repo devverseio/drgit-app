@@ -92,7 +92,7 @@ export class ConfigService {
       }
     }
 
-    return this.cacheService.set(configCacheKey, defaultConfig, cacheConfig.ttl); // No config file found
+    return this.cacheService.set(configCacheKey, defaultConfig, cacheConfig.ttl);
   }
 
   isUserConfigValid(userConfig: unknown): userConfig is Config {

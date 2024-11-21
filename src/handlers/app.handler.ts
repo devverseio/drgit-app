@@ -1,8 +1,5 @@
-import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context, Probot } from 'probot';
-import { CacheKey, Config } from '~common/types';
-import { appConfig, cacheConfig } from '~configs';
-import { SystemError } from '~errors';
+import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
 import {
@@ -10,11 +7,14 @@ import {
   CacheService,
   ConfigService,
   ErrorService,
-  GitHubService,
   MailService,
   OpenAiService,
   RateLimitedQueueService
 } from '~services';
+import { MemberHandler } from './member.handler';
+import { PushHandler } from './push.handler';
+
+type Event = 'member' | 'pull_request_review_comment' | 'issue_comment' | 'discussion_comment' | 'pull_request';
 
 export class AppHandler {
   private readonly appService: AppService;
@@ -26,6 +26,8 @@ export class AppHandler {
   private readonly reviewHandler: ReviewHandler;
   private readonly summaryHandler: SummaryHandler;
   private readonly chatHandler: ChatHandler;
+  private readonly memberHandler: MemberHandler;
+  private readonly pushHandler: PushHandler;
 
   constructor() {
     this.appService = AppService.getInstance();
@@ -37,6 +39,8 @@ export class AppHandler {
     this.reviewHandler = new ReviewHandler(this.openAiService, this.queueService, this.cacheService);
     this.summaryHandler = new SummaryHandler(this.openAiService, this.queueService, this.cacheService);
     this.chatHandler = new ChatHandler(this.openAiService, this.appService, this.queueService, this.cacheService);
+    this.memberHandler = new MemberHandler(this.cacheService);
+    this.pushHandler = new PushHandler(this.cacheService, this.configService);
   }
 
   async init(): Promise<void> {
@@ -49,24 +53,9 @@ export class AppHandler {
     }
   }
 
-  private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
-    let config: Config | undefined;
-    let apiKey: string | undefined;
-
-    try {
-      apiKey = await this.configService.getApiKey(context);
-      config = await this.configService.getConfig(context, apiKey);
-
-      await this.appService.init(context);
-      await this.summaryHandler.handle(context, apiKey, config);
-      await this.reviewHandler.handle(context, apiKey, config);
-    } catch (error) {
-      ErrorService.handleError(error, config, context.payload.repository.html_url);
-    }
-  }
-
-  private async handleCommentEvents(
-    context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
+  private async prepareEvents(
+    context: Context<Event>,
+    callback: (apiKey: string, config: Config) => Promise<void>
   ): Promise<void> {
     let config: Config | undefined;
     let apiKey: string | undefined;
@@ -75,74 +64,35 @@ export class AppHandler {
       apiKey = await this.configService.getApiKey(context);
       config = await this.configService.getConfig(context, apiKey);
 
-      await this.appService.init(context);
-      await this.chatHandler.handle(context, apiKey, config);
+      await callback(apiKey, config);
     } catch (error) {
       ErrorService.handleError(error, config, context.payload.repository.html_url);
     }
+  }
+
+  private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
+    await this.prepareEvents(context, async (apiKey, config) => {
+      await this.appService.init(context);
+      await this.summaryHandler.handle(context, apiKey, config);
+      await this.reviewHandler.handle(context, apiKey, config);
+    });
+  }
+
+  private async handleCommentEvents(
+    context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
+  ): Promise<void> {
+    await this.prepareEvents(context, async (apiKey, config) => {
+      await this.appService.init(context);
+      await this.chatHandler.handle(context, apiKey, config);
+    });
   }
 
   private async handleMemberEvents(context: Context<'member.added' | 'member.removed'>): Promise<void> {
-    let config: Config | undefined;
-    let apiKey: string | undefined;
-
-    try {
-      apiKey = await this.configService.getApiKey(context);
-      config = await this.configService.getConfig(context, apiKey);
-
-      const { action, member } = context.payload;
-      const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
-
-      const cachedContributors =
-        await this.cacheService.get<RestEndpointMethodTypes['repos']['listContributors']['response']['data']>(
-          contributorsCacheKey
-        );
-
-      if (!cachedContributors) {
-        const contributors = await GitHubService.getContributors(context);
-
-        if (contributors.length >= 500) {
-          throw new SystemError(`Unhandled too many contributors in ${context.payload.repository.name}`);
-        }
-
-        await this.cacheService.set(contributorsCacheKey, contributors, cacheConfig.ttl);
-
-        return;
-      }
-
-      if (action === 'removed') {
-        const filteredCacheContributors = cachedContributors.filter(
-          (contributor) => contributor.login !== member.login
-        );
-
-        await this.cacheService.set(contributorsCacheKey, filteredCacheContributors, cacheConfig.ttl);
-      } else {
-        await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
-      }
-    } catch (error) {
-      ErrorService.handleError(error, config, context.payload.repository.html_url);
-    }
+    await this.prepareEvents(context, (apiKey) => this.memberHandler.handle(context, apiKey));
   }
 
   private async handlePushEvent(context: Context<'push'>): Promise<void> {
-    const modifiedFiles = context.payload.commits.flatMap((commit) => commit.modified);
-
-    if (!modifiedFiles.some((modifiedFile) => appConfig.configFileNames.includes(modifiedFile))) {
-      return;
-    }
-
-    let config: Config | undefined;
-    let apiKey: string | undefined;
-
-    try {
-      apiKey = await this.configService.getApiKey(context);
-
-      await this.cacheService.delete(`github/${apiKey}:config`);
-
-      config = await this.configService.getConfig(context, apiKey);
-    } catch (error) {
-      ErrorService.handleError(error, config, context.payload.repository.html_url);
-    }
+    await this.prepareEvents(context, (apiKey) => this.pushHandler.handle(context, apiKey));
   }
 
   registerEventHandlers(app: Probot): void {
