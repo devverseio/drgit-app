@@ -1,0 +1,31 @@
+import { Config } from '~common/types';
+import { BaseError } from '~errors';
+import { UserErrorEvent } from '~events';
+import { isBaseError } from '~helpers';
+import { appLogger } from '~loggers';
+
+export class ErrorHandler {
+  private triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
+    const userErrorEvent = UserErrorEvent.getInstance();
+
+    userErrorEvent.emitErrorEvent([
+      {
+        error
+      },
+      config,
+      repositoryUrl
+
+    ]);
+  }
+
+  protected handleError(error: unknown, config: Config | undefined, repositoryUrl: string): void {
+    if (isBaseError(error)) {
+      if (error.type === 'user') {
+        this.triggerErrorNotification(error, config, repositoryUrl);
+        return;
+      }
+    }
+
+    appLogger.error(error);
+  }
+}

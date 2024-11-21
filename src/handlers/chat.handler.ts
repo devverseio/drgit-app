@@ -14,40 +14,33 @@ import {
 } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
-import { BaseHandler } from './base.handler';
 
 type CommentEvent = 'issue_comment' | 'discussion_comment' | 'pull_request_review_comment';
 
-export class ChatHandler extends BaseHandler<CommentEvent> {
+export class ChatHandler {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,
     private readonly queueService: RateLimitedQueueService,
     private readonly cacheService: CacheService
-  ) {
-    super();
-  }
+  ) {}
 
   async handle(context: Context<CommentEvent>, apiKey: string, config: Config): Promise<void> {
-    try {
-      const shouldSkip = await new ChatSkipConditions(
-        context,
-        config,
-        this.appService,
-        this.cacheService,
-        apiKey
-      ).shouldSkip();
+    const shouldSkip = await new ChatSkipConditions(
+      context,
+      config,
+      this.appService,
+      this.cacheService,
+      apiKey
+    ).shouldSkip();
 
-      if (shouldSkip) {
-        return;
-      }
-
-      const replyContent = await this.generateReplyContent(context, apiKey, config);
-
-      await this.createComment(context, replyContent);
-    } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+    if (shouldSkip) {
+      return;
     }
+
+    const replyContent = await this.generateReplyContent(context, apiKey, config);
+
+    await this.createComment(context, replyContent);
   }
 
   private async generateReplyContent(context: Context<CommentEvent>, apiKey: string, config: Config): Promise<string> {

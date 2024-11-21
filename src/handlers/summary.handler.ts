@@ -16,42 +16,35 @@ import {
   summaryUpdatePromptTemplate
 } from '~templates';
 import { SummarySkipConditions } from '~utils';
-import { BaseHandler } from './base.handler';
 
-export class SummaryHandler extends BaseHandler<'pull_request'> {
+export class SummaryHandler {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService,
     private readonly cacheService: CacheService
-  ) {
-    super();
-  }
+  ) {}
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    try {
-      const shouldSkip = await new SummarySkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
+    const shouldSkip = await new SummarySkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
 
-      if (shouldSkip) {
-        return;
-      }
+    if (shouldSkip) {
+      return;
+    }
 
-      const fileContents = await GitHubService.getPullRequestFilesContent(context);
-      const summaryFileContexts = await this.generateFileContexts(apiKey, fileContents);
-      const existingSummaryComment = await this.findExistingSummaryComment(context);
-      const summary = await this.generateSummary(apiKey, config, summaryFileContexts, existingSummaryComment?.body);
+    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const summaryFileContexts = await this.generateFileContexts(apiKey, fileContents);
+    const existingSummaryComment = await this.findExistingSummaryComment(context);
+    const summary = await this.generateSummary(apiKey, config, summaryFileContexts, existingSummaryComment?.body);
 
-      if (existingSummaryComment?.id) {
-        await GitHubService.updateComment(context, existingSummaryComment.id, summary);
-      } else {
-        const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
-          summary,
-          updatedAt: new Date().toUTCString()
-        });
+    if (existingSummaryComment?.id) {
+      await GitHubService.updateComment(context, existingSummaryComment.id, summary);
+    } else {
+      const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
+        summary,
+        updatedAt: new Date().toUTCString()
+      });
 
-        await GitHubService.createComment(context, summaryCommentBody);
-      }
-    } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+      await GitHubService.createComment(context, summaryCommentBody);
     }
   }
 

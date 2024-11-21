@@ -9,48 +9,41 @@ import { cleanDiffString } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
-import { BaseHandler } from './base.handler';
 
-export class ReviewHandler extends BaseHandler<'pull_request'> {
+export class ReviewHandler {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService,
     private readonly cacheService: CacheService
-  ) {
-    super();
-  }
+  ) {}
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    try {
-      const shouldSkip = await new ReviewSkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
+    const shouldSkip = await new ReviewSkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
 
-      if (shouldSkip) {
-        return;
-      }
-
-      const fileContents = await GitHubService.getPullRequestFilesContent(context);
-      const diffPositions = await this.getDiffPositions(context);
-
-      await Promise.all(
-        fileContents.flatMap(async (file) => {
-          const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
-
-          if (combinedDiff) {
-            return Promise.all(
-              combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(apiKey, config, file.content, diff.content);
-
-                return GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition);
-              })
-            );
-          }
-
-          return [];
-        })
-      );
-    } catch (error) {
-      this.handleError(error, config, context.payload.repository.html_url);
+    if (shouldSkip) {
+      return;
     }
+
+    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const diffPositions = await this.getDiffPositions(context);
+
+    await Promise.all(
+      fileContents.flatMap(async (file) => {
+        const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
+
+        if (combinedDiff) {
+          return Promise.all(
+            combinedDiff.map(async (diff) => {
+              const result = await this.generateReport(apiKey, config, file.content, diff.content);
+
+              return GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition);
+            })
+          );
+        }
+
+        return [];
+      })
+    );
   }
 
   private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {

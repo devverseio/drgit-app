@@ -2,10 +2,9 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context, Probot } from 'probot';
 import { CacheKey, Config } from '~common/types';
 import { appConfig, cacheConfig } from '~configs';
-import { BaseError, InternalError } from '~errors';
-import { UserErrorEvent, UserErrorListener } from '~events';
+import { InternalError } from '~errors';
+import { UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
-import { isInvalidApiKeyError } from '~helpers';
 import { appLogger } from '~loggers';
 import {
   AppService,
@@ -16,25 +15,26 @@ import {
   OpenAiService,
   RateLimitedQueueService
 } from '~services';
+import { ErrorHandler } from './error.handler';
 
-export class AppHandler {
+export class AppHandler extends ErrorHandler {
   private readonly appService: AppService;
   private readonly configService: ConfigService;
   private readonly openAiService: OpenAiService;
   private readonly queueService: RateLimitedQueueService;
   private readonly cacheService: CacheService;
-  private readonly userErrorEvent: UserErrorEvent;
 
   private readonly reviewHandler: ReviewHandler;
   private readonly summaryHandler: SummaryHandler;
   private readonly chatHandler: ChatHandler;
 
   constructor() {
+    super();
+
     this.appService = AppService.getInstance();
     this.configService = ConfigService.getInstance();
     this.openAiService = OpenAiService.getInstance();
     this.queueService = RateLimitedQueueService.getInstance();
-    this.userErrorEvent = UserErrorEvent.getInstance();
     this.cacheService = CacheService.getInstance();
 
     this.reviewHandler = new ReviewHandler(this.openAiService, this.queueService, this.cacheService);
@@ -50,17 +50,6 @@ export class AppHandler {
     } catch (error) {
       appLogger.error(error);
     }
-  }
-
-  private triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
-    this.userErrorEvent.emitErrorEvent([
-      {
-        error
-      },
-      config,
-      repositoryUrl
-
-    ]);
   }
 
   private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
@@ -156,14 +145,6 @@ export class AppHandler {
       config = await this.configService.getConfig(context, apiKey);
     } catch (error) {
       this.handleError(error, config, context.payload.repository.html_url);
-    }
-  }
-
-  private handleError(error: unknown, config: Config | undefined, repositoryUrl: string): void {
-    if (isInvalidApiKeyError(error)) {
-      this.triggerErrorNotification(error, config, repositoryUrl);
-    } else {
-      appLogger.error(error);
     }
   }
 
