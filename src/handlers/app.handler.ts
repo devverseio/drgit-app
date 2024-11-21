@@ -43,9 +43,13 @@ export class AppHandler {
   }
 
   async init(): Promise<void> {
-    await MailService.getInstance();
+    try {
+      await MailService.getInstance();
 
-    new UserErrorListener().listen();
+      new UserErrorListener().listen();
+    } catch (error) {
+      appLogger.error(error);
+    }
   }
 
   private triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
@@ -71,9 +75,7 @@ export class AppHandler {
       await this.summaryHandler.handle(context, apiKey, config);
       await this.reviewHandler.handle(context, apiKey, config);
     } catch (error) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      }
+      this.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
@@ -90,9 +92,7 @@ export class AppHandler {
       await this.appService.init(context);
       await this.chatHandler.handle(context, apiKey, config);
     } catch (error) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      }
+      this.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
@@ -134,11 +134,7 @@ export class AppHandler {
         await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
       }
     } catch (error) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      } else {
-        appLogger.error(error);
-      }
+      this.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
@@ -159,11 +155,15 @@ export class AppHandler {
 
       config = await this.configService.getConfig(context, apiKey);
     } catch (error) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      } else {
-        appLogger.error(error);
-      }
+      this.handleError(error, config, context.payload.repository.html_url);
+    }
+  }
+
+  private handleError(error: unknown, config: Config | undefined, repositoryUrl: string): void {
+    if (isInvalidApiKeyError(error)) {
+      this.triggerErrorNotification(error, config, repositoryUrl);
+    } else {
+      appLogger.error(error);
     }
   }
 
