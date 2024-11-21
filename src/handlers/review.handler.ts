@@ -12,10 +12,6 @@ import { ReviewSkipConditions } from '~utils';
 import { BaseHandler } from './base.handler';
 
 export class ReviewHandler extends BaseHandler<'pull_request'> {
-  private context!: Context<'pull_request'>;
-  private config!: Config;
-  private apiKey!: string;
-
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly queueService: RateLimitedQueueService,
@@ -25,24 +21,15 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
   }
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    this.context = context;
-    this.apiKey = apiKey;
-    this.config = config;
-
     try {
-      const shouldSkip = await new ReviewSkipConditions(
-        this.context,
-        this.config,
-        this.cacheService,
-        apiKey
-      ).shouldSkip();
+      const shouldSkip = await new ReviewSkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
 
       if (shouldSkip) {
         return;
       }
 
-      const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
-      const diffPositions = await this.getDiffPositions();
+      const fileContents = await GitHubService.getPullRequestFilesContent(context);
+      const diffPositions = await this.getDiffPositions(context);
 
       await Promise.all(
         fileContents.flatMap(async (file) => {
@@ -51,9 +38,9 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
           if (combinedDiff) {
             return Promise.all(
               combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(file.content, diff.content);
+                const result = await this.generateReport(apiKey, config, file.content, diff.content);
 
-                return GitHubService.createInlineReviewComment(this.context, result, file.name, diff.endDiffPosition);
+                return GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition);
               })
             );
           }
@@ -62,16 +49,16 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
         })
       );
     } catch (error) {
-      this.handleError(error, this.config, this.context.payload.repository.html_url);
+      this.handleError(error, config, context.payload.repository.html_url);
     }
   }
 
-  private async getDiffPositions(): Promise<DiffPosition[]> {
-    const { owner, repo } = this.context.repo();
-    const pullRequestNumber = this.context.payload.pull_request.number;
+  private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
+    const { owner, repo } = context.repo();
+    const pullRequestNumber = context.payload.pull_request.number;
 
     try {
-      const files = await this.context.octokit.pulls.listFiles({
+      const files = await context.octokit.pulls.listFiles({
         owner,
         repo,
         pull_number: pullRequestNumber
@@ -165,21 +152,21 @@ export class ReviewHandler extends BaseHandler<'pull_request'> {
     return result;
   }
 
-  private async generateReport(content: string, diff: string): Promise<string> {
+  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<string> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
     });
     const system = TemplateService.render(reviewSystemTemplate, {
-      tone: toneDescription[this.config.review.tone],
-      language: this.config.language,
-      profile: profileDescription[this.config.review.tools.profile]
+      tone: toneDescription[config.review.tone],
+      language: config.language,
+      profile: profileDescription[config.review.tools.profile]
     });
 
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: this.openAiService.getModel(aiConfig.models.incrementalReview, this.apiKey),
+          model: this.openAiService.getModel(aiConfig.models.incrementalReview, apiKey),
           topP: aiConfig.reviewTopP,
           system,
           prompt
