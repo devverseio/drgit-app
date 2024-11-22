@@ -14,4 +14,4 @@ export const aiConfig = {
     walkthrough: SupportedModel.GPT_4_TURBO,
     diagram: SupportedModel.GPT_4
   }
-};
+} as const;
