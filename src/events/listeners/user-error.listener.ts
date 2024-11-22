@@ -16,19 +16,11 @@ export class UserErrorListener {
     this.event.onErrorEvent(this.handleUserErrorEvent.bind(this));
   }
 
-  private async handleUserErrorEvent([
-    payload,
-    config,
-    repositoryUrl
-  ]: [
-    EventErrorPayload,
-    (
-      | Config
-      | undefined
-    ),
-    string
-
-  ]): Promise<void> {
+  private async handleUserErrorEvent(
+    payload: EventErrorPayload,
+    config: Config | undefined,
+    repositoryUrl: string
+  ): Promise<void> {
     const mailService = await MailService.getInstance();
     const { error } = payload;
 
