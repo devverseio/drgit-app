@@ -2,13 +2,13 @@ import pino, { stdSerializers, stdTimeFunctions } from 'pino';
 import { envs } from '~common/consts';
 
 export const systemLogger = pino({
-  level: envs.nodeEnv === 'development' ? 'debug' : 'info',
+  level: envs.isDevelopment ? 'debug' : 'info',
   serializers: stdSerializers,
   timestamp: stdTimeFunctions.isoTime,
   formatters: {
     log: (object) => ({
       ...object,
-      ...(envs.nodeEnv === 'development' && {
+      ...(envs.isDevelopment && {
         message: `${object.timestamp} [${object.levelName}]: ${object.message}`
       })
     })
@@ -19,7 +19,7 @@ export const systemLogger = pino({
         target: 'pino-pretty',
         options: { colorize: true, translateTime: 'SYS:standard' }
       },
-      ...(envs.nodeEnv !== 'production'
+      ...(envs.isDevelopment
         ? [
             {
               target: 'pino/file',

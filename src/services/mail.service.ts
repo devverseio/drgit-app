@@ -63,7 +63,7 @@ export class MailService {
 
   private async setupTransporter(): Promise<void> {
     try {
-      if (envs.nodeEnv === 'development') {
+      if (envs.isDevelopment) {
         await this.setupDevelopmentTransporter();
       } else {
         await this.setupProductionTransporter();
@@ -90,7 +90,7 @@ export class MailService {
 
   async send(to: string, subject: string, template: TemplateOptions): Promise<void> {
     const from =
-      envs.nodeEnv === 'development' && this.testAccount
+      envs.isDevelopment && this.testAccount
         ? this.testAccount.user // Use Ethereal's "from" email in development
         : envs.mail.username; // Use production email in other environments
 
