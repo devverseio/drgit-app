@@ -37,7 +37,6 @@ export class MemberHandler implements Handler<'member'> {
     await this.cacheService.set(cacheKey, contributors, cacheConfig.ttl);
   }
 
-  // Updates the contributors list based on the action type
   private updateContributorsList(contributors: User[], action: string, member: User): User[] {
     if (action === 'removed') {
       return contributors.filter(({ login }) => login !== member.login);
