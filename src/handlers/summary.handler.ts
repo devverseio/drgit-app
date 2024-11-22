@@ -73,7 +73,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
         fileContents
           .filter((file) => isTextContent(file.content))
           .map(async (file) => {
-            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.models.summary);
+            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model.summary);
 
             if (contentTpm > aiConfig.maxTpm) {
               return this.makeSkippedLargeFileContext(file);
@@ -83,7 +83,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
               try {
                 const result = await generateObject<SummaryFileContext>({
                   topP: aiConfig.summaryTopP,
-                  model: this.openAiService.getModel(aiConfig.models.summary, apiKey),
+                  model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
                   schema: z.object({
@@ -117,7 +117,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: aiConfig.summaryTopP,
-        model: this.openAiService.getModel(aiConfig.models.summary, apiKey),
+        model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
         system: TemplateService.render(summarySystemTemplate, {
           tone: toneDescription[config.summary.tone],
           language: config.language

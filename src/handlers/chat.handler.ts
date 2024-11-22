@@ -56,7 +56,7 @@ export class ChatHandler implements Handler<CommentEvent> {
           language: config.language
         }),
         model: this.openAiService.getModel(
-          isPullRequest(context.payload) ? aiConfig.models.inlineChat : aiConfig.models.chat,
+          isPullRequest(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
           apiKey
         ),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
