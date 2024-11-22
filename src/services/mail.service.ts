@@ -26,39 +26,47 @@ export class MailService {
     return MailService.instance;
   }
 
+  private async setupDevelopmentTransporter(): Promise<void> {
+    // Use Ethereal test account for development
+    const testAccount = await nodemailer.createTestAccount();
+
+    this.testAccount = testAccount;
+
+    this.transporter = nodemailer.createTransport({
+      host: testAccount.smtp.host,
+      port: testAccount.smtp.port,
+      secure: testAccount.smtp.secure,
+      auth: {
+        user: testAccount.user,
+        pass: testAccount.pass
+      }
+    });
+  }
+
+  private async setupProductionTransporter(): Promise<void> {
+    // Use production credentials
+    this.transporter = nodemailer.createTransport({
+      host: envs.mail.smtp.host,
+      port: envs.mail.smtp.port,
+      secure: envs.mail.smtp.secure,
+      auth: {
+        type: 'oauth2',
+        user: envs.mail.username,
+        clientId: envs.mail.clientId,
+        clientSecret: envs.mail.clientSecret,
+        refreshToken: envs.mail.refreshToken,
+        accessToken: envs.mail.accessToken,
+        expires: 3600000 // one hour in milliseconds
+      }
+    });
+  }
+
   private async setupTransporter(): Promise<void> {
     try {
       if (envs.nodeEnv === 'development') {
-        // Use Ethereal test account for development
-        const testAccount = await nodemailer.createTestAccount();
-
-        this.testAccount = testAccount;
-
-        this.transporter = nodemailer.createTransport({
-          host: testAccount.smtp.host,
-          port: testAccount.smtp.port,
-          secure: testAccount.smtp.secure,
-          auth: {
-            user: testAccount.user,
-            pass: testAccount.pass
-          }
-        });
+        await this.setupDevelopmentTransporter();
       } else {
-        // Use production credentials
-        this.transporter = nodemailer.createTransport({
-          host: envs.mail.smtp.host,
-          port: envs.mail.smtp.port,
-          secure: envs.mail.smtp.secure,
-          auth: {
-            type: 'oauth2',
-            user: envs.mail.username,
-            clientId: envs.mail.clientId,
-            clientSecret: envs.mail.clientSecret,
-            refreshToken: envs.mail.refreshToken,
-            accessToken: envs.mail.accessToken,
-            expires: 3600000 // one hour in milliseconds
-          }
-        });
+        await this.setupProductionTransporter();
       }
 
       const viewEngine = createHandlebars({
