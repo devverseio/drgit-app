@@ -14,6 +14,7 @@ import { MemberHandler } from './member.handler';
 import { PushHandler } from './push.handler';
 
 type Event = 'member' | 'pull_request_review_comment' | 'issue_comment' | 'discussion_comment' | 'pull_request';
+type PrepareEventHandlerCallback = (apiKey: string, config: Config) => Promise<void>;
 
 export class AppHandler {
   private readonly appService: AppService;
@@ -46,10 +47,7 @@ export class AppHandler {
     new UserErrorListener().listen();
   }
 
-  private async prepareEventHandler(
-    context: Context<Event>,
-    callback: (apiKey: string, config: Config) => Promise<void>
-  ): Promise<void> {
+  private async prepareEventHandler(context: Context<Event>, callback: PrepareEventHandlerCallback): Promise<void> {
     let config: Config | undefined;
     let apiKey: string | undefined;
 
