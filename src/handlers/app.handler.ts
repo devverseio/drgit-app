@@ -7,7 +7,6 @@ import {
   CacheService,
   ConfigService,
   ErrorService,
-  MailService,
   OpenAiService,
   RateLimitedQueueService
 } from '~services';
@@ -43,14 +42,8 @@ export class AppHandler {
     this.pushHandler = new PushHandler(this.cacheService, this.configService);
   }
 
-  async init(): Promise<void> {
-    try {
-      await MailService.getInstance();
-
-      new UserErrorListener().listen();
-    } catch (error) {
-      ErrorService.handleError(error, undefined, '');
-    }
+  init(): void {
+    new UserErrorListener().listen();
   }
 
   private async prepareEvents(
