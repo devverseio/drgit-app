@@ -9,7 +9,7 @@ export default defineConfig({
     coverage: {
       include: ['src/'],
       exclude: ['src/templates/', 'src/views/', 'src/common/', 'src/events/payloads/', 'types'],
-      reporter: ['html'],
+      reporter: ['html', 'lcov'],
       reportsDirectory: './coverage',
       thresholds: {
         statements: 80,
