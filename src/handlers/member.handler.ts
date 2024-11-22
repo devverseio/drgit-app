@@ -16,17 +16,15 @@ export class MemberHandler implements Handler<'member'> {
     const cachedContributors = await this.cacheService.get<User[]>(contributorsCacheKey);
 
     if (!cachedContributors) {
-      await this.cacheAndHandleContributors(context, contributorsCacheKey);
+      await this.cacheContributors(context, contributorsCacheKey);
 
       return;
     }
 
-    const updatedContributors = this.updateContributorsList(cachedContributors, action, member);
-
-    await this.cacheService.set(contributorsCacheKey, updatedContributors, cacheConfig.ttl);
+    await this.updateContributors(contributorsCacheKey, cachedContributors, action, member);
   }
 
-  private async cacheAndHandleContributors(context: Context<'member'>, cacheKey: CacheKey): Promise<void> {
+  private async cacheContributors(context: Context<'member'>, cacheKey: CacheKey): Promise<void> {
     const contributors = await GitHubService.getContributors(context);
     const { repository } = context.payload;
 
@@ -37,11 +35,15 @@ export class MemberHandler implements Handler<'member'> {
     await this.cacheService.set(cacheKey, contributors, cacheConfig.ttl);
   }
 
-  private updateContributorsList(contributors: User[], action: string, member: User): User[] {
+  private updateContributors(cacheKey: CacheKey, contributors: User[], action: string, member: User): Promise<User[]> {
+    let modifiedContributes: User[] = [];
+
     if (action === 'removed') {
-      return contributors.filter(({ login }) => login !== member.login);
+      modifiedContributes = contributors.filter(({ login }) => login !== member.login);
+    } else {
+      modifiedContributes = [...contributors, member];
     }
 
-    return [...contributors, member];
+    return this.cacheService.set(cacheKey, modifiedContributes, cacheConfig.ttl);
   }
 }
