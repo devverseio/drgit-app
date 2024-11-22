@@ -29,7 +29,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     const diffPositions = await this.getDiffPositions(context);
 
     await Promise.all(
-      fileContents.flatMap(async (file) => {
+      fileContents.flatMap((file) => {
         const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
 
         if (combinedDiff) {
