@@ -1,6 +1,6 @@
 import { Tone } from '~common/enums';
 
-export const toneDescription: Record<Tone, string> = {
+export const toneDetails: Record<Tone, string> = {
   formal: 'structured and professional language, with precise language',
   informal: 'friendly and relaxed language, often with contractions, colloquialisms, or slang',
   casual: 'bit more laid-back than informal language',

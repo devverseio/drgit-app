@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { toneDescription } from '~common/consts';
+import { toneDetails } from '~common/consts';
 import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
@@ -52,7 +52,7 @@ export class ChatHandler implements Handler<CommentEvent> {
       generateText({
         system: TemplateService.render(chatSystemTemplate, {
           context: contextBody,
-          tone: toneDescription[config.chat.tone],
+          tone: toneDetails[config.chat.tone],
           language: config.language
         }),
         model: this.openAiService.getModel(

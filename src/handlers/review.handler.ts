@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { profileDescription, toneDescription } from '~common/consts';
+import { profileDetails, toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
@@ -152,9 +152,9 @@ export class ReviewHandler implements Handler<'pull_request'> {
       diff: cleanDiffString(diff)
     });
     const system = TemplateService.render(reviewSystemTemplate, {
-      tone: toneDescription[config.review.tone],
+      tone: toneDetails[config.review.tone],
       language: config.language,
-      profile: profileDescription[config.review.tools.profile]
+      profile: profileDetails[config.review.tools.profile]
     });
 
     return this.queueService.schedule(async () => {

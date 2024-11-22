@@ -2,7 +2,7 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { toneDescription } from '~common/consts';
+import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
@@ -119,7 +119,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
         topP: aiConfig.summaryTopP,
         model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
         system: TemplateService.render(summarySystemTemplate, {
-          tone: toneDescription[config.summary.tone],
+          tone: toneDetails[config.summary.tone],
           language: config.language
         }),
         prompt: existingSummaryCommentBody
