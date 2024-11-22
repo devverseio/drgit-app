@@ -17,30 +17,52 @@ type Event = 'member' | 'pull_request_review_comment' | 'issue_comment' | 'discu
 type PrepareEventHandlerCallback = (apiKey: string, config: Config) => Promise<void>;
 
 export class AppHandler {
-  private readonly appService: AppService;
-  private readonly configService: ConfigService;
-  private readonly openAiService: OpenAiService;
-  private readonly queueService: RateLimitedQueueService;
-  private readonly cacheService: CacheService;
-
-  private readonly reviewHandler: ReviewHandler;
-  private readonly summaryHandler: SummaryHandler;
-  private readonly chatHandler: ChatHandler;
-  private readonly memberHandler: MemberHandler;
-  private readonly pushHandler: PushHandler;
+  private readonly services: {
+    appService: AppService;
+    configService: ConfigService;
+    openAiService: OpenAiService;
+    queueService: RateLimitedQueueService;
+    cacheService: CacheService;
+  };
+  private readonly handlers: {
+    reviewHandler: ReviewHandler;
+    summaryHandler: SummaryHandler;
+    chatHandler: ChatHandler;
+    memberHandler: MemberHandler;
+    pushHandler: PushHandler;
+  };
 
   constructor() {
-    this.appService = AppService.getInstance();
-    this.configService = ConfigService.getInstance();
-    this.openAiService = OpenAiService.getInstance();
-    this.queueService = RateLimitedQueueService.getInstance();
-    this.cacheService = CacheService.getInstance();
+    // Service initialization
+    this.services = {
+      appService: AppService.getInstance(),
+      configService: ConfigService.getInstance(),
+      openAiService: OpenAiService.getInstance(),
+      queueService: RateLimitedQueueService.getInstance(),
+      cacheService: CacheService.getInstance()
+    };
 
-    this.reviewHandler = new ReviewHandler(this.openAiService, this.queueService, this.cacheService);
-    this.summaryHandler = new SummaryHandler(this.openAiService, this.queueService, this.cacheService);
-    this.chatHandler = new ChatHandler(this.openAiService, this.appService, this.queueService, this.cacheService);
-    this.memberHandler = new MemberHandler(this.cacheService);
-    this.pushHandler = new PushHandler(this.cacheService, this.configService);
+    // Handler initialization
+    this.handlers = {
+      reviewHandler: new ReviewHandler(
+        this.services.openAiService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      summaryHandler: new SummaryHandler(
+        this.services.openAiService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      chatHandler: new ChatHandler(
+        this.services.openAiService,
+        this.services.appService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      memberHandler: new MemberHandler(this.services.cacheService),
+      pushHandler: new PushHandler(this.services.cacheService, this.services.configService)
+    };
   }
 
   init(): void {
@@ -52,20 +74,22 @@ export class AppHandler {
     let apiKey: string | undefined;
 
     try {
-      apiKey = await this.configService.getApiKey(context);
-      config = await this.configService.getConfig(context, apiKey);
+      apiKey = await this.services.configService.getApiKey(context);
+      config = await this.services.configService.getConfig(context, apiKey);
 
       await callback(apiKey, config);
     } catch (error) {
-      ErrorService.handleError(error, config, context.payload.repository.html_url);
+      const repositoryUrl = context.payload.repository.html_url;
+
+      ErrorService.handleError(error, config, repositoryUrl);
     }
   }
 
   private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
     await this.prepareEventHandler(context, async (apiKey, config) => {
-      await this.appService.init(context);
-      await this.summaryHandler.handle(context, apiKey, config);
-      await this.reviewHandler.handle(context, apiKey, config);
+      await this.services.appService.init(context);
+      await this.handlers.summaryHandler.handle(context, apiKey, config);
+      await this.handlers.reviewHandler.handle(context, apiKey, config);
     });
   }
 
@@ -73,17 +97,17 @@ export class AppHandler {
     context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
   ): Promise<void> {
     await this.prepareEventHandler(context, async (apiKey, config) => {
-      await this.appService.init(context);
-      await this.chatHandler.handle(context, apiKey, config);
+      await this.services.appService.init(context);
+      await this.handlers.chatHandler.handle(context, apiKey, config);
     });
   }
 
   private async handleMemberEvents(context: Context<'member.added' | 'member.removed'>): Promise<void> {
-    await this.prepareEventHandler(context, (apiKey) => this.memberHandler.handle(context, apiKey));
+    await this.prepareEventHandler(context, (apiKey) => this.handlers.memberHandler.handle(context, apiKey));
   }
 
   private async handlePushEvent(context: Context<'push'>): Promise<void> {
-    await this.prepareEventHandler(context, (apiKey) => this.pushHandler.handle(context, apiKey));
+    await this.prepareEventHandler(context, (apiKey) => this.handlers.pushHandler.handle(context, apiKey));
   }
 
   registerEventHandlers(app: Probot): void {
