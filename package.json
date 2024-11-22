@@ -47,7 +47,7 @@
   "module": "dist/main.js",
   "types": "dist/main.d.ts",
   "scripts": {
-    "build": "rollup -c",
+    "build": "rollup -c --no-sourcemap",
     "ci": "act push --action-offline-mode --container-architecture linux/amd64 -P ubuntu-latest=node:latest",
     "coverage": "vitest run --coverage",
     "dev": "sh -c 'source .env && concurrently --names \"BUILD,PROBOT,SMEE\" \"bun watch\" \"bun start\" \"smee -u $WEBHOOK_PROXY_URL\"'",
