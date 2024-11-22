@@ -2,6 +2,8 @@ import pQueue, { Options, QueueAddOptions } from 'p-queue';
 import PriorityQueue from 'p-queue/dist/priority-queue';
 import pRetry, { Options as pRetryOption } from 'p-retry';
 
+type TaskFunction<T> = () => Promise<T>;
+
 export class QueueService {
   private static instance: QueueService;
   private queue: pQueue;
@@ -22,7 +24,7 @@ export class QueueService {
     return QueueService.instance;
   }
 
-  public schedule<T>(task: () => Promise<T>): Promise<T> {
+  public schedule<T>(task: TaskFunction<T>): Promise<T> {
     return this.queue.add(() => pRetry(task, this.defaultRetryOptions)) as Promise<T>;
   }
 }

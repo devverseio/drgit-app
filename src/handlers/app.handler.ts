@@ -62,7 +62,7 @@ export class AppHandler {
     new UserErrorListener().listen();
   }
 
-  private async wrapEventHandler(context: Context<Event>, callback: PrepareEventHandlerCallback): Promise<void> {
+  private async safeEventHandler(context: Context<Event>, callback: PrepareEventHandlerCallback): Promise<void> {
     let config: Config | undefined;
     let apiKey: string | undefined;
 
@@ -79,7 +79,7 @@ export class AppHandler {
   }
 
   private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
-    await this.wrapEventHandler(context, async (apiKey, config) => {
+    await this.safeEventHandler(context, async (apiKey, config) => {
       await this.services.appService.init(context);
       await this.handlers.summaryHandler.handle(context, apiKey, config);
       await this.handlers.reviewHandler.handle(context, apiKey, config);
@@ -89,18 +89,18 @@ export class AppHandler {
   private async handleCommentEvents(
     context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
   ): Promise<void> {
-    await this.wrapEventHandler(context, async (apiKey, config) => {
+    await this.safeEventHandler(context, async (apiKey, config) => {
       await this.services.appService.init(context);
       await this.handlers.chatHandler.handle(context, apiKey, config);
     });
   }
 
   private async handleMemberEvents(context: Context<'member.added' | 'member.removed'>): Promise<void> {
-    await this.wrapEventHandler(context, (apiKey) => this.handlers.memberHandler.handle(context, apiKey));
+    await this.safeEventHandler(context, (apiKey) => this.handlers.memberHandler.handle(context, apiKey));
   }
 
   private async handlePushEvent(context: Context<'push'>): Promise<void> {
-    await this.wrapEventHandler(context, (apiKey) => this.handlers.pushHandler.handle(context, apiKey));
+    await this.safeEventHandler(context, (apiKey) => this.handlers.pushHandler.handle(context, apiKey));
   }
 
   registerEventHandlers(app: Probot): void {
