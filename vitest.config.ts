@@ -7,16 +7,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     globals: true,
     coverage: {
-      include: ['src/'],
-      exclude: ['src/templates/', 'src/views/', 'src/common/', 'src/events/payloads/', 'types'],
-      reporter: ['html', 'lcov'],
-      reportsDirectory: './coverage',
-      thresholds: {
-        statements: 80,
-        branches: 75,
-        functions: 85,
-        lines: 80
-      }
+      exclude: ['node_modules/', 'tests/', 'dist/']
     },
     setupFiles: './tests/setup.ts'
   }

@@ -2,10 +2,8 @@ import pQueue, { Options, QueueAddOptions } from 'p-queue';
 import PriorityQueue from 'p-queue/dist/priority-queue';
 import pRetry, { Options as pRetryOption } from 'p-retry';
 
-type TaskFunction<T> = () => Promise<T>;
-
-export class QueueService {
-  private static instance: QueueService;
+export class RateLimitedQueueService {
+  private static instance: RateLimitedQueueService;
   private queue: pQueue;
   private defaultRetryOptions: pRetryOption;
 
@@ -17,14 +15,14 @@ export class QueueService {
   public static getInstance(
     queueOptions: Options<PriorityQueue, QueueAddOptions> = { concurrency: 5, interval: 3000 },
     retryOptions: pRetryOption = { minTimeout: 1000, maxTimeout: 5000, retries: 3, factor: 2 }
-  ): QueueService {
-    if (!QueueService.instance) {
-      QueueService.instance = new QueueService(queueOptions, retryOptions);
+  ): RateLimitedQueueService {
+    if (!RateLimitedQueueService.instance) {
+      RateLimitedQueueService.instance = new RateLimitedQueueService(queueOptions, retryOptions);
     }
-    return QueueService.instance;
+    return RateLimitedQueueService.instance;
   }
 
-  public schedule<T>(task: TaskFunction<T>): Promise<T> {
+  public schedule<T>(task: () => Promise<T>): Promise<T> {
     return this.queue.add(() => pRetry(task, this.defaultRetryOptions)) as Promise<T>;
   }
 }

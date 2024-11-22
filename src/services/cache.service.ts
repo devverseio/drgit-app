@@ -2,14 +2,9 @@ import Redis from 'ioredis';
 import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
 import { CacheKey } from '~common/types';
-import { SystemError } from '~errors';
-import { systemLogger } from '~loggers';
-
-type WrapErrorCallback<T> = () => Promise<T>;
-
-enum RedisCommandResult {
-  OK = 'OK'
-}
+import { InternalError } from '~errors';
+import { isError } from '~helpers';
+import { appLogger } from '~loggers';
 
 export class CacheService<Key extends string = CacheKey> {
   private static instance: CacheService;
@@ -25,18 +20,12 @@ export class CacheService<Key extends string = CacheKey> {
         db: envs.redis.db,
         maxRetriesPerRequest: 10,
         connectTimeout: 10000, // 10 seconds
-        retryStrategy: (attempts: number): number => {
-          const delay = Math.min(attempts * 100, 2000);
-
-          systemLogger.warn(`Redis reconnect attempt #${attempts}, retrying in ${delay}ms`);
-
-          return delay;
-        }
+        retryStrategy: (attempts: number): number => Math.min(attempts * 100, 2000) // Exponential backoff
       });
 
-    this.client.on('connect', () => systemLogger.info('Redis connection established'));
+    this.client.on('connect', () => appLogger.info('Redis connection established'));
     this.client.on('error', (error) =>
-      systemLogger.error(new SystemError('Redis connection error', Severity.ERROR, error))
+      appLogger.error(new InternalError('Redis connection error', Severity.ERROR, error))
     );
   }
 
@@ -48,66 +37,75 @@ export class CacheService<Key extends string = CacheKey> {
     return CacheService.instance;
   }
 
-  private async wrapError<T>(operation: string, key: Key | undefined, callback: WrapErrorCallback<T>): Promise<T> {
+  async set<Value>(key: Key, value: Value, ttl: number): Promise<void> {
     try {
-      return await callback();
-    } catch (error) {
-      const context = key ? ` for key: ${key}` : '';
-      const message = `Failed to ${operation}${context}`;
+      if (ttl <= 0) {
+        throw new InternalError(`TTL must be positive, received: ${ttl}`, Severity.ERROR);
+      }
 
-      systemLogger.error(new SystemError(message, Severity.ERROR, error));
-
-      throw new SystemError(message, Severity.ERROR, error);
-    }
-  }
-
-  async set<Value>(key: Key, value: Value, ttl: number): Promise<Value> {
-    if (ttl <= 0) {
-      throw new SystemError(`Invalid TTL: ${ttl}. Must be a positive number.`, Severity.ERROR);
-    }
-
-    return this.wrapError('set cache', key, async () => {
       await this.client.set(key, JSON.stringify(value), 'EX', ttl);
-
-      return value;
-    });
+    } catch (error: unknown) {
+      appLogger.error(
+        new InternalError(`Failed to set cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
+      );
+    }
   }
 
   async exists(key: Key): Promise<boolean> {
-    const result = await this.wrapError('check existence', key, () => this.client.exists(key));
+    try {
+      const exists = await this.client.exists(key);
 
-    return result === 1; // Returns 1 if the key exists, otherwise 0
+      return exists === 1; // Returns 1 if the key exists, otherwise 0
+    } catch (error: unknown) {
+      appLogger.error(
+        new InternalError(`Failed to check if key exists: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
+      );
+
+      return false;
+    }
   }
 
   async get<Value>(key: Key): Promise<Value | null> {
-    return this.wrapError('get cache', key, async () => {
+    try {
       const value = await this.client.get(key);
 
-      return value ? (JSON.parse(value) as Value) : null;
-    });
+      return value ? JSON.parse(value) : null;
+    } catch (error: unknown) {
+      appLogger.error(
+        new InternalError(`Failed to get cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
+      );
+
+      return null;
+    }
   }
 
-  async delete(key: Key): Promise<boolean> {
-    return this.wrapError('delete cache', key, async () => {
-      const result = await this.client.del(key);
-
-      return result === 1; // Returns 1 if the key exists, otherwise 0
-    });
+  async delete(key: Key): Promise<void> {
+    try {
+      await this.client.del(key);
+    } catch (error: unknown) {
+      appLogger.error(
+        new InternalError(`Failed to delete cache for key: ${key}`, Severity.ERROR, isError(error) ? error : undefined)
+      );
+    }
   }
 
-  async flush(): Promise<boolean> {
-    return this.wrapError('flush cache', undefined, async () => {
-      const result = await this.client.flushdb();
-
-      return result === RedisCommandResult.OK;
-    });
+  async flush(): Promise<void> {
+    try {
+      await this.client.flushdb();
+    } catch (error: unknown) {
+      appLogger.error(
+        new InternalError('Failed to flush the cache', Severity.ERROR, isError(error) ? error : undefined)
+      );
+    }
   }
 
-  async close(): Promise<boolean> {
-    return this.wrapError('close connection', undefined, async () => {
-      const result = await this.client.quit();
-
-      return result === RedisCommandResult.OK;
-    });
+  async close(): Promise<void> {
+    try {
+      await this.client.quit();
+    } catch (error: unknown) {
+      appLogger.error(
+        new InternalError('Failed to close Redis connection', Severity.ERROR, isError(error) ? error : undefined)
+      );
+    }
   }
 }

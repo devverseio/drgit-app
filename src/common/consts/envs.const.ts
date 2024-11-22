@@ -1,9 +1,7 @@
 export const envs = {
   openAiKey: process.env.OPEN_AI_KEY,
   hashKey: process.env.HASH_KEY,
-  env: process.env.NODE_ENV,
-  isProduction: process.env.NODE_ENV === 'production',
-  isDevelopment: process.env.NODE_ENV === 'development',
+  nodeEnv: process.env.NODE_ENV,
   probot: {
     port: Number(process.env.PORT),
     webhookPath: process.env.WEBHOOK_PROXY_URL,

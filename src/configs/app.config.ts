@@ -1,4 +1,5 @@
 export const appConfig = {
   drGitApiKeyName: 'DR_GIT_API_KEY',
-  configFileNames: ['.drgit.yml', '.drgit.yaml']
+  // TODO Support `.drgit.yaml` too
+  configFileName: '.drgit.yml'
 };

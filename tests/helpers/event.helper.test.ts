@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Context } from 'probot';
 import { describe, expect, it } from 'vitest';
 import { isDiscussion, isPullRequest } from '../../src/helpers';

@@ -7,7 +7,7 @@ export class BaseError extends Error {
   readonly type: 'user' | 'system';
   readonly severity: Severity;
 
-  constructor(message: string, type: 'user' | 'system', severity: Severity = Severity.ERROR, cause?: unknown) {
+  constructor(message: string, type: 'user' | 'system', severity: Severity = Severity.ERROR, cause?: Error) {
     super(message);
 
     this.name = this.constructor.name;

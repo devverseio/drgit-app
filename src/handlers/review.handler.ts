@@ -1,58 +1,77 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { profileDetails, toneDetails } from '~common/consts';
+import { profileDescription, toneDescription } from '~common/consts';
 import { Severity } from '~common/enums';
-import { Handler } from '~common/interfaces';
 import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
 import { aiConfig } from '~configs';
-import { SystemError } from '~errors';
-import { cleanDiffString } from '~helpers';
-import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { DiffError, GenerateReportError } from '~errors';
+import { cleanDiffString, isError } from '~helpers';
+import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
+import { BaseHandler } from './base.handler';
 
-export class ReviewHandler implements Handler<'pull_request'> {
+export class ReviewHandler extends BaseHandler<'pull_request'> {
+  private context!: Context<'pull_request'>;
+  private config!: Config;
+  private apiKey!: string;
+
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly queueService: QueueService,
+    private readonly queueService: RateLimitedQueueService,
     private readonly cacheService: CacheService
-  ) {}
-
-  async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    const shouldSkip = await new ReviewSkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
-
-    if (shouldSkip) {
-      return;
-    }
-
-    const fileContents = await GitHubService.getPullRequestFilesContent(context);
-    const diffPositions = await this.getDiffPositions(context);
-
-    await Promise.all(
-      fileContents.flatMap((file) => {
-        const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
-
-        if (combinedDiff) {
-          return Promise.all(
-            combinedDiff.map(async (diff) => {
-              const result = await this.generateReport(apiKey, config, file.content, diff.content);
-
-              return GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition);
-            })
-          );
-        }
-
-        return [];
-      })
-    );
+  ) {
+    super();
   }
 
-  private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
-    const { owner, repo } = context.repo();
-    const pullRequestNumber = context.payload.pull_request.number;
+  async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
+    this.context = context;
+    this.apiKey = apiKey;
+    this.config = config;
 
     try {
-      const files = await context.octokit.pulls.listFiles({
+      const shouldSkip = await new ReviewSkipConditions(
+        this.context,
+        this.config,
+        this.cacheService,
+        apiKey
+      ).shouldSkip();
+
+      if (shouldSkip) {
+        return;
+      }
+
+      const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
+      const diffPositions = await this.getDiffPositions();
+
+      await Promise.all(
+        fileContents.flatMap(async (file) => {
+          const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
+
+          if (combinedDiff) {
+            return Promise.all(
+              combinedDiff.map(async (diff) => {
+                const result = await this.generateReport(file.content, diff.content);
+
+                return GitHubService.createInlineReviewComment(this.context, result, file.name, diff.endDiffPosition);
+              })
+            );
+          }
+
+          return [];
+        })
+      );
+    } catch (error: unknown) {
+      this.handleError(error, this.config, this.context.payload.repository.html_url);
+    }
+  }
+
+  private async getDiffPositions(): Promise<DiffPosition[]> {
+    const { owner, repo } = this.context.repo();
+    const pullRequestNumber = this.context.payload.pull_request.number;
+
+    try {
+      const files = await this.context.octokit.pulls.listFiles({
         owner,
         repo,
         pull_number: pullRequestNumber
@@ -86,8 +105,8 @@ export class ReviewHandler implements Handler<'pull_request'> {
         .filter(Boolean);
 
       return diffPositions;
-    } catch (error) {
-      throw new SystemError('Error fetching diff positions', Severity.ERROR, error);
+    } catch (error: unknown) {
+      throw new DiffError('Error fetching diff positions', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 
@@ -146,29 +165,29 @@ export class ReviewHandler implements Handler<'pull_request'> {
     return result;
   }
 
-  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<string> {
+  private async generateReport(content: string, diff: string): Promise<string> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
     });
     const system = TemplateService.render(reviewSystemTemplate, {
-      tone: toneDetails[config.review.tone],
-      language: config.language,
-      profile: profileDetails[config.review.tools.profile]
+      tone: toneDescription[this.config.review.tone],
+      language: this.config.language,
+      profile: profileDescription[this.config.review.tools.profile]
     });
 
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: this.openAiService.getModel(aiConfig.model.incrementalReview, apiKey),
+          model: this.openAiService.getModel(aiConfig.models.incrementalReview, this.apiKey),
           topP: aiConfig.reviewTopP,
           system,
           prompt
         });
 
         return result.text;
-      } catch (error) {
-        throw new SystemError('Failed to generate review', Severity.ERROR, error);
+      } catch (error: unknown) {
+        throw new GenerateReportError('Error generating review', Severity.ERROR, isError(error) ? error : undefined);
       }
     });
   }

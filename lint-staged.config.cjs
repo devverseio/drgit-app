@@ -4,5 +4,5 @@ module.exports = {
     'prettier --check'
   ],
   '*.{md}': ['prettier --check'],
-  '*.{hbs,handlebars}': ['ember-template-lint']
+  '*.{hbs}': ['ember-template-lint']
 };

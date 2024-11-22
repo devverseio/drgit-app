@@ -1,56 +1,79 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { toneDetails } from '~common/consts';
-import { Handler } from '~common/interfaces';
+import { toneDescription } from '~common/consts';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
-import { AppService, CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import {
+  AppService,
+  CacheService,
+  GitHubService,
+  OpenAiService,
+  RateLimitedQueueService,
+  TemplateService
+} from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
+import { BaseHandler } from './base.handler';
 
-type CommentEvent = 'issue_comment' | 'discussion_comment' | 'pull_request_review_comment';
+export class ChatHandler extends BaseHandler<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'> {
+  private context!: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
+  private config!: Config;
+  private apiKey!: string;
 
-export class ChatHandler implements Handler<CommentEvent> {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,
-    private readonly queueService: QueueService,
+    private readonly queueService: RateLimitedQueueService,
     private readonly cacheService: CacheService
-  ) {}
-
-  async handle(context: Context<CommentEvent>, apiKey: string, config: Config): Promise<void> {
-    const shouldSkip = await new ChatSkipConditions(
-      context,
-      config,
-      this.appService,
-      this.cacheService,
-      apiKey
-    ).shouldSkip();
-
-    if (shouldSkip) {
-      return;
-    }
-
-    const replyContent = await this.generateReplyContent(context, apiKey, config);
-
-    await this.createComment(context, replyContent);
+  ) {
+    super();
   }
 
-  private async generateReplyContent(context: Context<CommentEvent>, apiKey: string, config: Config): Promise<string> {
-    const { comment } = context.payload;
-    const contextBody = await this.getContextBody(context);
+  async handle(
+    context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
+    apiKey: string,
+    config: Config
+  ): Promise<void> {
+    this.context = context;
+    this.apiKey = apiKey;
+    this.config = config;
+
+    try {
+      const shouldSkip = await new ChatSkipConditions(
+        this.context,
+        this.config,
+        this.appService,
+        this.cacheService,
+        apiKey
+      ).shouldSkip();
+
+      if (shouldSkip) {
+        return;
+      }
+
+      const replyContent = await this.generateReplyContent();
+
+      await this.createComment(replyContent);
+    } catch (error: unknown) {
+      this.handleError(error, this.config, this.context.payload.repository.html_url);
+    }
+  }
+
+  private async generateReplyContent(): Promise<string> {
+    const { comment } = this.context.payload;
+    const contextBody = await this.getContextBody();
 
     const replyMessage = await this.queueService.schedule(() =>
       generateText({
         system: TemplateService.render(chatSystemTemplate, {
           context: contextBody,
-          tone: toneDetails[config.chat.tone],
-          language: config.language
+          tone: toneDescription[this.config.chat.tone],
+          language: this.config.language
         }),
         model: this.openAiService.getModel(
-          isPullRequest(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
-          apiKey
+          isPullRequest(this.context.payload) ? aiConfig.models.inlineChat : aiConfig.models.chat,
+          this.apiKey
         ),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
       })
@@ -59,26 +82,29 @@ export class ChatHandler implements Handler<CommentEvent> {
     return replyMessage.text;
   }
 
-  private async createComment(context: Context<CommentEvent>, replyContent: string): Promise<void> {
+  private async createComment(replyContent: string): Promise<void> {
     const renderedContent = TemplateService.render(chatCommentTemplate, { response: replyContent });
 
-    if (isDiscussion(context.payload)) {
-      await GitHubService.createDiscussionComment(context, renderedContent);
-    } else if (isPullRequest(context.payload)) {
-      await GitHubService.createPullRequestReviewComment(context, renderedContent);
+    if (isDiscussion(this.context.payload)) {
+      await GitHubService.createDiscussionComment(this.context, renderedContent);
+    } else if (isPullRequest(this.context.payload)) {
+      await GitHubService.createPullRequestReviewComment(this.context, renderedContent);
     } else {
-      await GitHubService.createIssueComment(context, renderedContent);
+      await GitHubService.createIssueComment(this.context, renderedContent);
     }
   }
 
-  private async getContextBody(context: Context<CommentEvent>): Promise<string> {
-    if (isPullRequest(context.payload) && context.payload.comment.in_reply_to_id) {
-      const reviewComment = await GitHubService.getReviewComment(context, context.payload.comment.in_reply_to_id);
+  private async getContextBody(): Promise<string> {
+    if (isPullRequest(this.context.payload) && this.context.payload.comment.in_reply_to_id) {
+      const reviewComment = await GitHubService.getReviewComment(
+        this.context,
+        this.context.payload.comment.in_reply_to_id
+      );
 
       return reviewComment.data.body;
     }
 
     // TODO Provide a proper context of previous discussions
-    return context.payload.comment.body;
+    return this.context.payload.comment.body;
   }
 }

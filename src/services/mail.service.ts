@@ -5,7 +5,8 @@ import Mail from 'nodemailer/lib/mailer';
 import { resolve } from 'path';
 import { envs } from '~common/consts';
 import { Severity } from '~common/enums';
-import { SystemError } from '~errors';
+import { InternalError, SendEmailError } from '~errors';
+import { isError } from '~helpers';
 
 export class MailService {
   private static instance: MailService;
@@ -26,47 +27,39 @@ export class MailService {
     return MailService.instance;
   }
 
-  private async setupDevelopmentTransporter(): Promise<void> {
-    // Use Ethereal test account for development
-    const testAccount = await nodemailer.createTestAccount();
-
-    this.testAccount = testAccount;
-
-    this.transporter = nodemailer.createTransport({
-      host: testAccount.smtp.host,
-      port: testAccount.smtp.port,
-      secure: testAccount.smtp.secure,
-      auth: {
-        user: testAccount.user,
-        pass: testAccount.pass
-      }
-    });
-  }
-
-  private async setupProductionTransporter(): Promise<void> {
-    // Use production credentials
-    this.transporter = nodemailer.createTransport({
-      host: envs.mail.smtp.host,
-      port: envs.mail.smtp.port,
-      secure: envs.mail.smtp.secure,
-      auth: {
-        type: 'oauth2',
-        user: envs.mail.username,
-        clientId: envs.mail.clientId,
-        clientSecret: envs.mail.clientSecret,
-        refreshToken: envs.mail.refreshToken,
-        accessToken: envs.mail.accessToken,
-        expires: 3600000 // one hour in milliseconds
-      }
-    });
-  }
-
   private async setupTransporter(): Promise<void> {
     try {
-      if (envs.isDevelopment) {
-        await this.setupDevelopmentTransporter();
+      if (envs.nodeEnv === 'development') {
+        // Use Ethereal test account for development
+        const testAccount = await nodemailer.createTestAccount();
+
+        this.testAccount = testAccount;
+
+        this.transporter = nodemailer.createTransport({
+          host: testAccount.smtp.host,
+          port: testAccount.smtp.port,
+          secure: testAccount.smtp.secure,
+          auth: {
+            user: testAccount.user,
+            pass: testAccount.pass
+          }
+        });
       } else {
-        await this.setupProductionTransporter();
+        // Use production credentials
+        this.transporter = nodemailer.createTransport({
+          host: envs.mail.smtp.host,
+          port: envs.mail.smtp.port,
+          secure: envs.mail.smtp.secure,
+          auth: {
+            type: 'oauth2',
+            user: envs.mail.username,
+            clientId: envs.mail.clientId,
+            clientSecret: envs.mail.clientSecret,
+            refreshToken: envs.mail.refreshToken,
+            accessToken: envs.mail.accessToken,
+            expires: 3600000 // one hour in milliseconds
+          }
+        });
       }
 
       const viewEngine = createHandlebars({
@@ -83,14 +76,14 @@ export class MailService {
           viewPath: resolve(import.meta.dirname, 'views')
         })
       );
-    } catch (error) {
-      throw new SystemError('Failed to set up mail transporter', Severity.ERROR, error);
+    } catch (error: unknown) {
+      throw new InternalError('Failed to set up mail transporter', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 
   async send(to: string, subject: string, template: TemplateOptions): Promise<void> {
     const from =
-      envs.isDevelopment && this.testAccount
+      envs.nodeEnv === 'development' && this.testAccount
         ? this.testAccount.user // Use Ethereal's "from" email in development
         : envs.mail.username; // Use production email in other environments
 
@@ -103,8 +96,8 @@ export class MailService {
 
     try {
       await this.transporter.sendMail(mailOptions);
-    } catch (error) {
-      throw new SystemError('Failed to send email', Severity.ERROR, error);
+    } catch (error: unknown) {
+      throw new SendEmailError('Failed to send email', Severity.ERROR, isError(error) ? error : undefined);
     }
   }
 }
