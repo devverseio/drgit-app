@@ -1,7 +1,9 @@
 import { Context, Probot } from 'probot';
+import { envs } from '~common/consts';
 import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
+import { systemLogger } from '~loggers';
 import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
 import { MemberHandler } from './member.handler';
 import { PushHandler } from './push.handler';
@@ -58,8 +60,14 @@ export class AppHandler {
     };
   }
 
-  init(): void {
+  async init(): Promise<void> {
     new UserErrorListener().listen();
+
+    if (envs.isDevelopment) {
+      await this.services.cacheService.flush();
+
+      systemLogger.info('Cache has been flushed');
+    }
   }
 
   private async safeEventHandler(context: Context<Event>, callback: PrepareEventHandlerCallback): Promise<void> {
