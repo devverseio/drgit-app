@@ -10,9 +10,9 @@ export class PushHandler implements Handler<'push'> {
   ) {}
 
   async handle(context: Context<'push'>, apiKey: string): Promise<void> {
-    const modifiedFiles = context.payload.commits.flatMap((commit) => commit.modified);
-
-    const hasConfigModified = modifiedFiles.some((modifiedFile) => appConfig.configFileNames.includes(modifiedFile));
+    const { commits } = context.payload;
+    const modifiedFiles = new Set(commits.flatMap((commit) => commit.modified));
+    const hasConfigModified = appConfig.configFileNames.some((configFile) => modifiedFiles.has(configFile));
 
     if (!hasConfigModified) {
       return;
