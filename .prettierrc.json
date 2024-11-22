@@ -2,7 +2,7 @@
   "bracketSameLine": true,
   "overrides": [
     {
-      "files": "*.hbs",
+      "files": ["*.hbs", "*.handlebars"],
       "options": {
         "singleQuote": false
       }

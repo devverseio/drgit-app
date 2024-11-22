@@ -2,13 +2,14 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { toneDescription } from '~common/consts';
+import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
+import { Handler } from '~common/interfaces';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
 import { aiConfig } from '~configs';
-import { GenerateReportError } from '~errors';
-import { calculateContentTokens, isError, isTextContent } from '~helpers';
-import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { SystemError } from '~errors';
+import { calculateContentTokens, isTextContent } from '~helpers';
+import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import {
   summaryCommentTemplate,
   summaryCreatePromptTemplate,
@@ -16,65 +17,45 @@ import {
   summaryUpdatePromptTemplate
 } from '~templates';
 import { SummarySkipConditions } from '~utils';
-import { BaseHandler } from './base.handler';
 
-export class SummaryHandler extends BaseHandler<'pull_request'> {
-  private context!: Context<'pull_request'>;
-  private config!: Config;
-  private apiKey!: string;
-
+export class SummaryHandler implements Handler<'pull_request'> {
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly queueService: RateLimitedQueueService,
+    private readonly queueService: QueueService,
     private readonly cacheService: CacheService
-  ) {
-    super();
-  }
+  ) {}
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    this.context = context;
-    this.apiKey = apiKey;
-    this.config = config;
+    const shouldSkip = await new SummarySkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
 
-    try {
-      const shouldSkip = await new SummarySkipConditions(
-        this.context,
-        this.config,
-        this.cacheService,
-        apiKey
-      ).shouldSkip();
+    if (shouldSkip) {
+      return;
+    }
 
-      if (shouldSkip) {
-        return;
-      }
+    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const summaryFileContexts = await this.generateFileContexts(apiKey, fileContents);
+    const existingSummaryComment = await this.findExistingSummaryComment(context);
+    const summary = await this.generateSummary(apiKey, config, summaryFileContexts, existingSummaryComment?.body);
 
-      const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
-      const summaryFileContexts = await this.generateFileContexts(fileContents);
-      const existingSummaryComment = await this.findExistingSummaryComment();
-      const summary = await this.generateSummary(summaryFileContexts, existingSummaryComment?.body);
+    if (existingSummaryComment?.id) {
+      await GitHubService.updateComment(context, existingSummaryComment.id, summary);
+    } else {
+      const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
+        summary,
+        updatedAt: new Date().toUTCString()
+      });
 
-      if (existingSummaryComment?.id) {
-        await GitHubService.updateComment(context, existingSummaryComment.id, summary);
-      } else {
-        const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
-          summary,
-          updatedAt: new Date().toUTCString()
-        });
-
-        await GitHubService.createComment(context, summaryCommentBody);
-      }
-    } catch (error: unknown) {
-      this.handleError(error, this.config, this.context.payload.repository.html_url);
+      await GitHubService.createComment(context, summaryCommentBody);
     }
   }
 
-  private async findExistingSummaryComment(): Promise<
-    RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined
-  > {
+  private async findExistingSummaryComment(
+    context: Context<'pull_request'>
+  ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined> {
     const {
       octokit,
       payload: { repository, pull_request }
-    } = this.context;
+    } = context;
 
     const { data: comments } = await octokit.issues.listComments({
       owner: repository.owner.login,
@@ -86,13 +67,13 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
     return comments.find((comment) => comment.body?.includes('## Summary by Dr. Git'));
   }
 
-  private async generateFileContexts(fileContents: FileContent[]): Promise<SummaryFileContext[]> {
+  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<SummaryFileContext[]> {
     try {
       const filesContexts = Promise.all(
         fileContents
           .filter((file) => isTextContent(file.content))
           .map(async (file) => {
-            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.models.summary);
+            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model.summary);
 
             if (contentTpm > aiConfig.maxTpm) {
               return this.makeSkippedLargeFileContext(file);
@@ -102,7 +83,7 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
               try {
                 const result = await generateObject<SummaryFileContext>({
                   topP: aiConfig.summaryTopP,
-                  model: this.openAiService.getModel(aiConfig.models.summary, this.apiKey),
+                  model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
                   schema: z.object({
@@ -113,6 +94,7 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
                 });
                 return result.object;
               } catch {
+                // TODO I expect we don't need this line
                 return this.makeSkippedLargeFileContext(file);
               }
             });
@@ -120,12 +102,14 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
       );
 
       return filesContexts;
-    } catch (error: unknown) {
-      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new SystemError('Failed to generate summary', Severity.ERROR, error);
     }
   }
 
   private async generateSummary(
+    apiKey: string,
+    config: Config,
     summaryContexts: SummaryFileContext[],
     existingSummaryCommentBody: string | undefined
   ): Promise<string> {
@@ -133,10 +117,10 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await generateText({
         topP: aiConfig.summaryTopP,
-        model: this.openAiService.getModel(aiConfig.models.summary, this.apiKey),
+        model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
         system: TemplateService.render(summarySystemTemplate, {
-          tone: toneDescription[this.config.summary.tone],
-          language: this.config.language
+          tone: toneDetails[config.summary.tone],
+          language: config.language
         }),
         prompt: existingSummaryCommentBody
           ? TemplateService.render(summaryUpdatePromptTemplate, {
@@ -150,6 +134,7 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
 
       return result.text;
     } catch {
+      // TODO I expect we should throw an exception here
       return 'No summary available';
     }
   }

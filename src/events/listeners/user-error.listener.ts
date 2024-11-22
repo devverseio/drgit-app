@@ -1,15 +1,14 @@
 import { Config } from '~common/types';
 import { EventErrorPayload, UserErrorEvent } from '~events';
 import { isError } from '~helpers';
-import { appLogger } from '~loggers';
-import { MailService, RateLimitedQueueService } from '~services';
+import { ErrorService, MailService, QueueService } from '~services';
 
 export class UserErrorListener {
   private readonly event: UserErrorEvent;
-  private readonly queue: RateLimitedQueueService;
+  private readonly queue: QueueService;
 
   constructor() {
-    this.queue = RateLimitedQueueService.getInstance();
+    this.queue = QueueService.getInstance();
     this.event = UserErrorEvent.getInstance();
   }
 
@@ -17,19 +16,11 @@ export class UserErrorListener {
     this.event.onErrorEvent(this.handleUserErrorEvent.bind(this));
   }
 
-  private async handleUserErrorEvent([
-    payload,
-    config,
-    repositoryUrl
-  ]: [
-    EventErrorPayload,
-    (
-      | Config
-      | undefined
-    ),
-    string
-
-  ]): Promise<void> {
+  private async handleUserErrorEvent(
+    payload: EventErrorPayload,
+    config: Config | undefined,
+    repositoryUrl: string
+  ): Promise<void> {
     const mailService = await MailService.getInstance();
     const { error } = payload;
 
@@ -55,8 +46,8 @@ export class UserErrorListener {
         );
 
         await Promise.all(emailTasks);
-      } catch (error: unknown) {
-        appLogger.error(error);
+      } catch (error) {
+        ErrorService.handleError(error, config, repositoryUrl);
       }
     }
   }

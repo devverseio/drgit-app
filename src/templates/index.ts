@@ -1,7 +1,4 @@
-export { default as apiKeyMissingCommentTemplate } from './comments/api-key-missing.comment.template.md';
 export { default as chatCommentTemplate } from './comments/chat.comment.template.md';
-export { default as errorOccurredCommentTemplate } from './comments/error-occurred.comment.template.md';
-export { default as richErrorOccurredCommentTemplate } from './comments/rich-error-occurred.comment.template.md';
 export { default as summaryCommentTemplate } from './comments/summary.comment.template.md';
 export { default as chatPromptTemplate } from './prompts/chat.prompt.template.md';
 export { default as reviewPromptTemplate } from './prompts/review.prompt.template.md';

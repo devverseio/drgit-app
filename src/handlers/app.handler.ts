@@ -1,148 +1,106 @@
-import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context, Probot } from 'probot';
-import { CacheKey, Config } from '~common/types';
-import { cacheConfig } from '~configs';
-import { BaseError, InternalError } from '~errors';
-import { UserErrorEvent, UserErrorListener } from '~events';
+import { Config } from '~common/types';
+import { UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
-import { isInvalidApiKeyError } from '~helpers';
-import { appLogger } from '~loggers';
-import {
-  AppService,
-  CacheService,
-  ConfigService,
-  GitHubService,
-  MailService,
-  OpenAiService,
-  RateLimitedQueueService
-} from '~services';
+import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
+import { MemberHandler } from './member.handler';
+import { PushHandler } from './push.handler';
+
+type Event = 'member' | 'pull_request_review_comment' | 'issue_comment' | 'discussion_comment' | 'pull_request';
+type PrepareEventHandlerCallback = (apiKey: string, config: Config) => Promise<void>;
 
 export class AppHandler {
-  private readonly appService: AppService;
-  private readonly configService: ConfigService;
-  private readonly openAiService: OpenAiService;
-  private readonly queueService: RateLimitedQueueService;
-  private readonly cacheService: CacheService;
-  private readonly userErrorEvent: UserErrorEvent;
-
-  private readonly reviewHandler: ReviewHandler;
-  private readonly summaryHandler: SummaryHandler;
-  private readonly chatHandler: ChatHandler;
+  private readonly services: {
+    appService: AppService;
+    configService: ConfigService;
+    openAiService: OpenAiService;
+    queueService: QueueService;
+    cacheService: CacheService;
+  };
+  private readonly handlers: {
+    reviewHandler: ReviewHandler;
+    summaryHandler: SummaryHandler;
+    chatHandler: ChatHandler;
+    memberHandler: MemberHandler;
+    pushHandler: PushHandler;
+  };
 
   constructor() {
-    this.appService = AppService.getInstance();
-    this.configService = ConfigService.getInstance();
-    this.openAiService = OpenAiService.getInstance();
-    this.queueService = RateLimitedQueueService.getInstance();
-    this.userErrorEvent = UserErrorEvent.getInstance();
-    this.cacheService = CacheService.getInstance();
+    // Service initialization
+    this.services = {
+      appService: AppService.getInstance(),
+      configService: ConfigService.getInstance(),
+      openAiService: OpenAiService.getInstance(),
+      queueService: QueueService.getInstance(),
+      cacheService: CacheService.getInstance()
+    };
 
-    this.reviewHandler = new ReviewHandler(this.openAiService, this.queueService, this.cacheService);
-    this.summaryHandler = new SummaryHandler(this.openAiService, this.queueService, this.cacheService);
-    this.chatHandler = new ChatHandler(this.openAiService, this.appService, this.queueService, this.cacheService);
+    // Handler initialization
+    this.handlers = {
+      reviewHandler: new ReviewHandler(
+        this.services.openAiService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      summaryHandler: new SummaryHandler(
+        this.services.openAiService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      chatHandler: new ChatHandler(
+        this.services.openAiService,
+        this.services.appService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      memberHandler: new MemberHandler(this.services.cacheService),
+      pushHandler: new PushHandler(this.services.cacheService, this.services.configService)
+    };
   }
 
-  async init(): Promise<void> {
-    await MailService.getInstance();
-
+  init(): void {
     new UserErrorListener().listen();
   }
 
-  private triggerErrorNotification(error: BaseError, config: Config | undefined, repositoryUrl: string): void {
-    this.userErrorEvent.emitErrorEvent([
-      {
-        error
-      },
-      config,
-      repositoryUrl
-
-    ]);
-  }
-
-  private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
+  private async safeEventHandler(context: Context<Event>, callback: PrepareEventHandlerCallback): Promise<void> {
     let config: Config | undefined;
     let apiKey: string | undefined;
 
     try {
-      [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
+      apiKey = await this.services.configService.getApiKey(context);
+      config = await this.services.configService.getConfig(context, apiKey);
 
-      await this.appService.init(context);
-      await this.summaryHandler.handle(context, apiKey, config);
-      await this.reviewHandler.handle(context, apiKey, config);
-    } catch (error: unknown) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      }
+      await callback(apiKey, config);
+    } catch (error) {
+      const repositoryUrl = context.payload.repository.html_url;
+
+      ErrorService.handleError(error, config, repositoryUrl);
     }
+  }
+
+  private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
+    await this.safeEventHandler(context, async (apiKey, config) => {
+      await this.services.appService.init(context);
+      await this.handlers.summaryHandler.handle(context, apiKey, config);
+      await this.handlers.reviewHandler.handle(context, apiKey, config);
+    });
   }
 
   private async handleCommentEvents(
     context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
   ): Promise<void> {
-    let config: Config | undefined;
-    let apiKey: string | undefined;
-
-    try {
-      [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
-
-      await this.appService.init(context);
-      await this.chatHandler.handle(context, apiKey, config);
-    } catch (error: unknown) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      }
-    }
+    await this.safeEventHandler(context, async (apiKey, config) => {
+      await this.services.appService.init(context);
+      await this.handlers.chatHandler.handle(context, apiKey, config);
+    });
   }
 
   private async handleMemberEvents(context: Context<'member.added' | 'member.removed'>): Promise<void> {
-    let config: Config | undefined;
-    let apiKey: string | undefined;
+    await this.safeEventHandler(context, (apiKey) => this.handlers.memberHandler.handle(context, apiKey));
+  }
 
-    try {
-      [apiKey, config] = await Promise.all([
-        this.configService.getApiKey(context),
-        this.configService.getConfig(context)]);
-
-      const { action, member } = context.payload;
-      const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
-
-      const cachedContributors =
-        await this.cacheService.get<RestEndpointMethodTypes['repos']['listContributors']['response']['data']>(
-          contributorsCacheKey
-        );
-
-      if (!cachedContributors) {
-        const contributors = await GitHubService.getContributors(context);
-
-        if (contributors.length >= 500) {
-          throw new InternalError(`Unhandled too many contributors in ${context.payload.repository.name}`);
-        }
-
-        await this.cacheService.set(contributorsCacheKey, contributors, cacheConfig.ttl);
-
-        return;
-      }
-
-      if (action === 'removed') {
-        const filteredCacheContributors = cachedContributors.filter(
-          (contributor) => contributor.login !== member.login
-        );
-
-        await this.cacheService.set(contributorsCacheKey, filteredCacheContributors, cacheConfig.ttl);
-      } else {
-        await this.cacheService.set(contributorsCacheKey, [...cachedContributors, member], cacheConfig.ttl);
-      }
-    } catch (error: unknown) {
-      if (isInvalidApiKeyError(error)) {
-        this.triggerErrorNotification(error, config, context.payload.repository.html_url);
-      } else {
-        appLogger.error(error);
-      }
-    }
+  private async handlePushEvent(context: Context<'push'>): Promise<void> {
+    await this.safeEventHandler(context, (apiKey) => this.handlers.pushHandler.handle(context, apiKey));
   }
 
   registerEventHandlers(app: Probot): void {
@@ -173,5 +131,7 @@ export class AppHandler {
       ],
       this.handleMemberEvents.bind(this)
     );
+
+    app.on('push', this.handlePushEvent.bind(this));
   }
 }

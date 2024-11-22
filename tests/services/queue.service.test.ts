@@ -1,13 +1,13 @@
 import * as pRetry from 'p-retry';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RateLimitedQueueService } from '../../src/services';
+import { QueueService } from '../../src/services';
 
 vi.mock('p-retry', () => ({
   default: vi.fn((task, options) => {
     const attemptTask = async (attempt: number): Promise<unknown> => {
       try {
         return await task();
-      } catch (error: unknown) {
+      } catch (error) {
         if (attempt < (options?.retries || 0)) {
           return attemptTask(attempt + 1);
         }
@@ -26,12 +26,12 @@ vi.mock('p-queue', () => {
   return { default: vi.fn().mockImplementation(() => ({ add })) };
 });
 
-describe('RateLimitedQueue', () => {
-  let rateLimitedQueue: RateLimitedQueueService;
+describe('Queue', () => {
+  let queue: QueueService;
 
   beforeEach(() => {
     // Initialize with default pQueueOptions
-    rateLimitedQueue = RateLimitedQueueService.getInstance({ concurrency: 5, interval: 3000 });
+    queue = QueueService.getInstance({ concurrency: 5, interval: 3000 });
   });
 
   afterEach(() => {
@@ -41,7 +41,7 @@ describe('RateLimitedQueue', () => {
   it('should add a task to the queue and execute it', async () => {
     const task = vi.fn().mockResolvedValue('success');
 
-    await rateLimitedQueue.schedule(task);
+    await queue.schedule(task);
 
     expect(task).toHaveBeenCalled();
     expect(task).toHaveReturnedWith(Promise.resolve('success'));
@@ -50,7 +50,7 @@ describe('RateLimitedQueue', () => {
   it('should respect the retry count and retry on failure', async () => {
     const task = vi.fn().mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce('success');
 
-    await rateLimitedQueue.schedule(task);
+    await queue.schedule(task);
 
     expect(task).toHaveBeenCalledTimes(2); // First attempt fails, second attempt succeeds
     expect(task).toHaveReturnedWith(Promise.resolve('success'));
@@ -61,7 +61,7 @@ describe('RateLimitedQueue', () => {
 
     const promises: Promise<unknown>[] = [];
     for (let i = 0; i < 5; i++) {
-      promises.push(rateLimitedQueue.schedule(task));
+      promises.push(queue.schedule(task));
     }
 
     await Promise.all(promises);
@@ -72,7 +72,7 @@ describe('RateLimitedQueue', () => {
   it('should honor the retry options if provided', async () => {
     const task = vi.fn().mockRejectedValueOnce(new Error('Failed'));
 
-    await rateLimitedQueue.schedule(task);
+    await queue.schedule(task);
 
     expect(pRetry.default).toHaveBeenCalledWith(
       task,
@@ -91,7 +91,7 @@ describe('RateLimitedQueue', () => {
       .mockRejectedValueOnce(new Error('Failed'))
       .mockResolvedValue('success');
 
-    const result = await rateLimitedQueue.schedule(task);
+    const result = await queue.schedule(task);
 
     expect(task).toHaveBeenCalledTimes(3);
     expect(result).toBe('success');
@@ -100,7 +100,7 @@ describe('RateLimitedQueue', () => {
   it('should throw an error if the task fails after maximum retries', async () => {
     const task = vi.fn().mockRejectedValue(new Error('Failed'));
 
-    await expect(rateLimitedQueue.schedule(task)).rejects.toThrowError('Failed');
+    await expect(queue.schedule(task)).rejects.toThrowError('Failed');
 
     expect(task).toHaveBeenCalledTimes(4); // Should retry 3 times, then fail
   });
@@ -109,7 +109,7 @@ describe('RateLimitedQueue', () => {
     const task = vi.fn().mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce('success');
     const customRetryOptions = { minTimeout: 1000, maxTimeout: 5000, factor: 2, retries: 3 };
 
-    await rateLimitedQueue.schedule(task);
+    await queue.schedule(task);
 
     expect(pRetry.default).toHaveBeenCalledWith(
       task,
@@ -121,7 +121,7 @@ describe('RateLimitedQueue', () => {
       })
     );
 
-    await rateLimitedQueue.schedule(task);
+    await queue.schedule(task);
 
     expect(pRetry.default).toHaveBeenCalledWith(task, expect.objectContaining(customRetryOptions));
   });
