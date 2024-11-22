@@ -5,5 +5,5 @@ export * from './error.service';
 export * from './github.service';
 export * from './mail.service';
 export * from './open-ai.service';
-export * from './rate-limited-queue.service';
+export * from './queue.service';
 export * from './template.service';

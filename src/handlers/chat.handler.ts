@@ -5,14 +5,7 @@ import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
 import { isDiscussion, isPullRequest } from '~helpers';
-import {
-  AppService,
-  CacheService,
-  GitHubService,
-  OpenAiService,
-  RateLimitedQueueService,
-  TemplateService
-} from '~services';
+import { AppService, CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
 
@@ -22,7 +15,7 @@ export class ChatHandler implements Handler<CommentEvent> {
   constructor(
     private readonly openAiService: OpenAiService,
     private readonly appService: AppService,
-    private readonly queueService: RateLimitedQueueService,
+    private readonly queueService: QueueService,
     private readonly cacheService: CacheService
   ) {}
 

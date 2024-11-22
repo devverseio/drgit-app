@@ -1,14 +1,14 @@
 import { Config } from '~common/types';
 import { EventErrorPayload, UserErrorEvent } from '~events';
 import { isError } from '~helpers';
-import { ErrorService, MailService, RateLimitedQueueService } from '~services';
+import { ErrorService, MailService, QueueService } from '~services';
 
 export class UserErrorListener {
   private readonly event: UserErrorEvent;
-  private readonly queue: RateLimitedQueueService;
+  private readonly queue: QueueService;
 
   constructor() {
-    this.queue = RateLimitedQueueService.getInstance();
+    this.queue = QueueService.getInstance();
     this.event = UserErrorEvent.getInstance();
   }
 

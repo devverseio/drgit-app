@@ -2,14 +2,7 @@ import { Context, Probot } from 'probot';
 import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
 import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
-import {
-  AppService,
-  CacheService,
-  ConfigService,
-  ErrorService,
-  OpenAiService,
-  RateLimitedQueueService
-} from '~services';
+import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
 import { MemberHandler } from './member.handler';
 import { PushHandler } from './push.handler';
 
@@ -21,7 +14,7 @@ export class AppHandler {
     appService: AppService;
     configService: ConfigService;
     openAiService: OpenAiService;
-    queueService: RateLimitedQueueService;
+    queueService: QueueService;
     cacheService: CacheService;
   };
   private readonly handlers: {
@@ -38,7 +31,7 @@ export class AppHandler {
       appService: AppService.getInstance(),
       configService: ConfigService.getInstance(),
       openAiService: OpenAiService.getInstance(),
-      queueService: RateLimitedQueueService.getInstance(),
+      queueService: QueueService.getInstance(),
       cacheService: CacheService.getInstance()
     };
 

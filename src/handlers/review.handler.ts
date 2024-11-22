@@ -7,14 +7,14 @@ import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types
 import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
 import { cleanDiffString } from '~helpers';
-import { CacheService, GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
 
 export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly queueService: RateLimitedQueueService,
+    private readonly queueService: QueueService,
     private readonly cacheService: CacheService
   ) {}
 
