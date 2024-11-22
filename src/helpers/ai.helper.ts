@@ -3,8 +3,8 @@ import { Severity } from '~common/enums';
 import { FileContent } from '~common/types';
 import { SystemError } from '~errors';
 
-export const calculateTokens = (fileContents: FileContent[], modelName: TiktokenModel): number => {
-  const encoding = encodeForModel(modelName);
+export const calculateTokens = (fileContents: FileContent[], model: TiktokenModel): number => {
+  const encoding = encodeForModel(model);
 
   try {
     const tokens = fileContents.reduce<number>((acc, file) => encoding.encode(file.content).length + acc, 0);
@@ -18,8 +18,8 @@ export const calculateTokens = (fileContents: FileContent[], modelName: Tiktoken
   }
 };
 
-export const calculateContentTokens = (content: string, modelName: TiktokenModel): number => {
-  const encoding = encodeForModel(modelName);
+export const calculateContentTokens = (content: string, model: TiktokenModel): number => {
+  const encoding = encodeForModel(model);
 
   try {
     const tokens = encoding.encode(content);
