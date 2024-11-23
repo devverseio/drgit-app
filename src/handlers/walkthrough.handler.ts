@@ -38,7 +38,16 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     const walkthrough = await this.generateWalkthrough(apiKey, config, fileContexts, existingComment?.body);
 
     if (existingComment?.id) {
-      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, walkthrough));
+      await this.queueService.schedule(() =>
+        GitHubService.updateComment(
+          context,
+          existingComment.id,
+          TemplateService.render(walkthroughCommentTemplate, {
+            walkthrough,
+            commentType: appConfig.metadata.walkthrough
+          })
+        )
+      );
     } else {
       const commentBody = TemplateService.render(walkthroughCommentTemplate, {
         walkthrough,
