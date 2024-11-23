@@ -1,3 +1,4 @@
+<!--summary|diagram|walkthrough-->
 ## Summary by Dr. Git
 
 {{summary}}

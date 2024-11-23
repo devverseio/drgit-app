@@ -69,7 +69,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
         page
       });
 
-      const summaryComment = comments.find((comment) => comment.body?.includes('## Summary by Dr. Git'));
+      const summaryComment = comments.find((comment) => comment.body?.includes('<!--summary|diagram|walkthrough-->'));
 
       if (summaryComment) {
         return summaryComment;
