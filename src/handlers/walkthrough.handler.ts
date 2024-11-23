@@ -35,7 +35,12 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
     const fileContexts = await this.generateFileContexts(apiKey, fileContents);
     const existingComment = await this.findExistingComment(context);
-    const walkthrough = await this.generateWalkthrough(apiKey, config, fileContexts, existingComment?.body);
+    const walkthrough = await this.generateWalkthrough(
+      apiKey,
+      config,
+      fileContexts,
+      existingComment?.body?.split('<!-- heading title walkthrough -->')[1] // FIX: This is a temporary fix
+    );
 
     if (existingComment?.id) {
       await this.queueService.schedule(() =>
