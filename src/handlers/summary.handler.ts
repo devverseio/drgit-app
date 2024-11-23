@@ -53,18 +53,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
   private async findExistingComment(
     context: Context<'pull_request'>
   ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined> {
-    const {
-      octokit,
-      payload: { repository, pull_request }
-    } = context;
-
-    const comments = await this.queueService.schedule(() =>
-      octokit.paginate(octokit.issues.listComments, {
-        owner: repository.owner.login,
-        repo: repository.name,
-        issue_number: pull_request.number
-      })
-    );
+    const comments = await this.queueService.schedule(() => GitHubService.paginateListComments(context));
 
     return comments.find((comment) => comment.body?.includes(appConfig.metadata.summary));
   }

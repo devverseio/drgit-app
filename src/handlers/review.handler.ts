@@ -50,17 +50,8 @@ export class ReviewHandler implements Handler<'pull_request'> {
   }
 
   private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
-    const { owner, repo } = context.repo();
-    const pullRequestNumber = context.payload.pull_request.number;
-
     try {
-      const files = await this.queueService.schedule(() =>
-        context.octokit.pulls.listFiles({
-          owner,
-          repo,
-          pull_number: pullRequestNumber
-        })
-      );
+      const files = await this.queueService.schedule(() => GitHubService.listFiles(context));
 
       const diffPositions = files.data
         .flatMap((file) => {

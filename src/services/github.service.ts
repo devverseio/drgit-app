@@ -42,6 +42,38 @@ export class GitHubService {
     );
   }
 
+  static listFiles(
+    context: Context<'pull_request'>
+  ): Promise<RestEndpointMethodTypes['pulls']['listFiles']['response']> {
+    const { owner, name } = context.payload.repository;
+    const pullRequestNumber = context.payload.pull_request.number;
+
+    return context.octokit.pulls.listFiles({
+      owner: owner.login,
+      repo: name,
+      pull_number: pullRequestNumber
+    });
+  }
+
+  static getAuthenticated(context: Context): Promise<RestEndpointMethodTypes['apps']['getAuthenticated']['response']> {
+    return context.octokit.apps.getAuthenticated();
+  }
+
+  static paginateListComments(
+    context: Context<'pull_request'>
+  ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data']> {
+    const {
+      octokit,
+      payload: { repository, pull_request }
+    } = context;
+
+    return octokit.paginate(octokit.issues.listComments, {
+      owner: repository.owner.login,
+      repo: repository.name,
+      issue_number: pull_request.number
+    });
+  }
+
   static async getContributors(
     context: Context<'pull_request'>
   ): Promise<RestEndpointMethodTypes['repos']['listContributors']['response']['data']> {
