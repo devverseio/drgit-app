@@ -6,7 +6,7 @@ import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
-import { aiConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
@@ -42,6 +42,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
     } else {
       const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
         summary,
+        commentType: appConfig.summaryCommentType,
         updatedAt: new Date().toUTCString()
       });
 
@@ -57,14 +58,13 @@ export class SummaryHandler implements Handler<'pull_request'> {
       payload: { repository, pull_request }
     } = context;
 
-    const { data: comments } = await octokit.issues.listComments({
+    const comments = await octokit.paginate(octokit.issues.listComments, {
       owner: repository.owner.login,
       repo: repository.name,
       issue_number: pull_request.number
     });
 
-    // FIX This should be handled automatically or use a better way to detect
-    return comments.find((comment) => comment.body?.includes('## Summary by Dr. Git'));
+    return comments.find((comment) => comment.body?.includes(appConfig.summaryCommentType));
   }
 
   private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<SummaryFileContext[]> {
