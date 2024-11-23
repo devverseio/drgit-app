@@ -75,14 +75,14 @@ export class GitHubService {
   }
 
   static async getContributors(
-    context: Context<'pull_request'>
+    context: Context
   ): Promise<RestEndpointMethodTypes['repos']['listContributors']['response']['data']> {
-    const { owner, name } = context.payload.repository;
+    const { owner, repo } = context.repo();
 
     return this.safeRequest(context, 'get contributors', async () => {
       const { data } = await context.octokit.rest.repos.listContributors({
-        owner: owner.login,
-        repo: name
+        owner,
+        repo
       });
 
       return data;
