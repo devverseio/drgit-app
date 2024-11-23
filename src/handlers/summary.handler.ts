@@ -57,32 +57,13 @@ export class SummaryHandler implements Handler<'pull_request'> {
       payload: { repository, pull_request }
     } = context;
 
-    let page = 1;
-    const perPage = 100;
+    const comments = await octokit.paginate(octokit.issues.listComments, {
+      owner: repository.owner.login,
+      repo: repository.name,
+      issue_number: pull_request.number
+    });
 
-    while (true) {
-      const { data: comments } = await octokit.issues.listComments({
-        owner: repository.owner.login,
-        repo: repository.name,
-        issue_number: pull_request.number,
-        per_page: perPage,
-        page
-      });
-
-      const summaryComment = comments.find((comment) => comment.body?.includes('<!--summary|diagram|walkthrough-->'));
-
-      if (summaryComment) {
-        return summaryComment;
-      }
-
-      if (comments.length < perPage) {
-        break;
-      }
-
-      page += 1;
-    }
-
-    return undefined;
+    return comments.find((comment) => comment.body?.includes('<!--summary|diagram|walkthrough-->'));
   }
 
   private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<SummaryFileContext[]> {
