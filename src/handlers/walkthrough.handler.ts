@@ -85,7 +85,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
                     topP: aiConfig.topP.walkthrough,
                     model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
                     system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
-                    prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
+                    prompt: `create a proper and clean context using these:\nFilename: ${file.name}\nPath: ${file.path}\nContent: ${file.content}`,
                     schema: z.object({
                       name: z.string().describe('The name of the file'),
                       path: z.string().describe('The path of the file'),

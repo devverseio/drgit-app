@@ -40,6 +40,7 @@ export class DiagramHandler implements Handler<'pull_request'> {
         )
       );
     } else {
+      console.log('Creating new comment', diagram);
       const commentBody = TemplateService.render(diagramCommentTemplate, {
         diagram,
         commentType: appConfig.metadata.diagram
