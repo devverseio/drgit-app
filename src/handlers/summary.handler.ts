@@ -42,6 +42,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
     } else {
       const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
         summary,
+        commentType: appConfig.summaryCommentType,
         updatedAt: new Date().toUTCString()
       });
 
@@ -63,7 +64,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
       issue_number: pull_request.number
     });
 
-    return comments.find((comment) => comment.body?.includes(appConfig.summaryBoxName));
+    return comments.find((comment) => comment.body?.includes(appConfig.summaryCommentType));
   }
 
   private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<SummaryFileContext[]> {

@@ -1,4 +1,4 @@
-<!-- Dr. Git, Type:Summary -->
+{{commentType}}
 ## Summary by Dr. Git
 
 {{summary}}
