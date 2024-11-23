@@ -161,7 +161,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
       try {
         const result = await generateText({
           model: this.openAiService.getModel(aiConfig.model.incrementalReview, apiKey),
-          topP: aiConfig.reviewTopP,
+          topP: aiConfig.topP.review,
           system,
           prompt
         });

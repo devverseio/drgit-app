@@ -2,9 +2,11 @@ export { default as chatCommentTemplate } from './comments/chat.comment.template
 export { default as diagramCommentTemplate } from './comments/diagram.comment.template.md';
 export { default as summaryCommentTemplate } from './comments/summary.comment.template.md';
 export { default as chatPromptTemplate } from './prompts/chat.prompt.template.md';
+export { default as diagramPromptTemplate } from './prompts/diagram.prompt.template.md';
 export { default as reviewPromptTemplate } from './prompts/review.prompt.template.md';
 export { default as summaryCreatePromptTemplate } from './prompts/summary-create.prompt.template.md';
 export { default as summaryUpdatePromptTemplate } from './prompts/summary-update.prompt.template.md';
 export { default as chatSystemTemplate } from './systems/chat.system.template.md';
+export { default as diagramSystemTemplate } from './systems/diagram.system.template.md';
 export { default as reviewSystemTemplate } from './systems/review.system.template.md';
 export { default as summarySystemTemplate } from './systems/summary.system.template.md';

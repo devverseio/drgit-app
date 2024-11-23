@@ -50,7 +50,11 @@ export class AppHandler {
         this.services.queueService,
         this.services.cacheService
       ),
-      diagramHandler: new DiagramHandler(this.services.openAiService, this.services.cacheService),
+      diagramHandler: new DiagramHandler(
+        this.services.openAiService,
+        this.services.cacheService,
+        this.services.queueService
+      ),
       chatHandler: new ChatHandler(
         this.services.openAiService,
         this.services.appService,

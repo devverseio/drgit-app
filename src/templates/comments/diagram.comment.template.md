@@ -1,8 +1,8 @@
 {{commentType}}
 
-## Diagramatic Represantation by Dr. Git
+## Sequence Diagram(s) by Dr. Git
 
 {{diagram}}
 
 ---
-Last updated at {{updatedAt}}
+Last edited at {{editedAt}}

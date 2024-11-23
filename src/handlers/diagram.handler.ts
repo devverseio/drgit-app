@@ -6,14 +6,15 @@ import { Handler } from '~common/interfaces';
 import { Config, FileContent } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
-import { CacheService, GitHubService, OpenAiService, TemplateService } from '~services';
-import { diagramCommentTemplate } from '~templates';
+import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { diagramCommentTemplate, diagramPromptTemplate, diagramSystemTemplate } from '~templates';
 import { DiagramSkipConditions } from '~utils';
 
 export class DiagramHandler implements Handler<'pull_request'> {
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly cacheService: CacheService
+    private readonly cacheService: CacheService,
+    private readonly queueService: QueueService
   ) {}
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
@@ -28,15 +29,15 @@ export class DiagramHandler implements Handler<'pull_request'> {
     const existingComment = await this.findExistingComment(context);
 
     if (existingComment?.id) {
-      await GitHubService.updateComment(context, existingComment.id, diagram);
+      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, diagram));
     } else {
       const commentBody = TemplateService.render(diagramCommentTemplate, {
         diagram,
-        updatedAt: new Date().toUTCString(),
-        commentType: appConfig.diagramCommentType
+        editedAt: new Date().toUTCString(),
+        commentType: appConfig.metadata.diagram
       });
 
-      await GitHubService.createComment(context, commentBody);
+      await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
     }
   }
 
@@ -48,23 +49,27 @@ export class DiagramHandler implements Handler<'pull_request'> {
       payload: { repository, pull_request }
     } = context;
 
-    const comments = await octokit.paginate(octokit.issues.listComments, {
-      owner: repository.owner.login,
-      repo: repository.name,
-      issue_number: pull_request.number
-    });
+    const comments = await this.queueService.schedule(() =>
+      octokit.paginate(octokit.issues.listComments, {
+        owner: repository.owner.login,
+        repo: repository.name,
+        issue_number: pull_request.number
+      })
+    );
 
-    return comments.find((comment) => comment.body?.includes(appConfig.diagramCommentType));
+    return comments.find((comment) => comment.body?.includes(appConfig.metadata.diagram));
   }
 
   private async generateDiagram(apiKey: string, fileContents: FileContent[]): Promise<string> {
     try {
-      const result = await generateText({
-        topP: aiConfig.diagramTopP,
-        model: this.openAiService.getModel(aiConfig.model.diagram, apiKey),
-        system: `You are a Diagram maker which generates a clean, beautiful and meaningful mermaind diagram using the filecontents given.`,
-        prompt: `File Contents: ${JSON.stringify(fileContents)}`
-      });
+      const result = await this.queueService.schedule(() =>
+        generateText({
+          topP: aiConfig.topP.diagram,
+          model: this.openAiService.getModel(aiConfig.model.diagram, apiKey),
+          system: TemplateService.render(diagramSystemTemplate),
+          prompt: TemplateService.render(diagramPromptTemplate, { context: JSON.stringify(fileContents) })
+        })
+      );
 
       return result.text;
     } catch (error) {
