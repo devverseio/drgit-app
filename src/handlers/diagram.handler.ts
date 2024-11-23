@@ -33,7 +33,6 @@ export class DiagramHandler implements Handler<'pull_request'> {
     } else {
       const commentBody = TemplateService.render(diagramCommentTemplate, {
         diagram,
-        editedAt: new Date().toUTCString(),
         commentType: appConfig.metadata.diagram
       });
 

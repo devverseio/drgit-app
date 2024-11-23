@@ -42,8 +42,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
     } else {
       const commentBody = TemplateService.render(summaryCommentTemplate, {
         summary,
-        commentType: appConfig.metadata.summary,
-        editedAt: new Date().toUTCString()
+        commentType: appConfig.metadata.summary
       });
 
       await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));

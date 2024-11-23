@@ -1,8 +1,5 @@
-{{commentType}}
-
-## Sequence Diagram(s) by Dr. Git
+# Sequence Diagram(s) by Dr. Git
 
 {{diagram}}
 
----
-Last edited at {{editedAt}}
+{{commentType}}
