@@ -32,7 +32,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
       return;
     }
 
-    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
     const fileContexts = await this.generateFileContexts(apiKey, fileContents);
     const existingComment = await this.findExistingComment(context);
     const walkthrough = await this.generateWalkthrough(apiKey, config, fileContexts, existingComment?.body);
@@ -42,8 +42,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     } else {
       const commentBody = TemplateService.render(walkthroughCommentTemplate, {
         walkthrough,
-        commentType: appConfig.metadata.walkthrough,
-        editedAt: new Date().toUTCString()
+        commentType: appConfig.metadata.walkthrough
       });
 
       await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
@@ -53,18 +52,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
   private async findExistingComment(
     context: Context<'pull_request'>
   ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined> {
-    const {
-      octokit,
-      payload: { repository, pull_request }
-    } = context;
-
-    const comments = await this.queueService.schedule(() =>
-      octokit.paginate(octokit.issues.listComments, {
-        owner: repository.owner.login,
-        repo: repository.name,
-        issue_number: pull_request.number
-      })
-    );
+    const comments = await this.queueService.schedule(() => GitHubService.paginateListComments(context));
 
     return comments.find((comment) => comment.body?.includes(appConfig.metadata.walkthrough));
   }
@@ -83,17 +71,19 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
 
             return this.queueService.schedule(async () => {
               try {
-                const result = await generateObject<WalkthroughFileContext>({
-                  topP: aiConfig.topP.walkthrough,
-                  model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
-                  system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
-                  prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
-                  schema: z.object({
-                    name: z.string().describe('The name of the file'),
-                    path: z.string().describe('The path of the file'),
-                    context: z.string().describe('The context of the file')
+                const result = await this.queueService.schedule(() =>
+                  generateObject<WalkthroughFileContext>({
+                    topP: aiConfig.topP.walkthrough,
+                    model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
+                    system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
+                    prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
+                    schema: z.object({
+                      name: z.string().describe('The name of the file'),
+                      path: z.string().describe('The path of the file'),
+                      context: z.string().describe('The context of the file')
+                    })
                   })
-                });
+                );
                 return result.object;
               } catch {
                 // TODO I expect we don't need this line

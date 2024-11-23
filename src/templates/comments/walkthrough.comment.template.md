@@ -1,8 +1,5 @@
-{{commentType}}
-
-## Walkthrough by Dr. Git
+# Walkthrough by Dr. Git
 
 {{walkthrough}}
 
----
-Last edited at {{editedAt}}
+{{commentType}}

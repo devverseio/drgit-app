@@ -3,7 +3,7 @@ import { Label } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
 import { isDiscussion, isPullRequest } from '~helpers';
-import { AppService, CacheService, GitHubService } from '~services';
+import { AppService, CacheService, GitHubService, QueueService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
 export class ChatSkipConditions {
@@ -12,6 +12,7 @@ export class ChatSkipConditions {
     private readonly config: Config,
     private readonly appService: AppService,
     private readonly cacheService: CacheService,
+    private readonly queueService: QueueService,
     private readonly apiKey: string
   ) {}
 
@@ -201,9 +202,11 @@ export class ChatSkipConditions {
         return null;
       }
 
-      const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
-        this.context,
-        issue.pull_request.url
+      const pullRequest = await this.queueService.schedule(() =>
+        GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
+          this.context,
+          issue.pull_request!.url!
+        )
       );
 
       return pullRequest.data.head.ref;
@@ -232,9 +235,11 @@ export class ChatSkipConditions {
         return false;
       }
 
-      const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
-        this.context,
-        issue.pull_request.url
+      const pullRequest = await this.queueService.schedule(() =>
+        GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
+          this.context,
+          issue.pull_request!.url!
+        )
       );
 
       return pullRequest.data.merged;

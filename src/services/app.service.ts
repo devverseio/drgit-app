@@ -2,6 +2,7 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Severity } from '~common/enums';
 import { SystemError } from '~errors';
+import { GitHubService } from './github.service';
 
 export class AppService {
   private static instance: AppService;
@@ -20,7 +21,7 @@ export class AppService {
   async init(context: Context): Promise<void> {
     if (!this.appData) {
       try {
-        const { data } = await context.octokit.apps.getAuthenticated();
+        const { data } = await GitHubService.getAuthenticated(context);
 
         this.appData = data;
       } catch (error) {
