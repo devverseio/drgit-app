@@ -24,6 +24,7 @@ declare global {
       readonly REDIS_PORT: number;
       readonly REDIS_PASSWORD: string;
       readonly REDIS_DB: number;
+      readonly REDIS_URL: string;
     }
   }
 }
