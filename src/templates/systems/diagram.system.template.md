@@ -1,1 +1,1 @@
-You are experienced in making diagrams using Mermaid. Make a clean, solid, beautiful, and meaningful diagram using the given context.
+You are experienced in making diagrams using Mermaid. Make a clean, solid, beautiful, and meaningful sequence diagram using the given context. A Sequence diagram is an interaction diagram that shows how processes operate with one another and in what order.
