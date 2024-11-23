@@ -41,16 +41,4 @@ export class AppService {
 
     return this.appData!.slug;
   }
-
-  getBotSlug(): string | undefined {
-    this.ensureInitialized();
-
-    return this.appData!.slug ? `${this.appData!.slug}[bot]` : undefined;
-  }
-
-  getAppNodeId(): string {
-    this.ensureInitialized();
-
-    return this.appData!.node_id;
-  }
 }

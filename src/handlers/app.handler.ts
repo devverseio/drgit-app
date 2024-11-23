@@ -107,7 +107,6 @@ export class AppHandler {
 
   private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
     await this.safeEventHandler(context, async (apiKey, config) => {
-      await this.services.appService.init(context);
       await this.handlers.walkthroughHandler.handle(context, apiKey, config);
       await this.handlers.diagramHandler.handle(context, apiKey, config);
       await this.handlers.reviewHandler.handle(context, apiKey, config);
