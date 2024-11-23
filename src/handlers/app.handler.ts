@@ -5,10 +5,17 @@ import { UserErrorListener } from '~events';
 import { ChatHandler, DiagramHandler, ReviewHandler, WalkthroughHandler } from '~handlers';
 import { systemLogger } from '~loggers';
 import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
+import { installationHandler } from './installation.handler';
 import { MemberHandler } from './member.handler';
 import { PushHandler } from './push.handler';
 
-type Event = 'member' | 'pull_request_review_comment' | 'issue_comment' | 'discussion_comment' | 'pull_request';
+type Event =
+  | 'member'
+  | 'pull_request_review_comment'
+  | 'issue_comment'
+  | 'discussion_comment'
+  | 'pull_request'
+  | 'installation';
 type PrepareEventHandlerCallback = (apiKey: string, config: Config) => Promise<void>;
 
 export class AppHandler {
@@ -26,6 +33,7 @@ export class AppHandler {
     memberHandler: MemberHandler;
     pushHandler: PushHandler;
     diagramHandler: DiagramHandler;
+    installationHandler: installationHandler;
   };
 
   constructor() {
@@ -62,7 +70,8 @@ export class AppHandler {
         this.services.cacheService
       ),
       memberHandler: new MemberHandler(this.services.cacheService, this.services.queueService),
-      pushHandler: new PushHandler(this.services.cacheService, this.services.configService)
+      pushHandler: new PushHandler(this.services.cacheService, this.services.configService),
+      installationHandler: new installationHandler(this.services.cacheService)
     };
   }
 
@@ -86,9 +95,13 @@ export class AppHandler {
 
       await callback(apiKey, config);
     } catch (error) {
-      const repositoryUrl = context.payload.repository.html_url;
+      if ('repository' in context.payload) {
+        const repositoryUrl = context.payload.repository.html_url;
 
-      ErrorService.handleError(error, config, repositoryUrl);
+        ErrorService.handleError(error, config, repositoryUrl);
+      } else {
+        ErrorService.handleError(error, undefined, undefined);
+      }
     }
   }
 
@@ -110,12 +123,16 @@ export class AppHandler {
     });
   }
 
-  private async handleMemberEvents(context: Context<'member.added' | 'member.removed'>): Promise<void> {
+  private async handleMemberEvents(context: Context<'member'>): Promise<void> {
     await this.safeEventHandler(context, (apiKey) => this.handlers.memberHandler.handle(context, apiKey));
   }
 
   private async handlePushEvent(context: Context<'push'>): Promise<void> {
     await this.safeEventHandler(context, (apiKey) => this.handlers.pushHandler.handle(context, apiKey));
+  }
+
+  private async handleInstallationEvent(context: Context<'installation'>): Promise<void> {
+    await this.safeEventHandler(context, (apiKey) => this.handlers.installationHandler.handle(context, apiKey));
   }
 
   registerEventHandlers(app: Probot): void {
@@ -148,5 +165,7 @@ export class AppHandler {
     );
 
     app.on('push', this.handlePushEvent.bind(this));
+
+    app.on('installation.deleted', this.handleInstallationEvent.bind(this));
   }
 }
