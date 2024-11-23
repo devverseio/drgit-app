@@ -24,7 +24,7 @@ export class DiagramHandler implements Handler<'pull_request'> {
       return;
     }
 
-    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
     const diagram = await this.generateDiagram(apiKey, fileContents);
     const existingComment = await this.findExistingComment(context);
 

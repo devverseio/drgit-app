@@ -8,15 +8,19 @@ import { decodeBase64ToText, merge, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
 import { CacheService } from './cache.service';
 import { GitHubService } from './github.service';
+import { QueueService } from './queue.service';
 
 export class ConfigService {
   private static instance: ConfigService;
 
-  private constructor(private readonly cacheService: CacheService) {}
+  private constructor(
+    private readonly cacheService: CacheService,
+    private readonly queueService: QueueService
+  ) {}
 
   public static getInstance(): ConfigService {
     if (!ConfigService.instance) {
-      ConfigService.instance = new ConfigService(CacheService.getInstance());
+      ConfigService.instance = new ConfigService(CacheService.getInstance(), QueueService.getInstance());
     }
 
     return ConfigService.instance;
@@ -34,7 +38,9 @@ export class ConfigService {
 
       const {
         data: { value: apiKey }
-      } = await GitHubService.getGitHubRepoVariable(appConfig.drGitApiKeyName, context);
+      } = await this.queueService.schedule(() =>
+        GitHubService.getGitHubRepoVariable(appConfig.drGitApiKeyName, context)
+      );
 
       if (!apiKey) {
         throw new UserError('Invalid Dr. Git API key', Severity.ERROR);
@@ -64,7 +70,9 @@ export class ConfigService {
 
     for (const path of appConfig.configFileNames) {
       try {
-        const { data } = await GitHubService.getFileFromRepo(context, context.payload.repository.default_branch, path);
+        const { data } = await this.queueService.schedule(() =>
+          GitHubService.getFileFromRepo(context, context.payload.repository.default_branch, path)
+        );
 
         if ('content' in data) {
           const userConfig = parseYaml(decodeBase64ToText(data.content));

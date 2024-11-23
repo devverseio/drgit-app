@@ -32,7 +32,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
       return;
     }
 
-    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
     const summaryFileContexts = await this.generateFileContexts(apiKey, fileContents);
     const existingComment = await this.findExistingComment(context);
     const summary = await this.generateSummary(apiKey, config, summaryFileContexts, existingComment?.body);
@@ -83,17 +83,20 @@ export class SummaryHandler implements Handler<'pull_request'> {
 
             return this.queueService.schedule(async () => {
               try {
-                const result = await generateObject<SummaryFileContext>({
-                  topP: aiConfig.topP.summary,
-                  model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
-                  system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
-                  prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
-                  schema: z.object({
-                    name: z.string().describe('The name of the file'),
-                    path: z.string().describe('The path of the file'),
-                    context: z.string().describe('The context of the file')
+                const result = await this.queueService.schedule(() =>
+                  generateObject<SummaryFileContext>({
+                    topP: aiConfig.topP.summary,
+                    model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
+                    system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
+                    prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
+                    schema: z.object({
+                      name: z.string().describe('The name of the file'),
+                      path: z.string().describe('The path of the file'),
+                      context: z.string().describe('The context of the file')
+                    })
                   })
-                });
+                );
+
                 return result.object;
               } catch {
                 // TODO I expect we don't need this line

@@ -61,7 +61,7 @@ export class AppHandler {
         this.services.queueService,
         this.services.cacheService
       ),
-      memberHandler: new MemberHandler(this.services.cacheService),
+      memberHandler: new MemberHandler(this.services.cacheService, this.services.queueService),
       pushHandler: new PushHandler(this.services.cacheService, this.services.configService)
     };
   }

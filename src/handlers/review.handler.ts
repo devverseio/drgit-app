@@ -25,7 +25,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
       return;
     }
 
-    const fileContents = await GitHubService.getPullRequestFilesContent(context);
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
     const diffPositions = await this.getDiffPositions(context);
 
     await Promise.all(
@@ -37,7 +37,9 @@ export class ReviewHandler implements Handler<'pull_request'> {
             combinedDiff.map(async (diff) => {
               const result = await this.generateReport(apiKey, config, file.content, diff.content);
 
-              return GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition);
+              return this.queueService.schedule(() =>
+                GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition)
+              );
             })
           );
         }
@@ -52,11 +54,13 @@ export class ReviewHandler implements Handler<'pull_request'> {
     const pullRequestNumber = context.payload.pull_request.number;
 
     try {
-      const files = await context.octokit.pulls.listFiles({
-        owner,
-        repo,
-        pull_number: pullRequestNumber
-      });
+      const files = await this.queueService.schedule(() =>
+        context.octokit.pulls.listFiles({
+          owner,
+          repo,
+          pull_number: pullRequestNumber
+        })
+      );
 
       const diffPositions = files.data
         .flatMap((file) => {

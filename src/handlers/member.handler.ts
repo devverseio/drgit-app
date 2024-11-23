@@ -4,10 +4,13 @@ import { Handler } from '~common/interfaces';
 import { CacheKey } from '~common/types';
 import { cacheConfig } from '~configs';
 import { SystemError } from '~errors';
-import { CacheService, GitHubService } from '~services';
+import { CacheService, GitHubService, QueueService } from '~services';
 
 export class MemberHandler implements Handler<'member'> {
-  constructor(private readonly cacheService: CacheService) {}
+  constructor(
+    private readonly cacheService: CacheService,
+    private readonly queueService: QueueService
+  ) {}
 
   async handle(context: Context<'member'>, apiKey: string): Promise<void> {
     const { action, member } = context.payload;
@@ -25,7 +28,7 @@ export class MemberHandler implements Handler<'member'> {
   }
 
   private async cacheContributors(context: Context<'member'>, cacheKey: CacheKey): Promise<void> {
-    const contributors = await GitHubService.getContributors(context);
+    const contributors = await this.queueService.schedule(() => GitHubService.getContributors(context));
     const { repository } = context.payload;
 
     if (contributors.length >= 500) {

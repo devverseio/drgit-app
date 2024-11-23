@@ -25,6 +25,7 @@ export class ChatHandler implements Handler<CommentEvent> {
       config,
       this.appService,
       this.cacheService,
+      this.queueService,
       apiKey
     ).shouldSkip();
 
@@ -63,22 +64,24 @@ export class ChatHandler implements Handler<CommentEvent> {
     const renderedContent = TemplateService.render(chatCommentTemplate, { response: replyContent });
 
     if (isDiscussion(context.payload)) {
-      await GitHubService.createDiscussionComment(context, renderedContent);
+      await this.queueService.schedule(() => GitHubService.createDiscussionComment(context, renderedContent));
     } else if (isPullRequest(context.payload)) {
-      await GitHubService.createPullRequestReviewComment(context, renderedContent);
+      await this.queueService.schedule(() => GitHubService.createPullRequestReviewComment(context, renderedContent));
     } else {
-      await GitHubService.createIssueComment(context, renderedContent);
+      await this.queueService.schedule(() => GitHubService.createIssueComment(context, renderedContent));
     }
   }
 
   private async getContextBody(context: Context<CommentEvent>): Promise<string> {
-    if (isPullRequest(context.payload) && context.payload.comment.in_reply_to_id) {
-      const reviewComment = await GitHubService.getReviewComment(context, context.payload.comment.in_reply_to_id);
+    return this.queueService.schedule(async () => {
+      if (isPullRequest(context.payload) && context.payload.comment.in_reply_to_id) {
+        const reviewComment = await GitHubService.getReviewComment(context, context.payload.comment.in_reply_to_id);
 
-      return reviewComment.data.body;
-    }
+        return reviewComment.data.body;
+      }
 
-    // TODO Provide a proper context of previous discussions
-    return context.payload.comment.body;
+      // TODO Provide a proper context of previous discussions
+      return context.payload.comment.body;
+    });
   }
 }
