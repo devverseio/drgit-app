@@ -1,4 +1,5 @@
 export { default as chatCommentTemplate } from './comments/chat.comment.template.md';
+export { default as diagramCommentTemplate } from './comments/diagram.comment.template.md';
 export { default as summaryCommentTemplate } from './comments/summary.comment.template.md';
 export { default as chatPromptTemplate } from './prompts/chat.prompt.template.md';
 export { default as reviewPromptTemplate } from './prompts/review.prompt.template.md';
