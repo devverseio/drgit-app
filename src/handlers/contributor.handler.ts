@@ -6,7 +6,7 @@ import { cacheConfig } from '~configs';
 import { SystemError } from '~errors';
 import { CacheService, GitHubService, QueueService } from '~services';
 
-export class MemberHandler implements Handler<'member'> {
+export class ContributorHandler implements Handler<'member'> {
   constructor(
     private readonly cacheService: CacheService,
     private readonly queueService: QueueService
@@ -27,12 +27,23 @@ export class MemberHandler implements Handler<'member'> {
     await this.updateContributors(contributorsCacheKey, cachedContributors, action, member);
   }
 
-  private async cacheContributors(context: Context<'member'>, cacheKey: CacheKey): Promise<void> {
+  async safeCacheContributors(context: Context, apiKey: string): Promise<void> {
+    const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
+    const cachedContributors = await this.cacheService.get<User[]>(contributorsCacheKey);
+
+    if (!cachedContributors) {
+      await this.cacheContributors(context, contributorsCacheKey);
+
+      return;
+    }
+  }
+
+  private async cacheContributors(context: Context, cacheKey: CacheKey): Promise<void> {
     const contributors = await this.queueService.schedule(() => GitHubService.getContributors(context));
-    const { repository } = context.payload;
+    const { repo } = context.repo();
 
     if (contributors.length >= 500) {
-      throw new SystemError(`Too many contributors in ${repository.name}`);
+      throw new SystemError(`Too many contributors in ${repo}`);
     }
 
     await this.cacheService.set(cacheKey, contributors, cacheConfig.ttl);

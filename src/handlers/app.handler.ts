@@ -5,8 +5,8 @@ import { UserErrorListener } from '~events';
 import { ChatHandler, DiagramHandler, ReviewHandler, WalkthroughHandler } from '~handlers';
 import { systemLogger } from '~loggers';
 import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
+import { ContributorHandler } from './contributor.handler';
 import { installationHandler } from './installation.handler';
-import { MemberHandler } from './member.handler';
 import { PushHandler } from './push.handler';
 
 type Event =
@@ -30,7 +30,7 @@ export class AppHandler {
     reviewHandler: ReviewHandler;
     walkthroughHandler: WalkthroughHandler;
     chatHandler: ChatHandler;
-    memberHandler: MemberHandler;
+    contributorHandler: ContributorHandler;
     pushHandler: PushHandler;
     diagramHandler: DiagramHandler;
     installationHandler: installationHandler;
@@ -69,7 +69,7 @@ export class AppHandler {
         this.services.queueService,
         this.services.cacheService
       ),
-      memberHandler: new MemberHandler(this.services.cacheService, this.services.queueService),
+      contributorHandler: new ContributorHandler(this.services.cacheService, this.services.queueService),
       pushHandler: new PushHandler(this.services.cacheService, this.services.configService),
       installationHandler: new installationHandler(this.services.cacheService)
     };
@@ -107,6 +107,7 @@ export class AppHandler {
 
   private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
     await this.safeEventHandler(context, async (apiKey, config) => {
+      await this.handlers.contributorHandler.safeCacheContributors(context, apiKey);
       await this.handlers.walkthroughHandler.handle(context, apiKey, config);
       await this.handlers.diagramHandler.handle(context, apiKey, config);
       await this.handlers.reviewHandler.handle(context, apiKey, config);
@@ -117,13 +118,14 @@ export class AppHandler {
     context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
   ): Promise<void> {
     await this.safeEventHandler(context, async (apiKey, config) => {
+      await this.handlers.contributorHandler.safeCacheContributors(context, apiKey);
       await this.services.appService.init(context);
       await this.handlers.chatHandler.handle(context, apiKey, config);
     });
   }
 
   private async handleMemberEvents(context: Context<'member'>): Promise<void> {
-    await this.safeEventHandler(context, (apiKey) => this.handlers.memberHandler.handle(context, apiKey));
+    await this.safeEventHandler(context, (apiKey) => this.handlers.contributorHandler.handle(context, apiKey));
   }
 
   private async handlePushEvent(context: Context<'push'>): Promise<void> {
