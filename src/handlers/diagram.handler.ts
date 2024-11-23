@@ -29,7 +29,16 @@ export class DiagramHandler implements Handler<'pull_request'> {
     const existingComment = await this.findExistingComment(context);
 
     if (existingComment?.id) {
-      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, diagram));
+      await this.queueService.schedule(() =>
+        GitHubService.updateComment(
+          context,
+          existingComment.id,
+          TemplateService.render(diagramCommentTemplate, {
+            diagram,
+            commentType: appConfig.metadata.diagram
+          })
+        )
+      );
     } else {
       const commentBody = TemplateService.render(diagramCommentTemplate, {
         diagram,
