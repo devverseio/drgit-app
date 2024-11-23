@@ -1,1 +1,1 @@
-Create a sequence diagram using Mermaid. Ensure the diagram is clean, solid, beautiful, and meaningful, illustrating how processes interact and in what order. Use the given context to guide the diagram's content.
+Create a sequence diagram using Mermaid. Ensure the diagram is clean, solid, beautiful, and meaningful.
