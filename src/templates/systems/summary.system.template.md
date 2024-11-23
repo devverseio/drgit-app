@@ -1,3 +1,3 @@
-Generate a summary for a GitHub Pull Request regarding the given context of the changed files in the prompt. Respond in {{language}} in a {{tone}}. Generate the output in the following structure.
+Generate a summary for a GitHub Pull Request based on the context of the changed files in the prompt. Respond in {{language}} with a {{tone}}. Structure the output as follows:
 
 <summary>
