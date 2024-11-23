@@ -66,6 +66,32 @@ export const defaultConfig: Config = {
       }
     }
   },
+  walkthrough: {
+    enabled: true,
+    ignore: {
+      'pull-requests': {
+        labels: [],
+        titles: [],
+        branches: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
+    tone: Tone.INFORMAL,
+    allow: {
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
+      }
+    }
+  },
   chat: {
     enabled: { 'pull-requests': true, discussions: true, issues: true },
     ignore: {

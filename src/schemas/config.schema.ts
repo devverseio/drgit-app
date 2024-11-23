@@ -122,6 +122,18 @@ const diagramSchema = z.object({
     .partial()
 });
 
+const walkthroughSchema = z.object({
+  walkthrough: baseFeatureSchema
+    .merge(
+      z.object({
+        allow: allowanceSchema.omit({ discussions: true, issues: true }),
+        'stop-on': stopOnSchema.omit({ discussions: true, issues: true }),
+        ignore: ignoreSchema.omit({ discussions: true, issues: true }).partial()
+      })
+    )
+    .partial()
+});
+
 const chatTriggerSchema = z.object({
   enabled: z
     .object({
@@ -160,6 +172,7 @@ export const configSchema = z
     'early-access': earlyAccessSchema
   })
   .merge(reviewSchema)
+  .merge(walkthroughSchema)
   .merge(summarySchema)
   .merge(diagramSchema)
   .merge(chatSchema)
