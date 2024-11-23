@@ -3,7 +3,7 @@ import { Context } from 'probot';
 import { Config } from '~common/types';
 import { CacheService } from '~services';
 
-export class SummarySkipConditions {
+export class WalkthroughSkipConditions {
   constructor(
     private readonly context: Context<'pull_request'>,
     private readonly config: Config,

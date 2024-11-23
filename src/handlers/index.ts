@@ -4,4 +4,4 @@ export * from './diagram.handler';
 export * from './member.handler';
 export * from './push.handler';
 export * from './review.handler';
-export * from './summary.handler';
+export * from './walkthrough.handler';

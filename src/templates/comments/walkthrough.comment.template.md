@@ -1,8 +1,8 @@
 {{commentType}}
 
-## Summary by Dr. Git
+## Walkthrough by Dr. Git
 
-{{summary}}
+{{walkthrough}}
 
 ---
 Last edited at {{editedAt}}

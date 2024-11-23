@@ -6,7 +6,8 @@ export const aiConfig = {
   topP: {
     review: 0.1,
     summary: 0.3,
-    diagram: 0.3
+    diagram: 0.3,
+    walkthrough: 0.3
   },
   model: {
     inlineComment: SupportedModel.GPT_3_5_TURBO,
