@@ -6,7 +6,7 @@ import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
 import { Config, FileContent, SummaryFileContext } from '~common/types';
-import { aiConfig } from '~configs';
+import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
 import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
@@ -63,7 +63,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
       issue_number: pull_request.number
     });
 
-    return comments.find((comment) => comment.body?.includes('<!--summary|diagram|walkthrough-->'));
+    return comments.find((comment) => comment.body?.includes(appConfig.summaryBoxName));
   }
 
   private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<SummaryFileContext[]> {
