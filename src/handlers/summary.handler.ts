@@ -34,23 +34,23 @@ export class SummaryHandler implements Handler<'pull_request'> {
 
     const fileContents = await GitHubService.getPullRequestFilesContent(context);
     const summaryFileContexts = await this.generateFileContexts(apiKey, fileContents);
-    const existingSummaryComment = await this.findExistingSummaryComment(context);
-    const summary = await this.generateSummary(apiKey, config, summaryFileContexts, existingSummaryComment?.body);
+    const existingComment = await this.findExistingComment(context);
+    const summary = await this.generateSummary(apiKey, config, summaryFileContexts, existingComment?.body);
 
-    if (existingSummaryComment?.id) {
-      await GitHubService.updateComment(context, existingSummaryComment.id, summary);
+    if (existingComment?.id) {
+      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, summary));
     } else {
-      const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
+      const commentBody = TemplateService.render(summaryCommentTemplate, {
         summary,
-        commentType: appConfig.summaryCommentType,
-        updatedAt: new Date().toUTCString()
+        commentType: appConfig.metadata.summary,
+        editedAt: new Date().toUTCString()
       });
 
-      await GitHubService.createComment(context, summaryCommentBody);
+      await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
     }
   }
 
-  private async findExistingSummaryComment(
+  private async findExistingComment(
     context: Context<'pull_request'>
   ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined> {
     const {
@@ -58,13 +58,15 @@ export class SummaryHandler implements Handler<'pull_request'> {
       payload: { repository, pull_request }
     } = context;
 
-    const comments = await octokit.paginate(octokit.issues.listComments, {
-      owner: repository.owner.login,
-      repo: repository.name,
-      issue_number: pull_request.number
-    });
+    const comments = await this.queueService.schedule(() =>
+      octokit.paginate(octokit.issues.listComments, {
+        owner: repository.owner.login,
+        repo: repository.name,
+        issue_number: pull_request.number
+      })
+    );
 
-    return comments.find((comment) => comment.body?.includes(appConfig.summaryCommentType));
+    return comments.find((comment) => comment.body?.includes(appConfig.metadata.summary));
   }
 
   private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<SummaryFileContext[]> {
@@ -82,7 +84,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
             return this.queueService.schedule(async () => {
               try {
                 const result = await generateObject<SummaryFileContext>({
-                  topP: aiConfig.summaryTopP,
+                  topP: aiConfig.topP.summary,
                   model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
                   system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                   prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
@@ -115,22 +117,24 @@ export class SummaryHandler implements Handler<'pull_request'> {
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
-      const result = await generateText({
-        topP: aiConfig.summaryTopP,
-        model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
-        system: TemplateService.render(summarySystemTemplate, {
-          tone: toneDetails[config.summary.tone],
-          language: config.language
-        }),
-        prompt: existingSummaryCommentBody
-          ? TemplateService.render(summaryUpdatePromptTemplate, {
-              existingSummary: existingSummaryCommentBody,
-              filesContext
-            })
-          : TemplateService.render(summaryCreatePromptTemplate, {
-              filesContext
-            })
-      });
+      const result = await this.queueService.schedule(() =>
+        generateText({
+          topP: aiConfig.topP.summary,
+          model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
+          system: TemplateService.render(summarySystemTemplate, {
+            tone: toneDetails[config.summary.tone],
+            language: config.language
+          }),
+          prompt: existingSummaryCommentBody
+            ? TemplateService.render(summaryUpdatePromptTemplate, {
+                existingSummary: existingSummaryCommentBody,
+                filesContext
+              })
+            : TemplateService.render(summaryCreatePromptTemplate, {
+                filesContext
+              })
+        })
+      );
 
       return result.text;
     } catch {

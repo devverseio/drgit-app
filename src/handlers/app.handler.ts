@@ -2,7 +2,7 @@ import { Context, Probot } from 'probot';
 import { envs } from '~common/consts';
 import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
-import { ChatHandler, ReviewHandler, SummaryHandler } from '~handlers';
+import { ChatHandler, DiagramHandler, ReviewHandler, SummaryHandler } from '~handlers';
 import { systemLogger } from '~loggers';
 import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
 import { MemberHandler } from './member.handler';
@@ -25,6 +25,7 @@ export class AppHandler {
     chatHandler: ChatHandler;
     memberHandler: MemberHandler;
     pushHandler: PushHandler;
+    diagramHandler: DiagramHandler;
   };
 
   constructor() {
@@ -48,6 +49,11 @@ export class AppHandler {
         this.services.openAiService,
         this.services.queueService,
         this.services.cacheService
+      ),
+      diagramHandler: new DiagramHandler(
+        this.services.openAiService,
+        this.services.cacheService,
+        this.services.queueService
       ),
       chatHandler: new ChatHandler(
         this.services.openAiService,
@@ -90,6 +96,7 @@ export class AppHandler {
     await this.safeEventHandler(context, async (apiKey, config) => {
       await this.services.appService.init(context);
       await this.handlers.summaryHandler.handle(context, apiKey, config);
+      await this.handlers.diagramHandler.handle(context, apiKey, config);
       await this.handlers.reviewHandler.handle(context, apiKey, config);
     });
   }

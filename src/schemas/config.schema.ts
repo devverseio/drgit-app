@@ -110,6 +110,18 @@ const summarySchema = z.object({
     .partial()
 });
 
+const diagramSchema = z.object({
+  diagram: baseFeatureSchema
+    .merge(
+      z.object({
+        allow: allowanceSchema.omit({ discussions: true, issues: true }),
+        'stop-on': stopOnSchema.omit({ discussions: true, issues: true }),
+        ignore: ignoreSchema.omit({ discussions: true, issues: true }).partial()
+      })
+    )
+    .partial()
+});
+
 const chatTriggerSchema = z.object({
   enabled: z
     .object({
@@ -149,6 +161,7 @@ export const configSchema = z
   })
   .merge(reviewSchema)
   .merge(summarySchema)
+  .merge(diagramSchema)
   .merge(chatSchema)
   .partial()
   .strict();
