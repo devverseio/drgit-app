@@ -1,17 +1,20 @@
 import { Context } from 'probot';
 import { BaseError, SystemError, UserError } from '~errors';
 
-export const isDiscussion = (
-  payload: Context<
-    'issue_comment' | 'discussion_comment' | 'pull_request_review_comment' | 'discussion' | 'issues'
-  >['payload']
-): payload is Context<'discussion_comment'>['payload'] => 'discussion' in payload;
+export const isDiscussionComment = (payload: Context['payload']): payload is Context<'discussion_comment'>['payload'] =>
+  'comment' in payload;
+
+export const isDiscussion = (payload: Context['payload']): payload is Context<'discussion'>['payload'] =>
+  'discussion' in payload;
 
 export const isPullRequest = (
-  payload: Context<
-    'issue_comment' | 'discussion_comment' | 'pull_request_review_comment' | 'discussion' | 'issues'
-  >['payload']
+  payload: Context['payload']
 ): payload is Context<'pull_request_review_comment'>['payload'] => 'pull_request' in payload;
+
+export const isIssue = (payload: Context['payload']): payload is Context<'issues'>['payload'] => 'issue' in payload;
+
+export const isComment = (payload: Context['payload']): payload is Context<'pull_request_review_comment'>['payload'] =>
+  'comment' in payload;
 
 export const isError = (error: unknown): error is Error => error instanceof Error;
 

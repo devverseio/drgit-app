@@ -11,7 +11,7 @@ import { toneDetails } from '~common/consts';
 import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
-import { isDiscussion, isPullRequest } from '~helpers';
+import { isDiscussion, isDiscussionComment, isPullRequest } from '~helpers';
 import { AppService, CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
@@ -99,7 +99,7 @@ export class ChatHandler implements Handler<CommentEvent> {
   }
 
   private async createComment(context: Context<CommentEvent>, replyContent: string): Promise<void> {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createDiscussionComment(context, replyContent));
     } else if (isPullRequest(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createPullRequestReviewComment(context, replyContent));
