@@ -1,6 +1,6 @@
 import { Context } from 'probot';
 import { Config } from '~common/types';
-import { isDiscussion, isPullRequest } from '~helpers';
+import { isDiscussion, isDiscussionComment, isPullRequest } from '~helpers';
 
 type EventfulContext = Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
 
@@ -9,7 +9,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['auto']['discussions' | 'issues' | 'pull-requests'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat['auto'].discussions;
     } else if (isPullRequest(context.payload)) {
       return config.chat['auto']['pull-requests'];
@@ -26,7 +26,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['stop-on']['discussions' | 'issues' | 'pull-requests']['locked'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat['stop-on'].discussions.locked;
     } else if (isPullRequest(context.payload)) {
       return config.chat['stop-on']['pull-requests'].locked;
@@ -41,7 +41,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['stop-on']['discussions' | 'issues' | 'pull-requests']['closed'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat['stop-on'].discussions.closed;
     } else if (isPullRequest(context.payload)) {
       return config.chat['stop-on']['pull-requests'].closed;
@@ -56,7 +56,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['allow']['discussions' | 'issues' | 'pull-requests'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat.allow.discussions;
     } else if (isPullRequest(context.payload)) {
       return config.chat.allow['pull-requests'];
@@ -69,7 +69,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['ignore']['discussions' | 'issues' | 'pull-requests']['titles'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat.ignore.discussions.titles;
     }
 
@@ -84,7 +84,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['ignore']['pull-requests']['branches'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return [];
     }
 
@@ -99,7 +99,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['ignore']['pull-requests' | 'issues']['labels'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return [];
     }
 
@@ -115,7 +115,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['stop-on']['pull-requests' | 'issues']['draft'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return false;
     } else if (isPullRequest(context.payload)) {
       return config.chat['stop-on']['pull-requests'].draft;
@@ -130,7 +130,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['stop-on']['pull-requests']['merged'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return false;
     } else if (isPullRequest(context.payload)) {
       return config.chat['stop-on']['pull-requests'].merged;
@@ -149,7 +149,7 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['enabled']['discussions' | 'issues' | 'pull-requests'] {
-    if (isDiscussion(context.payload)) {
+    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat.enabled.discussions;
     } else if (isPullRequest(context.payload)) {
       return config.chat.enabled['pull-requests'];

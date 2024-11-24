@@ -14,7 +14,9 @@ type Event =
   | 'pull_request_review_comment'
   | 'issue_comment'
   | 'discussion_comment'
+  | 'discussion'
   | 'pull_request'
+  | 'issues'
   | 'installation';
 type PrepareEventHandlerCallback = (apiKey: string, config: Config) => Promise<void>;
 
@@ -122,7 +124,7 @@ export class AppHandler {
   }
 
   private async handleCommentEvents(
-    context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment'>
+    context: Context<'pull_request_review_comment' | 'issue_comment' | 'discussion_comment' | 'discussion' | 'issues'>
   ): Promise<void> {
     await this.safeEventHandler(context, async (apiKey, config) => {
       await this.handlers.contributorHandler.safeCacheContributors(context, apiKey);
@@ -158,7 +160,9 @@ export class AppHandler {
       [
         'pull_request_review_comment.created', // Inline comments in PRs only
         'issue_comment.created',
-        'discussion_comment.created'
+        'discussion_comment.created',
+        'discussion.created',
+        'issues.opened'
 
       ],
       this.handleCommentEvents.bind(this)

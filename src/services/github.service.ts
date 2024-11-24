@@ -12,16 +12,16 @@ type SafeRequestCallback<T> = () => Promise<T>;
 
 export class GitHubService {
   private static async safeRequest<T>(
-    context: Context<'pull_request'>,
+    context: Context,
     operation: string,
     callback: SafeRequestCallback<T>
   ): Promise<T> {
     try {
       return await callback();
     } catch (error) {
-      const { owner, name } = context.payload.repository;
+      const { owner, repo } = context.repo();
 
-      systemLogger.error(new SystemError(`${operation} failed for ${owner}/${name}`, Severity.ERROR, error));
+      systemLogger.error(new SystemError(`${operation} failed for ${owner}/${repo}`, Severity.ERROR, error));
 
       throw error;
     }
@@ -29,29 +29,27 @@ export class GitHubService {
 
   static getGitHubRepoVariable(
     variableName: string,
-    context: Context<'pull_request'>
+    context: Context
   ): Promise<RestEndpointMethodTypes['actions']['getRepoVariable']['response']> {
-    const { octokit, payload } = context;
+    const { octokit } = context;
+    const { owner, repo } = context.repo();
 
     return this.safeRequest(context, 'get repository variable', () =>
       octokit.actions.getRepoVariable({
-        owner: payload.repository.owner.login,
-        repo: payload.repository.name,
+        owner,
+        repo,
         name: variableName
       })
     );
   }
 
-  static listFiles(
-    context: Context<'pull_request'>
-  ): Promise<RestEndpointMethodTypes['pulls']['listFiles']['response']> {
-    const { owner, name } = context.payload.repository;
-    const pullRequestNumber = context.payload.pull_request.number;
+  static listFiles(context: Context): Promise<RestEndpointMethodTypes['pulls']['listFiles']['response']> {
+    const { owner, repo, pull_number } = context.pullRequest();
 
     return context.octokit.pulls.listFiles({
-      owner: owner.login,
-      repo: name,
-      pull_number: pullRequestNumber
+      owner,
+      repo,
+      pull_number
     });
   }
 
@@ -60,17 +58,14 @@ export class GitHubService {
   }
 
   static paginateListComments(
-    context: Context<'pull_request'>
+    context: Context
   ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data']> {
-    const {
-      octokit,
-      payload: { repository, pull_request }
-    } = context;
+    const { issue_number, owner, repo } = context.issue();
 
-    return octokit.paginate(octokit.issues.listComments, {
-      owner: repository.owner.login,
-      repo: repository.name,
-      issue_number: pull_request.number
+    return context.octokit.paginate(context.octokit.issues.listComments, {
+      owner,
+      repo,
+      issue_number
     });
   }
 
@@ -90,16 +85,16 @@ export class GitHubService {
   }
 
   static getFileFromRepo(
-    context: Context<'pull_request'>,
+    context: Context,
     branch: string,
     path: string
   ): Promise<RestEndpointMethodTypes['repos']['getContent']['response']> {
-    const { owner, name } = context.payload.repository;
+    const { owner, repo } = context.repo();
 
     return this.safeRequest(context, 'get file from repository', () =>
       context.octokit.repos.getContent({
-        owner: owner.login,
-        repo: name,
+        owner,
+        repo,
         ref: branch,
         path
       })
@@ -107,20 +102,20 @@ export class GitHubService {
   }
 
   static async getPullRequestFilesContent(context: Context<'pull_request'>): Promise<FileContent[]> {
-    const { owner, name } = context.payload.repository;
+    const { owner, repo, pull_number } = context.pullRequest();
     const { sha } = context.payload.pull_request.head;
 
     return this.safeRequest(context, 'get pull request files content', async () => {
       const files = await context.octokit.pulls.listFiles({
-        owner: owner.login,
-        repo: name,
-        pull_number: context.payload.pull_request.number
+        owner,
+        repo,
+        pull_number
       });
 
       const filePromises = files.data.map(async (file) => {
         const content = await context.octokit.repos.getContent({
-          owner: owner.login,
-          repo: name,
+          owner,
+          repo,
           path: file.filename,
           ref: sha
         });
@@ -145,36 +140,31 @@ export class GitHubService {
   }
 
   static getReviewComment(
-    context: Context<'pull_request_review_comment'>,
+    context: Context,
     commentId: number
   ): Promise<RestEndpointMethodTypes['pulls']['getReviewComment']['response']> {
-    const {
-      repository: { owner, name }
-    } = context.payload;
+    const { owner, repo } = context.repo();
 
     return this.safeRequest(context, 'get review comment', () =>
       context.octokit.pulls.getReviewComment({
-        owner: owner.login,
-        repo: name,
+        owner,
+        repo,
         comment_id: commentId!
       })
     );
   }
 
   static createComment(
-    context: Context<'pull_request'>,
+    context: Context,
     body: string
   ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const {
-      octokit,
-      payload: { repository, pull_request }
-    } = context;
+    const { issue_number, owner, repo } = context.issue();
 
     return this.safeRequest(context, 'create comment', () =>
-      octokit.issues.createComment({
-        owner: repository.owner.login,
-        repo: repository.name,
-        issue_number: pull_request.number,
+      context.octokit.issues.createComment({
+        owner,
+        repo,
+        issue_number,
         body
       })
     );
@@ -191,15 +181,15 @@ export class GitHubService {
     position: number
   ): Promise<RestEndpointMethodTypes['pulls']['createReviewComment']['response']> {
     const {
-      octokit,
-      payload: { repository, pull_request }
+      payload: { pull_request }
     } = context;
+    const { pull_number, owner, repo } = context.pullRequest();
 
     return this.safeRequest(context, 'create inline review comment', () =>
-      octokit.pulls.createReviewComment({
-        owner: repository.owner.login,
-        repo: repository.name,
-        pull_number: pull_request.number,
+      context.octokit.pulls.createReviewComment({
+        owner,
+        repo,
+        pull_number,
         body,
         path,
         position,
@@ -213,15 +203,15 @@ export class GitHubService {
     body: string
   ): Promise<RestEndpointMethodTypes['pulls']['createReplyForReviewComment']['response']> {
     const {
-      octokit,
-      payload: { repository, pull_request, comment }
+      payload: { comment }
     } = context;
+    const { pull_number, owner, repo } = context.pullRequest();
 
     return this.safeRequest(context, 'create pull request review comment', () =>
-      octokit.pulls.createReplyForReviewComment({
-        owner: repository.owner.login,
-        repo: repository.name,
-        pull_number: pull_request.number,
+      context.octokit.pulls.createReplyForReviewComment({
+        owner,
+        repo,
+        pull_number,
         comment_id: comment.id,
         body
       })
@@ -229,19 +219,16 @@ export class GitHubService {
   }
 
   static createIssueComment(
-    context: Context<'issue_comment'>,
+    context: Context,
     body: string
   ): Promise<RestEndpointMethodTypes['issues']['createComment']['response']> {
-    const {
-      octokit,
-      payload: { repository, issue }
-    } = context;
+    const { issue_number, owner, repo } = context.issue();
 
     return this.safeRequest(context, 'create issue comment', () =>
-      octokit.issues.createComment({
-        owner: repository.owner.login,
-        repo: repository.name,
-        issue_number: issue.number,
+      context.octokit.issues.createComment({
+        owner,
+        repo,
+        issue_number,
         body
       })
     );
@@ -252,14 +239,13 @@ export class GitHubService {
     body: string
   ): Promise<AddDiscussionCommentResponse['addDiscussionComment']['comment']> {
     const {
-      octokit,
       payload: {
         discussion: { node_id: discussionId }
       }
     } = context;
 
     return this.safeRequest(context, 'create discussion comment', async () => {
-      const response = await octokit.graphql<AddDiscussionCommentResponse>(addDiscussionCommentGraphql, {
+      const response = await context.octokit.graphql<AddDiscussionCommentResponse>(addDiscussionCommentGraphql, {
         discussionId,
         body
       });
@@ -269,19 +255,16 @@ export class GitHubService {
   }
 
   static updateComment(
-    context: Context<'pull_request'>,
+    context: Context,
     commentId: number,
     body: string
   ): Promise<RestEndpointMethodTypes['issues']['updateComment']['response']> {
-    const {
-      octokit,
-      payload: { repository }
-    } = context;
+    const { owner, repo } = context.repo();
 
     return this.safeRequest(context, 'update comment', () =>
-      octokit.issues.updateComment({
-        owner: repository.owner.login,
-        repo: repository.name,
+      context.octokit.issues.updateComment({
+        owner,
+        repo,
         comment_id: commentId,
         body
       })

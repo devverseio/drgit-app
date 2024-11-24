@@ -1,1 +1,4 @@
+{{quoteReply}}
+
+@{{username}},
 {{response}}

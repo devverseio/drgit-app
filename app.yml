@@ -13,6 +13,8 @@ default_events:
   - issue_comment
   - member
   - push
+  - issues
+  - discussion
 
 default_permissions:
   actions: read

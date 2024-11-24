@@ -1,14 +1,23 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { Label } from '@octokit/webhooks-types';
+import {
+  Discussion,
+  DiscussionCommentCreatedEvent,
+  Issue,
+  IssueComment,
+  Label,
+  PullRequestReviewComment
+} from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
-import { isDiscussion, isPullRequest } from '~helpers';
+import { isDiscussion, isDiscussionComment, isPullRequest } from '~helpers';
 import { AppService, CacheService, GitHubService, QueueService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
 export class ChatSkipConditions {
   constructor(
-    private readonly context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
+    private readonly context: Context<
+      'issue_comment' | 'discussion_comment' | 'pull_request_review_comment' | 'issues' | 'discussion'
+    >,
     private readonly config: Config,
     private readonly appService: AppService,
     private readonly cacheService: CacheService,
@@ -85,14 +94,27 @@ export class ChatSkipConditions {
   }
 
   private isAutoReplied(): boolean {
-    const { comment } = this.context.payload;
+    let comment:
+      | IssueComment
+      | PullRequestReviewComment
+      | DiscussionCommentCreatedEvent['comment']
+      | Discussion
+      | Issue;
+    if ('comment' in this.context.payload) {
+      comment = this.context.payload.comment;
+    } else if ('discussion' in this.context.payload) {
+      comment = this.context.payload.discussion;
+    } else {
+      comment = this.context.payload.issue;
+    }
+
     const slug = this.appService.getAppSlug();
 
-    return ChatConfig.getChatAuto(this.context, this.config) || comment.body.includes(`@${slug}`);
+    return ChatConfig.getChatAuto(this.context, this.config) || (!!comment.body && comment.body.includes(`@${slug}`));
   }
 
   private isCategoryIgnored(): boolean {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload)) {
       const { category } = this.context.payload.discussion;
 
       return ChatConfig.getChatIgnoreCategory(this.config).some((ignored) =>
@@ -124,7 +146,20 @@ export class ChatSkipConditions {
   }
 
   private isUserIgnored(): boolean {
-    const { comment } = this.context.payload;
+    let comment:
+      | IssueComment
+      | PullRequestReviewComment
+      | DiscussionCommentCreatedEvent['comment']
+      | Discussion
+      | Issue;
+    if ('comment' in this.context.payload) {
+      comment = this.context.payload.comment;
+    } else if ('discussion' in this.context.payload) {
+      comment = this.context.payload.discussion;
+    } else {
+      comment = this.context.payload.issue;
+    }
+
     const user = comment.user.login.toLowerCase();
     const { always, never } = ChatConfig.getChatAllow(this.context, this.config);
 
@@ -165,7 +200,7 @@ export class ChatSkipConditions {
   }
 
   private getTitle(): string {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return this.context.payload.discussion.title;
     }
 
@@ -177,7 +212,7 @@ export class ChatSkipConditions {
   }
 
   private getLocked(): boolean {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return this.context.payload.discussion.locked;
     }
 
@@ -185,11 +220,11 @@ export class ChatSkipConditions {
       return this.context.payload.pull_request.locked;
     }
 
-    return this.context.payload.issue.locked;
+    return !!this.context.payload.issue.locked;
   }
 
   private getClosed(): boolean {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return this.context.payload.discussion.state !== 'open';
     }
 
@@ -201,17 +236,17 @@ export class ChatSkipConditions {
   }
 
   private getLabels(): Label[] {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return [];
     } else if (isPullRequest(this.context.payload)) {
       return this.context.payload.pull_request.labels;
     } else {
-      return this.context.payload.issue.labels;
+      return this.context.payload.issue.labels ?? [];
     }
   }
 
   private async getBranchName(): Promise<string | null> {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return null;
     } else if (isPullRequest(this.context.payload)) {
       return this.context.payload.pull_request.head.ref;
@@ -234,7 +269,7 @@ export class ChatSkipConditions {
   }
 
   private getDraft(): boolean {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
     } else if (isPullRequest(this.context.payload)) {
       return !!this.context.payload.pull_request.draft;
@@ -244,7 +279,7 @@ export class ChatSkipConditions {
   }
 
   private async getMerged(): Promise<boolean> {
-    if (isDiscussion(this.context.payload)) {
+    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
     } else if (isPullRequest(this.context.payload)) {
       return !!this.context.payload.pull_request.merged_at;
