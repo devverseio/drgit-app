@@ -48,11 +48,11 @@ export class ChatSkipConditions {
         return true;
       }
 
+      const { sender } = this.context.payload;
+
       return (
-        !contributors.some(
-          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
-        ) &&
-        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
+        !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.login.toLowerCase()) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
     }
 
