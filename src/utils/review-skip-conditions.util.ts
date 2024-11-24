@@ -103,8 +103,12 @@ export class ReviewSkipConditions {
     const user = this.context.payload.pull_request.user.login.toLowerCase();
     const { always, never } = this.config.review.allow['pull-requests'];
 
+    if (always.length > 0 && always.includes(user)) {
+      return false;
+    }
+
     // Skip if user is excepted or not explicitly allowed
-    return never.includes(user) || (!always.includes(user) && always.length > 0);
+    return never.includes(user);
   }
 
   private getStopOnConfig(key: keyof Config['review']['stop-on']['pull-requests']): boolean {

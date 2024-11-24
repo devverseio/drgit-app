@@ -111,8 +111,12 @@ export class ChatSkipConditions {
     const user = comment.user.login.toLowerCase();
     const { always, never } = ChatConfig.getChatAllow(this.context, this.config);
 
+    if (always.length > 0 && always.includes(user)) {
+      return false;
+    }
+
     // Skip if user is excepted or not explicitly allowed
-    return never.includes(user) || (!always.includes(user) && always.length > 0);
+    return never.includes(user);
   }
 
   private isLabelIgnored(): boolean {
