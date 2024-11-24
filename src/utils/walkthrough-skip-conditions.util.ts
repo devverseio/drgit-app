@@ -100,7 +100,7 @@ export class WalkthroughSkipConditions {
   }
 
   private isUserIgnored(): boolean {
-    const user = this.context.payload.pull_request.user.login.toLowerCase();
+    const user = this.context.payload.sender.login.toLowerCase();
     const { always, never } = this.config.walkthrough.allow['pull-requests'];
 
     if (!!always.length && always.includes(user)) {

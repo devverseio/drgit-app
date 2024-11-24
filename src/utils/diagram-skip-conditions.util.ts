@@ -100,11 +100,14 @@ export class DiagramSkipConditions {
   }
 
   private isUserIgnored(): boolean {
-    const user = this.context.payload.pull_request.user.login.toLowerCase();
+    const user = this.context.payload.sender.login.toLowerCase();
     const { always, never } = this.config.diagram.allow['pull-requests'];
 
-    // Skip if user is excepted or not explicitly allowed
-    return never.includes(user) || (!always.includes(user) && always.length > 0);
+    if (!!always.length && always.includes(user)) {
+      return false;
+    }
+
+    return never.includes(user);
   }
 
   private getIgnoreConfig(key: keyof Config['diagram']['ignore']['pull-requests']): string[] {
