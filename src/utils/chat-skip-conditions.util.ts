@@ -9,7 +9,7 @@ import {
 } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
-import { isDiscussion, isDiscussionComment, isPullRequest } from '~helpers';
+import { isDiscussion, isDiscussionComment, isPullRequestComment, isPullRequestReviewComment } from '~helpers';
 import { AppService, CacheService, GitHubService, QueueService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
@@ -73,7 +73,13 @@ export class ChatSkipConditions {
     const { 'authors-only': authorsOnly, always } = ChatConfig.getChatAllow(this.context, this.config);
 
     if (authorsOnly) {
-      const { owner } = this.context.issue();
+      let owner;
+      if (isPullRequestReviewComment(this.context.payload) || isPullRequestComment(this.context.payload)) {
+        owner = this.context.pullRequest();
+      } else {
+        owner = this.context.issue();
+      }
+
       const { sender } = this.context.payload;
 
       return (
@@ -204,7 +210,7 @@ export class ChatSkipConditions {
       return this.context.payload.discussion.title;
     }
 
-    if (isPullRequest(this.context.payload)) {
+    if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.title;
     }
 
@@ -216,7 +222,7 @@ export class ChatSkipConditions {
       return this.context.payload.discussion.locked;
     }
 
-    if (isPullRequest(this.context.payload)) {
+    if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.locked;
     }
 
@@ -228,7 +234,7 @@ export class ChatSkipConditions {
       return this.context.payload.discussion.state !== 'open';
     }
 
-    if (isPullRequest(this.context.payload)) {
+    if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.state === 'closed';
     }
 
@@ -238,7 +244,7 @@ export class ChatSkipConditions {
   private getLabels(): Label[] {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return [];
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.labels;
     } else {
       return this.context.payload.issue.labels ?? [];
@@ -248,7 +254,7 @@ export class ChatSkipConditions {
   private async getBranchName(): Promise<string | null> {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return null;
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.head.ref;
     } else {
       const { issue } = this.context.payload;
@@ -271,7 +277,7 @@ export class ChatSkipConditions {
   private getDraft(): boolean {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return !!this.context.payload.pull_request.draft;
     } else {
       return !!this.context.payload.issue.draft;
@@ -281,7 +287,7 @@ export class ChatSkipConditions {
   private async getMerged(): Promise<boolean> {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return !!this.context.payload.pull_request.merged_at;
     } else {
       const { issue } = this.context.payload;

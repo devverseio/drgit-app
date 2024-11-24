@@ -11,7 +11,7 @@ import { toneDetails } from '~common/consts';
 import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
-import { isDiscussion, isDiscussionComment, isPullRequest } from '~helpers';
+import { isDiscussion, isDiscussionComment, isPullRequestReviewComment } from '~helpers';
 import { AppService, CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
@@ -84,7 +84,7 @@ export class ChatHandler implements Handler<CommentEvent> {
           language: config.language
         }),
         model: this.openAiService.getModel(
-          isPullRequest(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
+          isPullRequestReviewComment(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
           apiKey
         ),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: contextBody })
@@ -101,7 +101,7 @@ export class ChatHandler implements Handler<CommentEvent> {
   private async createComment(context: Context<CommentEvent>, replyContent: string): Promise<void> {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createDiscussionComment(context, replyContent));
-    } else if (isPullRequest(context.payload)) {
+    } else if (isPullRequestReviewComment(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createPullRequestReviewComment(context, replyContent));
     } else {
       await this.queueService.schedule(() => GitHubService.createIssueComment(context, replyContent));
@@ -110,7 +110,7 @@ export class ChatHandler implements Handler<CommentEvent> {
 
   private async getContextBody(context: Context<CommentEvent>): Promise<string | null> {
     return this.queueService.schedule(async () => {
-      if (isPullRequest(context.payload) && context.payload.comment.in_reply_to_id) {
+      if (isPullRequestReviewComment(context.payload) && context.payload.comment.in_reply_to_id) {
         const reviewComment = await GitHubService.getReviewComment(context, context.payload.comment.in_reply_to_id);
 
         return reviewComment.data.body;

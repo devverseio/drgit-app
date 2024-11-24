@@ -56,7 +56,7 @@ export class WalkthroughSkipConditions {
     const { 'authors-only': authorsOnly, always } = this.config.walkthrough.allow['pull-requests'];
 
     if (authorsOnly) {
-      const { owner } = this.context.issue();
+      const { owner } = this.context.pullRequest();
       const { sender } = this.context.payload;
 
       return (

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Context } from 'probot';
 import { describe, expect, it } from 'vitest';
-import { isDiscussion, isPullRequest } from '../../src/helpers';
+import { isDiscussion, isPullRequestReviewComment } from '../../src/helpers';
 
 describe('event helpers', () => {
   it('should return true when payload is a discussion comment', () => {
@@ -28,7 +28,7 @@ describe('event helpers', () => {
   it('should return false when payload is missing expected properties', () => {
     const payload = {} as any;
     const resultDiscussion = isDiscussion(payload);
-    const resultPullRequest = isPullRequest(payload);
+    const resultPullRequest = isPullRequestReviewComment(payload);
 
     expect(resultDiscussion).toBe(false);
     expect(resultPullRequest).toBe(false);
@@ -37,7 +37,7 @@ describe('event helpers', () => {
   it('should return false when payload is empty for both isDiscussion and isPullRequest', () => {
     const payload = {} as any;
     const discussionResult = isDiscussion(payload);
-    const pullRequestResult = isPullRequest(payload);
+    const pullRequestResult = isPullRequestReviewComment(payload);
 
     expect(discussionResult).toBe(false);
     expect(pullRequestResult).toBe(false);
@@ -52,7 +52,7 @@ describe('event helpers', () => {
 
   it('should return true when payload is a pull request review comment', () => {
     const payload = { pull_request: {} } as Context<'pull_request_review_comment'>['payload'];
-    const result = isPullRequest(payload);
+    const result = isPullRequestReviewComment(payload);
 
     expect(result).toBe(true);
   });
