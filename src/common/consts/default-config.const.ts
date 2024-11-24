@@ -11,7 +11,7 @@ export const defaultConfig: Config = {
       profile: Profile.ASSERTIVE
     },
     allow: {
-      'pull-requests': { always: [], never: [] }
+      'pull-requests': { always: [], never: [], 'contributors-only': false }
     }
   },
   summary: {
@@ -35,7 +35,60 @@ export const defaultConfig: Config = {
     allow: {
       'pull-requests': {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
+      }
+    }
+  },
+  diagram: {
+    enabled: true,
+    ignore: {
+      'pull-requests': {
+        labels: [],
+        titles: [],
+        branches: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
+    tone: Tone.INFORMAL,
+    allow: {
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
+      }
+    }
+  },
+  walkthrough: {
+    enabled: true,
+    ignore: {
+      'pull-requests': {
+        labels: [],
+        titles: [],
+        branches: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
+    tone: Tone.INFORMAL,
+    allow: {
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
       }
     }
   },
@@ -51,20 +104,27 @@ export const defaultConfig: Config = {
       discussions: { closed: true, locked: false },
       issues: { closed: true, locked: false, draft: true }
     },
-    auto: true,
+    auto: {
+      'pull-requests': true,
+      discussions: true,
+      issues: true
+    },
     tone: Tone.INFORMAL,
     allow: {
       'pull-requests': {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       },
       discussions: {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       },
       issues: {
         always: [],
-        never: []
+        never: [],
+        'contributors-only': false
       }
     }
   },
@@ -79,5 +139,7 @@ export const defaultConfig: Config = {
     }
   },
   language: 'English (United States)',
-  'early-access': false
+  'early-access': {
+    enabled: false
+  }
 };

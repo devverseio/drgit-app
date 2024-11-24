@@ -2,13 +2,14 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject, generateText } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
-import { toneDescription } from '~common/consts';
+import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
-import { Config, FileContent, SummaryFileContext } from '~common/types';
-import { aiConfig } from '~configs';
-import { GenerateReportError } from '~errors';
-import { calculateContentTokens, isError, isTextContent } from '~helpers';
-import { GitHubService, OpenAiService, RateLimitedQueueService, TemplateService } from '~services';
+import { Handler } from '~common/interfaces';
+import { Config, FileContent, FileContext } from '~common/types';
+import { aiConfig, appConfig } from '~configs';
+import { SystemError } from '~errors';
+import { calculateContentTokens, isTextContent } from '~helpers';
+import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import {
   summaryCommentTemplate,
   summaryCreatePromptTemplate,
@@ -16,77 +17,67 @@ import {
   summaryUpdatePromptTemplate
 } from '~templates';
 import { SummarySkipConditions } from '~utils';
-import { BaseHandler } from './base.handler';
 
-export class SummaryHandler extends BaseHandler<'pull_request'> {
-  private context!: Context<'pull_request'>;
-  private config!: Config;
-  private apiKey!: string;
-
+export class SummaryHandler implements Handler<'pull_request'> {
   constructor(
     private readonly openAiService: OpenAiService,
-    private readonly queueService: RateLimitedQueueService
-  ) {
-    super();
-  }
+    private readonly queueService: QueueService,
+    private readonly cacheService: CacheService
+  ) {}
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    this.context = context;
-    this.apiKey = apiKey;
-    this.config = config;
+    const shouldSkip = await new SummarySkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
 
-    try {
-      const shouldSkip = new SummarySkipConditions(this.context, this.config).shouldSkip();
+    if (shouldSkip) {
+      return;
+    }
 
-      if (shouldSkip) {
-        return;
-      }
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
+    const fileContexts = await this.generateFileContexts(apiKey, fileContents);
+    const existingComment = await this.findExistingComment(context);
+    const summary = await this.generateSummary(
+      apiKey,
+      config,
+      fileContexts,
+      existingComment?.body?.split('<!-- heading title summary -->')[1] // FIX: This is a temporary fix
+    );
 
-      const fileContents = await GitHubService.getPullRequestFilesContent(this.context);
-      const summaryFileContexts = await this.generateFileContexts(fileContents);
-      const existingSummaryComment = await this.findExistingSummaryComment();
-      const summary = await this.generateSummary(summaryFileContexts, existingSummaryComment?.body);
+    if (existingComment?.id) {
+      await this.queueService.schedule(() =>
+        GitHubService.updateComment(
+          context,
+          existingComment.id,
+          TemplateService.render(summaryCommentTemplate, {
+            summary,
+            commentType: appConfig.metadata.summary
+          })
+        )
+      );
+    } else {
+      const commentBody = TemplateService.render(summaryCommentTemplate, {
+        summary: summary,
+        commentType: appConfig.metadata.summary
+      });
 
-      if (existingSummaryComment?.id) {
-        await GitHubService.updateComment(context, existingSummaryComment.id, summary);
-      } else {
-        const summaryCommentBody = TemplateService.render(summaryCommentTemplate, {
-          summary,
-          updatedAt: new Date().toUTCString()
-        });
-
-        await GitHubService.createComment(context, summaryCommentBody);
-      }
-    } catch (error: unknown) {
-      this.handleError(error, this.config, this.context.payload.repository.html_url);
+      await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
     }
   }
 
-  private async findExistingSummaryComment(): Promise<
-    RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined
-  > {
-    const {
-      octokit,
-      payload: { repository, pull_request }
-    } = this.context;
+  private async findExistingComment(
+    context: Context<'pull_request'>
+  ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined> {
+    const comments = await this.queueService.schedule(() => GitHubService.paginateListComments(context));
 
-    const { data: comments } = await octokit.issues.listComments({
-      owner: repository.owner.login,
-      repo: repository.name,
-      issue_number: pull_request.number
-    });
-
-    // FIX This should be handled automatically or use a better way to detect
-    return comments.find((comment) => comment.body?.includes('## Summary by Dr. Git'));
+    return comments.find((comment) => comment.body?.includes(appConfig.metadata.summary));
   }
 
-  private async generateFileContexts(fileContents: FileContent[]): Promise<SummaryFileContext[]> {
+  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<FileContext[]> {
     try {
       const filesContexts = Promise.all(
         fileContents
           .filter((file) => isTextContent(file.content))
           .map(async (file) => {
-            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.models.summary);
+            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model.summary);
 
             if (contentTpm > aiConfig.maxTpm) {
               return this.makeSkippedLargeFileContext(file);
@@ -94,19 +85,22 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
 
             return this.queueService.schedule(async () => {
               try {
-                const result = await generateObject<SummaryFileContext>({
-                  topP: aiConfig.summaryTopP,
-                  model: this.openAiService.getModel(aiConfig.models.summary, this.apiKey),
-                  system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
-                  prompt: `Filename: ${file.name}\nPath: ${file.path}\nContent:\n${file.content}`,
-                  schema: z.object({
-                    name: z.string().describe('The name of the file'),
-                    path: z.string().describe('The path of the file'),
-                    context: z.string().describe('The context of the file')
+                const result = await this.queueService.schedule(() =>
+                  generateObject<FileContext>({
+                    topP: aiConfig.topP.summary,
+                    model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
+                    system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
+                    prompt: `create a proper and clean context using these:\nFilename: ${file.name}\nPath: ${file.path}\nContent: ${file.content}`,
+                    schema: z.object({
+                      name: z.string().describe('The name of the file'),
+                      path: z.string().describe('The path of the file'),
+                      context: z.string().describe('The context of the file')
+                    })
                   })
-                });
+                );
                 return result.object;
               } catch {
+                // TODO I expect we don't need this line
                 return this.makeSkippedLargeFileContext(file);
               }
             });
@@ -114,41 +108,46 @@ export class SummaryHandler extends BaseHandler<'pull_request'> {
       );
 
       return filesContexts;
-    } catch (error: unknown) {
-      throw new GenerateReportError('Failed to generate AI report', Severity.ERROR, isError(error) ? error : undefined);
+    } catch (error) {
+      throw new SystemError('Failed to generate summary', Severity.ERROR, error);
     }
   }
 
   private async generateSummary(
-    summaryContexts: SummaryFileContext[],
-    existingSummaryCommentBody: string | undefined
+    apiKey: string,
+    config: Config,
+    summaryContexts: FileContext[],
+    existingCommentBody: string | undefined
   ): Promise<string> {
     try {
       const filesContext = summaryContexts.map((file) => file.path + ': ' + file.context).join('\n');
-      const result = await generateText({
-        topP: aiConfig.summaryTopP,
-        model: this.openAiService.getModel(aiConfig.models.summary, this.apiKey),
-        system: TemplateService.render(summarySystemTemplate, {
-          tone: toneDescription[this.config.summary.tone],
-          language: this.config.language
-        }),
-        prompt: existingSummaryCommentBody
-          ? TemplateService.render(summaryUpdatePromptTemplate, {
-              existingSummary: existingSummaryCommentBody,
-              filesContext
-            })
-          : TemplateService.render(summaryCreatePromptTemplate, {
-              filesContext
-            })
-      });
+      const result = await this.queueService.schedule(() =>
+        generateText({
+          topP: aiConfig.topP.summary,
+          model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
+          system: TemplateService.render(summarySystemTemplate, {
+            tone: toneDetails[config.summary.tone],
+            language: config.language
+          }),
+          prompt: existingCommentBody
+            ? TemplateService.render(summaryUpdatePromptTemplate, {
+                existingSummary: existingCommentBody,
+                filesContext
+              })
+            : TemplateService.render(summaryCreatePromptTemplate, {
+                filesContext
+              })
+        })
+      );
 
       return result.text;
     } catch {
+      // TODO I expect we should throw an exception here
       return 'No summary available';
     }
   }
 
-  private makeSkippedLargeFileContext(fileContent: FileContent): SummaryFileContext {
+  private makeSkippedLargeFileContext(fileContent: FileContent): FileContext {
     const { name, path } = fileContent;
 
     return {

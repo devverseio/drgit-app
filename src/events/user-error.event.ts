@@ -1,15 +1,16 @@
-import { EventEmitter } from 'events';
 import { Config } from '~common/types';
+import { TypedEventEmitter } from '~utils';
 import { EventErrorPayload } from './payloads';
 
-export class UserErrorEvent extends EventEmitter<
-  Record<'user.error', [EventErrorPayload, Config | undefined, string]>
-> {
-  private static instance: UserErrorEvent;
+type EventMap = {
+  'user.error': [EventErrorPayload, Config | undefined, string];
+};
 
-  private constructor() {
-    super();
-  }
+export class UserErrorEvent {
+  private static instance: UserErrorEvent;
+  private readonly eventEmitter = new TypedEventEmitter<EventMap>();
+
+  private constructor() {}
 
   static getInstance(): UserErrorEvent {
     if (!UserErrorEvent.instance) {
@@ -19,11 +20,15 @@ export class UserErrorEvent extends EventEmitter<
     return UserErrorEvent.instance;
   }
 
-  emitErrorEvent(data: [EventErrorPayload, Config | undefined, string]): void {
-    this.emit('user.error', ...data);
+  emitErrorEvent(data: EventMap['user.error']): boolean {
+    return this.eventEmitter.emit('user.error', ...data);
   }
 
-  onErrorEvent(listener: (data: [EventErrorPayload, Config | undefined, string]) => void): void {
-    this.on('user.error', (...data) => listener(data));
+  onErrorEvent(listener: (...data: EventMap['user.error']) => void): void {
+    this.eventEmitter.on('user.error', listener);
+  }
+
+  offErrorEvent(listener: (...data: EventMap['user.error']) => void): void {
+    this.eventEmitter.off('user.error', listener);
   }
 }

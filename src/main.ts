@@ -1,11 +1,11 @@
 import { Probot } from 'probot';
 import { AppHandler } from '~handlers';
 
-// TODO Pass our appLogger to Probot.logger
+// TODO Set our systemLogger to Probot
+// TODO Handle simulating receiving webhooks https://probot.github.io/docs/simulating-webhooks/ for development
 export default async (app: Probot): Promise<void> => {
   const application = new AppHandler();
 
   await application.init();
-
   application.registerEventHandlers(app);
 };

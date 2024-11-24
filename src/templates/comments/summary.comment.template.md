@@ -1,6 +1,5 @@
-## Summary by Dr. Git
-
+# Summary by Dr. Git
+<!-- heading title summary -->
 {{summary}}
 
----
-Last updated at {{updatedAt}}
+{{commentType}}

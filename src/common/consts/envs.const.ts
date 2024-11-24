@@ -1,7 +1,9 @@
 export const envs = {
   openAiKey: process.env.OPEN_AI_KEY,
   hashKey: process.env.HASH_KEY,
-  nodeEnv: process.env.NODE_ENV,
+  env: process.env.NODE_ENV,
+  isProduction: process.env.NODE_ENV === 'production',
+  isDevelopment: process.env.NODE_ENV === 'development',
   probot: {
     port: Number(process.env.PORT),
     webhookPath: process.env.WEBHOOK_PROXY_URL,
@@ -20,5 +22,11 @@ export const envs = {
       port: process.env.EMAIL_SMTP_PORT,
       secure: process.env.EMAIL_SMTP_SECURE
     }
+  },
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: process.env.REDIS_PORT,
+    password: process.env.REDIS_PASSWORD,
+    db: process.env.REDIS_DB
   }
 };

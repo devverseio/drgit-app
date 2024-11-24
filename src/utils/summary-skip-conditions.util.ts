@@ -1,14 +1,18 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Config } from '~common/types';
+import { CacheService } from '~services';
 
 export class SummarySkipConditions {
   constructor(
     private readonly context: Context<'pull_request'>,
-    private readonly config: Config
+    private readonly config: Config,
+    private readonly cacheService: CacheService,
+    private readonly apiKey: string
   ) {}
 
-  shouldSkip(): boolean {
-    const skipChecks: boolean[] = [
+  async shouldSkip(): Promise<boolean> {
+    const skipChecks = [
       this.isDisabled(),
       this.isLabelIgnored(),
       this.isTitleIgnored(),
@@ -17,10 +21,34 @@ export class SummarySkipConditions {
       this.isDraft(),
       this.isLocked(),
       this.isMerged(),
-      this.isUserIgnored()
+      this.isUserIgnored(),
+      this.isContributorOnly()
     ];
 
-    return skipChecks.some(Boolean);
+    return (await Promise.all(skipChecks)).some(Boolean);
+  }
+
+  private async isContributorOnly(): Promise<boolean> {
+    const { 'contributors-only': contributorsOnly, always } = this.config.summary.allow['pull-requests'];
+
+    if (contributorsOnly) {
+      const contributors = await this.cacheService.get<
+        RestEndpointMethodTypes['repos']['listContributors']['response']['data']
+      >(`github/${this.apiKey}:contributors`);
+
+      if (!contributors) {
+        return true;
+      }
+
+      return (
+        !contributors.some(
+          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+        ) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
+      );
+    }
+
+    return false;
   }
 
   private isDisabled(): boolean {
@@ -72,11 +100,14 @@ export class SummarySkipConditions {
   }
 
   private isUserIgnored(): boolean {
-    const user = this.context.payload.pull_request.user.login.toLowerCase();
+    const user = this.context.payload.sender.login.toLowerCase();
     const { always, never } = this.config.summary.allow['pull-requests'];
 
-    // Skip if user is excepted or not explicitly allowed
-    return never.includes(user) || (!always.includes(user) && always.length > 0);
+    if (!!always.length && always.includes(user)) {
+      return false;
+    }
+
+    return never.includes(user);
   }
 
   private getIgnoreConfig(key: keyof Config['summary']['ignore']['pull-requests']): string[] {

@@ -1,8 +1,8 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Severity } from '~common/enums';
-import { InternalError, OctokitError } from '~errors';
-import { isError } from '~helpers';
+import { SystemError } from '~errors';
+import { GitHubService } from './github.service';
 
 export class AppService {
   private static instance: AppService;
@@ -21,22 +21,18 @@ export class AppService {
   async init(context: Context): Promise<void> {
     if (!this.appData) {
       try {
-        const { data } = await context.octokit.apps.getAuthenticated();
+        const { data } = await GitHubService.getAuthenticated(context);
 
         this.appData = data;
-      } catch (error: unknown) {
-        throw new OctokitError(
-          'Failed to get authenticated app data',
-          Severity.ERROR,
-          isError(error) ? error : undefined
-        );
+      } catch (error) {
+        throw new SystemError('Failed to get authenticated app data', Severity.ERROR, error);
       }
     }
   }
 
   private ensureInitialized(): void {
     if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
+      throw new SystemError('AppService not initialized. Call init() first.');
     }
   }
 
@@ -44,17 +40,5 @@ export class AppService {
     this.ensureInitialized();
 
     return this.appData!.slug;
-  }
-
-  getBotSlug(): string | undefined {
-    this.ensureInitialized();
-
-    return this.appData!.slug ? `${this.appData!.slug}[bot]` : undefined;
-  }
-
-  getAppNodeId(): string {
-    this.ensureInitialized();
-
-    return this.appData!.node_id;
   }
 }

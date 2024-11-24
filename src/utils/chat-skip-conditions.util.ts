@@ -3,14 +3,17 @@ import { Label } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
 import { isDiscussion, isPullRequest } from '~helpers';
-import { AppService, GitHubService } from '~services';
+import { AppService, CacheService, GitHubService, QueueService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
 export class ChatSkipConditions {
   constructor(
     private readonly context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>,
     private readonly config: Config,
-    private readonly appService: AppService
+    private readonly appService: AppService,
+    private readonly cacheService: CacheService,
+    private readonly queueService: QueueService,
+    private readonly apiKey: string
   ) {}
 
   async shouldSkip(): Promise<boolean> {
@@ -26,10 +29,34 @@ export class ChatSkipConditions {
       this.isLabelIgnored(),
       this.isBranchIgnored(),
       this.isDraft(),
-      this.isMerged()
+      this.isMerged(),
+      this.isContributorOnly()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
+  }
+
+  private async isContributorOnly(): Promise<boolean> {
+    const { 'contributors-only': contributorsOnly, always } = ChatConfig.getChatAllow(this.context, this.config);
+
+    if (contributorsOnly) {
+      const contributors = await this.cacheService.get<
+        RestEndpointMethodTypes['repos']['listContributors']['response']['data']
+      >(`github/${this.apiKey}:contributors`);
+
+      if (!contributors) {
+        return true;
+      }
+
+      return (
+        !contributors.some(
+          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
+        ) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
+      );
+    }
+
+    return false;
   }
 
   private isBot(): boolean {
@@ -44,7 +71,7 @@ export class ChatSkipConditions {
     const { comment } = this.context.payload;
     const slug = this.appService.getAppSlug();
 
-    return ChatConfig.getChatAuto(this.config) || comment.body.includes(`@${slug}`);
+    return ChatConfig.getChatAuto(this.context, this.config) || comment.body.includes(`@${slug}`);
   }
 
   private isCategoryIgnored(): boolean {
@@ -84,8 +111,11 @@ export class ChatSkipConditions {
     const user = comment.user.login.toLowerCase();
     const { always, never } = ChatConfig.getChatAllow(this.context, this.config);
 
-    // Skip if user is excepted or not explicitly allowed
-    return never.includes(user) || (!always.includes(user) && always.length > 0);
+    if (!!always.length && always.includes(user)) {
+      return false;
+    }
+
+    return never.includes(user);
   }
 
   private isLabelIgnored(): boolean {
@@ -175,9 +205,11 @@ export class ChatSkipConditions {
         return null;
       }
 
-      const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
-        this.context,
-        issue.pull_request.url
+      const pullRequest = await this.queueService.schedule(() =>
+        GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
+          this.context,
+          issue.pull_request!.url!
+        )
       );
 
       return pullRequest.data.head.ref;
@@ -206,9 +238,11 @@ export class ChatSkipConditions {
         return false;
       }
 
-      const pullRequest = await GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
-        this.context,
-        issue.pull_request.url
+      const pullRequest = await this.queueService.schedule(() =>
+        GitHubService.get<RestEndpointMethodTypes['pulls']['get']['response']['data']>(
+          this.context,
+          issue.pull_request!.url!
+        )
       );
 
       return pullRequest.data.merged;

@@ -20,6 +20,11 @@ declare global {
       readonly EMAIL_SMTP_HOST: string;
       readonly EMAIL_SMTP_PORT: number;
       readonly EMAIL_SMTP_SECURE: boolean;
+      readonly REDIS_HOST: string;
+      readonly REDIS_PORT: number;
+      readonly REDIS_PASSWORD: string;
+      readonly REDIS_DB: number;
+      readonly REDIS_URL: string;
     }
   }
 }
