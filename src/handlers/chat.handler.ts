@@ -1,3 +1,10 @@
+import {
+  Discussion,
+  DiscussionCommentCreatedEvent,
+  Issue,
+  IssueComment,
+  PullRequestReviewComment
+} from '@octokit/webhooks-types';
 import { generateText } from 'ai';
 import { Context } from 'probot';
 import { toneDetails } from '~common/consts';
@@ -9,7 +16,7 @@ import { AppService, CacheService, GitHubService, OpenAiService, QueueService, T
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
 
-type CommentEvent = 'issue_comment' | 'discussion_comment' | 'pull_request_review_comment';
+type CommentEvent = 'issue_comment' | 'discussion_comment' | 'pull_request_review_comment' | 'discussion' | 'issues';
 
 export class ChatHandler implements Handler<CommentEvent> {
   constructor(
@@ -35,12 +42,38 @@ export class ChatHandler implements Handler<CommentEvent> {
 
     const replyContent = await this.generateReplyContent(context, apiKey, config);
 
+    if (!replyContent) {
+      return;
+    }
+
     await this.createComment(context, replyContent);
   }
 
-  private async generateReplyContent(context: Context<CommentEvent>, apiKey: string, config: Config): Promise<string> {
-    const { comment } = context.payload;
+  private async generateReplyContent(
+    context: Context<CommentEvent>,
+    apiKey: string,
+    config: Config
+  ): Promise<string | null> {
+    let comment:
+      | IssueComment
+      | PullRequestReviewComment
+      | DiscussionCommentCreatedEvent['comment']
+      | Discussion
+      | Issue;
+    if ('comment' in context.payload) {
+      comment = context.payload.comment;
+    } else if ('discussion' in context.payload) {
+      comment = context.payload.discussion;
+    } else {
+      comment = context.payload.issue;
+    }
+
     const contextBody = await this.getContextBody(context);
+
+    if (!contextBody) {
+      return null;
+    }
+
     const formattedContextBody = `> ${contextBody.replace(/\n/g, '\n> ')}\n\n`;
 
     const replyMessage = await this.queueService.schedule(() =>
@@ -54,7 +87,7 @@ export class ChatHandler implements Handler<CommentEvent> {
           isPullRequest(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
           apiKey
         ),
-        prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: comment.body })
+        prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: contextBody })
       })
     );
 
@@ -75,7 +108,7 @@ export class ChatHandler implements Handler<CommentEvent> {
     }
   }
 
-  private async getContextBody(context: Context<CommentEvent>): Promise<string> {
+  private async getContextBody(context: Context<CommentEvent>): Promise<string | null> {
     return this.queueService.schedule(async () => {
       if (isPullRequest(context.payload) && context.payload.comment.in_reply_to_id) {
         const reviewComment = await GitHubService.getReviewComment(context, context.payload.comment.in_reply_to_id);
@@ -83,7 +116,13 @@ export class ChatHandler implements Handler<CommentEvent> {
         return reviewComment.data.body;
       }
 
-      return context.payload.comment.body;
+      if ('comment' in context.payload) {
+        return context.payload.comment.body;
+      } else if ('discussion' in context.payload) {
+        return context.payload.discussion.body;
+      } else {
+        return context.payload.issue.body;
+      }
     });
   }
 }
