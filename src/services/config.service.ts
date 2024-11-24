@@ -46,7 +46,7 @@ export class ConfigService {
         throw new UserError('Invalid Dr. Git API key', Severity.ERROR);
       }
 
-      return apiKey;
+      return this.cacheService.set(apiKeyCacheKey, apiKey, cacheConfig.ttl);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
       // Octokit throws RequestError if fails, but we need to check the status only because the error is not an instance of RequestError
