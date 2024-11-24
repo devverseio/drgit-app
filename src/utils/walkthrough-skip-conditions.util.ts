@@ -29,7 +29,7 @@ export class WalkthroughSkipConditions {
   }
 
   private async isContributorOnly(): Promise<boolean> {
-    const { 'contributors-only': contributorsOnly, always } = this.config.summary.allow['pull-requests'];
+    const { 'contributors-only': contributorsOnly, always } = this.config.walkthrough.allow['pull-requests'];
 
     if (contributorsOnly) {
       const contributors = await this.cacheService.get<
@@ -52,7 +52,7 @@ export class WalkthroughSkipConditions {
   }
 
   private isDisabled(): boolean {
-    return !this.config.summary.enabled;
+    return !this.config.walkthrough.enabled;
   }
 
   private isClosed(): boolean {
@@ -101,17 +101,17 @@ export class WalkthroughSkipConditions {
 
   private isUserIgnored(): boolean {
     const user = this.context.payload.pull_request.user.login.toLowerCase();
-    const { always, never } = this.config.summary.allow['pull-requests'];
+    const { always, never } = this.config.walkthrough.allow['pull-requests'];
 
     // Skip if user is excepted or not explicitly allowed
     return never.includes(user) || (!always.includes(user) && always.length > 0);
   }
 
-  private getIgnoreConfig(key: keyof Config['summary']['ignore']['pull-requests']): string[] {
-    return this.config.summary.ignore['pull-requests'][key];
+  private getIgnoreConfig(key: keyof Config['walkthrough']['ignore']['pull-requests']): string[] {
+    return this.config.walkthrough.ignore['pull-requests'][key];
   }
 
-  private getStopOnConfig(key: keyof Config['summary']['stop-on']['pull-requests']): boolean {
-    return this.config.summary['stop-on']['pull-requests'][key];
+  private getStopOnConfig(key: keyof Config['walkthrough']['stop-on']['pull-requests']): boolean {
+    return this.config.walkthrough['stop-on']['pull-requests'][key];
   }
 }

@@ -2,7 +2,7 @@ import { Context, Probot } from 'probot';
 import { envs } from '~common/consts';
 import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
-import { ChatHandler, DiagramHandler, ReviewHandler, WalkthroughHandler } from '~handlers';
+import { ChatHandler, DiagramHandler, ReviewHandler, SummaryHandler, WalkthroughHandler } from '~handlers';
 import { systemLogger } from '~loggers';
 import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
 import { ContributorHandler } from './contributor.handler';
@@ -29,6 +29,7 @@ export class AppHandler {
   private readonly handlers: {
     reviewHandler: ReviewHandler;
     walkthroughHandler: WalkthroughHandler;
+    summaryHandler: SummaryHandler;
     chatHandler: ChatHandler;
     contributorHandler: ContributorHandler;
     pushHandler: PushHandler;
@@ -54,6 +55,11 @@ export class AppHandler {
         this.services.cacheService
       ),
       walkthroughHandler: new WalkthroughHandler(
+        this.services.openAiService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      summaryHandler: new SummaryHandler(
         this.services.openAiService,
         this.services.queueService,
         this.services.cacheService
@@ -108,6 +114,7 @@ export class AppHandler {
   private async handlePullRequestEvents(context: Context<'pull_request'>): Promise<void> {
     await this.safeEventHandler(context, async (apiKey, config) => {
       await this.handlers.contributorHandler.safeCacheContributors(context, apiKey);
+      await this.handlers.summaryHandler.handle(context, apiKey, config);
       await this.handlers.walkthroughHandler.handle(context, apiKey, config);
       await this.handlers.diagramHandler.handle(context, apiKey, config);
       await this.handlers.reviewHandler.handle(context, apiKey, config);
