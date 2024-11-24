@@ -103,7 +103,7 @@ export class ReviewSkipConditions {
     const user = this.context.payload.pull_request.user.login.toLowerCase();
     const { always, never } = this.config.review.allow['pull-requests'];
 
-    if (always.length > 0 && always.includes(user)) {
+    if (!!always.length && always.includes(user)) {
       return false;
     }
 

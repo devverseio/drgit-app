@@ -111,7 +111,7 @@ export class ChatSkipConditions {
     const user = comment.user.login.toLowerCase();
     const { always, never } = ChatConfig.getChatAllow(this.context, this.config);
 
-    if (always.length > 0 && always.includes(user)) {
+    if (!!always.length && always.includes(user)) {
       return false;
     }
 
