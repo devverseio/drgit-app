@@ -41,6 +41,7 @@ export class ChatHandler implements Handler<CommentEvent> {
   private async generateReplyContent(context: Context<CommentEvent>, apiKey: string, config: Config): Promise<string> {
     const { comment } = context.payload;
     const contextBody = await this.getContextBody(context);
+    const formattedContextBody = `> ${contextBody.replace(/\n/g, '\n> ')}\n\n`;
 
     const replyMessage = await this.queueService.schedule(() =>
       generateText({
@@ -57,18 +58,20 @@ export class ChatHandler implements Handler<CommentEvent> {
       })
     );
 
-    return replyMessage.text;
+    return TemplateService.render(chatCommentTemplate, {
+      response: replyMessage.text,
+      username: comment.user.login,
+      quoteReply: formattedContextBody
+    });
   }
 
   private async createComment(context: Context<CommentEvent>, replyContent: string): Promise<void> {
-    const renderedContent = TemplateService.render(chatCommentTemplate, { response: replyContent });
-
     if (isDiscussion(context.payload)) {
-      await this.queueService.schedule(() => GitHubService.createDiscussionComment(context, renderedContent));
+      await this.queueService.schedule(() => GitHubService.createDiscussionComment(context, replyContent));
     } else if (isPullRequest(context.payload)) {
-      await this.queueService.schedule(() => GitHubService.createPullRequestReviewComment(context, renderedContent));
+      await this.queueService.schedule(() => GitHubService.createPullRequestReviewComment(context, replyContent));
     } else {
-      await this.queueService.schedule(() => GitHubService.createIssueComment(context, renderedContent));
+      await this.queueService.schedule(() => GitHubService.createIssueComment(context, replyContent));
     }
   }
 
@@ -80,7 +83,6 @@ export class ChatHandler implements Handler<CommentEvent> {
         return reviewComment.data.body;
       }
 
-      // TODO Provide a proper context of previous discussions
       return context.payload.comment.body;
     });
   }
