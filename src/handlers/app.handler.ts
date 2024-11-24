@@ -43,10 +43,10 @@ export class AppHandler {
     // Service initialization
     this.services = {
       appService: AppService.getInstance(),
-      configService: ConfigService.getInstance(),
       openAiService: OpenAiService.getInstance(),
       queueService: QueueService.getInstance(),
-      cacheService: CacheService.getInstance()
+      cacheService: CacheService.getInstance(),
+      configService: new ConfigService(CacheService.getInstance(), QueueService.getInstance())
     };
 
     // Handler initialization

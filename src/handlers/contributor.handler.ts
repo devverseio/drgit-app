@@ -4,6 +4,7 @@ import { Handler } from '~common/interfaces';
 import { CacheKey } from '~common/types';
 import { cacheConfig } from '~configs';
 import { SystemError } from '~errors';
+import { getUserContributorsCacheKey } from '~helpers';
 import { CacheService, GitHubService, QueueService } from '~services';
 
 export class ContributorHandler implements Handler<'member'> {
@@ -14,7 +15,7 @@ export class ContributorHandler implements Handler<'member'> {
 
   async handle(context: Context<'member'>, apiKey: string): Promise<void> {
     const { action, member } = context.payload;
-    const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
+    const contributorsCacheKey = getUserContributorsCacheKey(apiKey);
 
     const cachedContributors = await this.cacheService.get<User[]>(contributorsCacheKey);
 
@@ -28,7 +29,7 @@ export class ContributorHandler implements Handler<'member'> {
   }
 
   async safeCacheContributors(context: Context, apiKey: string): Promise<void> {
-    const contributorsCacheKey: CacheKey = `github/${apiKey}:contributors`;
+    const contributorsCacheKey = getUserContributorsCacheKey(apiKey);
     const cachedContributors = await this.cacheService.get<User[]>(contributorsCacheKey);
 
     if (!cachedContributors) {

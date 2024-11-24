@@ -1,6 +1,7 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Config } from '~common/types';
+import { getUserContributorsCacheKey } from '~helpers';
 import { CacheService } from '~services';
 
 export class SummarySkipConditions {
@@ -35,7 +36,7 @@ export class SummarySkipConditions {
     if (contributorsOnly) {
       const contributors = await this.cacheService.get<
         RestEndpointMethodTypes['repos']['listContributors']['response']['data']
-      >(`github/${this.apiKey}:contributors`);
+      >(getUserContributorsCacheKey(this.apiKey));
 
       if (!contributors) {
         return true;

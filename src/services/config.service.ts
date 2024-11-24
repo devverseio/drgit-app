@@ -1,35 +1,25 @@
 import { Context } from 'probot';
 import { defaultConfig } from '~common/consts';
 import { Severity } from '~common/enums';
-import { CacheKey, Config } from '~common/types';
+import { Config } from '~common/types';
 import { appConfig, cacheConfig } from '~configs';
 import { UserError } from '~errors';
-import { decodeBase64ToText, merge, parseYaml } from '~helpers';
+import { decodeBase64ToText, getUserApiKeyCacheKey, getUserConfigCacheKey, merge, parseYaml } from '~helpers';
 import { configSchema } from '~schemas';
 import { CacheService } from './cache.service';
 import { GitHubService } from './github.service';
 import { QueueService } from './queue.service';
 
 export class ConfigService {
-  private static instance: ConfigService;
-
-  private constructor(
+  constructor(
     private readonly cacheService: CacheService,
     private readonly queueService: QueueService
   ) {}
 
-  public static getInstance(): ConfigService {
-    if (!ConfigService.instance) {
-      ConfigService.instance = new ConfigService(CacheService.getInstance(), QueueService.getInstance());
-    }
-
-    return ConfigService.instance;
-  }
-
   async getApiKey(context: Context): Promise<string> {
     try {
       const { owner, repo } = context.repo();
-      const apiKeyCacheKey: CacheKey = `github/${owner}/${repo}:key`;
+      const apiKeyCacheKey = getUserApiKeyCacheKey(owner, repo);
       const cachedApiKey = await this.cacheService.get<string>(apiKeyCacheKey);
 
       if (cachedApiKey) {
@@ -61,7 +51,7 @@ export class ConfigService {
   }
 
   async getConfig(context: Context<'pull_request'>, apiKey: string): Promise<Config> {
-    const configCacheKey: CacheKey = `github/${apiKey}:config`;
+    const configCacheKey = getUserConfigCacheKey(apiKey);
     const cachedConfig = await this.cacheService.get<Config>(configCacheKey);
 
     if (cachedConfig) {

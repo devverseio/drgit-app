@@ -1,6 +1,7 @@
 import { Context } from 'probot';
 import { Handler } from '~common/interfaces';
 import { appConfig } from '~configs';
+import { getUserConfigCacheKey } from '~helpers';
 import { CacheService, ConfigService } from '~services';
 
 export class PushHandler implements Handler<'push'> {
@@ -18,7 +19,7 @@ export class PushHandler implements Handler<'push'> {
       return;
     }
 
-    await this.cacheService.delete(`github/${apiKey}:config`);
+    await this.cacheService.delete(getUserConfigCacheKey(apiKey));
     await this.configService.getConfig(context, apiKey);
   }
 }

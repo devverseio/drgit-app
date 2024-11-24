@@ -4,6 +4,7 @@ import { Context } from 'probot';
 import { Config } from '~common/types';
 import { SystemError } from '~errors';
 import {
+  getUserContributorsCacheKey,
   isDiscussion,
   isDiscussionComment,
   isInlineComment,
@@ -53,7 +54,7 @@ export class ChatSkipConditions {
     if (contributorsOnly) {
       const contributors = await this.cacheService.get<
         RestEndpointMethodTypes['repos']['listContributors']['response']['data']
-      >(`github/${this.apiKey}:contributors`);
+      >(getUserContributorsCacheKey(this.apiKey));
 
       if (!contributors) {
         return true;

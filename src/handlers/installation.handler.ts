@@ -1,6 +1,7 @@
 import { Context } from 'probot';
 import { envs } from '~common/consts';
 import { Handler } from '~common/interfaces';
+import { getUserApiKeyCacheKey, getUserConfigCacheKey, getUserContributorsCacheKey } from '~helpers';
 import { CacheService } from '~services';
 
 export class installationHandler implements Handler<'installation'> {
@@ -13,9 +14,9 @@ export class installationHandler implements Handler<'installation'> {
 
     const { owner, repo } = context.repo();
 
-    await this.cacheService.delete(`github/${apiKey}:contributors`);
-    await this.cacheService.delete(`github/${apiKey}:config`);
-    await this.cacheService.delete(`github/${owner}/${repo}:key`);
+    await this.cacheService.delete(getUserContributorsCacheKey(apiKey));
+    await this.cacheService.delete(getUserConfigCacheKey(apiKey));
+    await this.cacheService.delete(getUserApiKeyCacheKey(owner, repo));
     // Delete all user specific keys here
   }
 }
