@@ -9,7 +9,7 @@ import {
 } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
-import { isDiscussion, isDiscussionComment, isPullRequest } from '~helpers';
+import { isDiscussion, isDiscussionComment, isPullRequestComment, isPullRequestReviewComment } from '~helpers';
 import { AppService, CacheService, GitHubService, QueueService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
@@ -39,7 +39,8 @@ export class ChatSkipConditions {
       this.isBranchIgnored(),
       this.isDraft(),
       this.isMerged(),
-      this.isContributorOnly()
+      this.isContributorOnly(),
+      this.isAuthorOnly()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
@@ -57,12 +58,34 @@ export class ChatSkipConditions {
         return true;
       }
 
+      const { sender } = this.context.payload;
+
       return (
-        !contributors.some(
-          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
-        ) &&
-        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
+        !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.login.toLowerCase()) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
+    }
+
+    return false;
+  }
+
+  private isAuthorOnly(): boolean {
+    const { 'authors-only': authorsOnly, always } = ChatConfig.getChatAllow(this.context, this.config);
+
+    if (authorsOnly) {
+      let owner;
+      if (isPullRequestReviewComment(this.context.payload) || isPullRequestComment(this.context.payload)) {
+        owner = this.context.pullRequest();
+      } else {
+        owner = this.context.issue();
+      }
+
+      const { sender } = this.context.payload;
+
+      return (
+        sender.login.toLowerCase() === owner &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase())
+      ); // user isn't the author, but is always allowed
     }
 
     return false;
@@ -187,7 +210,7 @@ export class ChatSkipConditions {
       return this.context.payload.discussion.title;
     }
 
-    if (isPullRequest(this.context.payload)) {
+    if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.title;
     }
 
@@ -199,7 +222,7 @@ export class ChatSkipConditions {
       return this.context.payload.discussion.locked;
     }
 
-    if (isPullRequest(this.context.payload)) {
+    if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.locked;
     }
 
@@ -211,7 +234,7 @@ export class ChatSkipConditions {
       return this.context.payload.discussion.state !== 'open';
     }
 
-    if (isPullRequest(this.context.payload)) {
+    if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.state === 'closed';
     }
 
@@ -221,7 +244,7 @@ export class ChatSkipConditions {
   private getLabels(): Label[] {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return [];
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.labels;
     } else {
       return this.context.payload.issue.labels ?? [];
@@ -231,7 +254,7 @@ export class ChatSkipConditions {
   private async getBranchName(): Promise<string | null> {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return null;
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return this.context.payload.pull_request.head.ref;
     } else {
       const { issue } = this.context.payload;
@@ -254,7 +277,7 @@ export class ChatSkipConditions {
   private getDraft(): boolean {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return !!this.context.payload.pull_request.draft;
     } else {
       return !!this.context.payload.issue.draft;
@@ -264,7 +287,7 @@ export class ChatSkipConditions {
   private async getMerged(): Promise<boolean> {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
-    } else if (isPullRequest(this.context.payload)) {
+    } else if (isPullRequestReviewComment(this.context.payload)) {
       return !!this.context.payload.pull_request.merged_at;
     } else {
       const { issue } = this.context.payload;

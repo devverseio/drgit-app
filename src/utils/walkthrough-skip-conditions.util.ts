@@ -22,7 +22,8 @@ export class WalkthroughSkipConditions {
       this.isLocked(),
       this.isMerged(),
       this.isUserIgnored(),
-      this.isContributorOnly()
+      this.isContributorOnly(),
+      this.isAuthorOnly()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
@@ -40,12 +41,28 @@ export class WalkthroughSkipConditions {
         return true;
       }
 
+      const { sender } = this.context.payload;
+
       return (
-        !contributors.some(
-          (contributor) => contributor?.login?.toLowerCase() === this.context.payload.sender.login.toLowerCase()
-        ) &&
-        !always.some((allowedUser) => allowedUser.toLowerCase() === this.context.payload.sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
+        !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.login.toLowerCase()) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
+    }
+
+    return false;
+  }
+
+  private isAuthorOnly(): boolean {
+    const { 'authors-only': authorsOnly, always } = this.config.walkthrough.allow['pull-requests'];
+
+    if (authorsOnly) {
+      const author = this.context.payload.pull_request.user.login;
+      const sender = this.context.payload.sender.login;
+
+      return (
+        sender.toLowerCase() !== author.toLowerCase() &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.toLowerCase())
+      ); // user isn't the author, but is always allowed
     }
 
     return false;

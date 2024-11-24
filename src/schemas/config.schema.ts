@@ -17,6 +17,7 @@ const baseFeatureSchema = z.object({
 const featureAllowanceSchema = z.object({
   always: githubHandlesSchema.optional(),
   'contributors-only': z.boolean().optional(),
+  'authors-only': z.boolean().optional(),
   never: githubHandlesSchema.optional()
 });
 
