@@ -11,7 +11,6 @@ export default defineConfig({
       exclude: ['src/templates/', 'src/views/', 'src/common/', 'src/events/payloads/', 'types'],
       reporter: ['html', 'lcov'],
       reportsDirectory: './coverage',
-      reportOnFailure: true,
       thresholds: {
         statements: 80,
         branches: 75,
