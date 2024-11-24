@@ -107,7 +107,6 @@ export class WalkthroughSkipConditions {
       return false;
     }
 
-    // Skip if user is excepted or not explicitly allowed
     return never.includes(user);
   }
 
