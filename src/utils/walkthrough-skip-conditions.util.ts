@@ -56,12 +56,12 @@ export class WalkthroughSkipConditions {
     const { 'authors-only': authorsOnly, always } = this.config.walkthrough.allow['pull-requests'];
 
     if (authorsOnly) {
-      const { owner } = this.context.pullRequest();
-      const { sender } = this.context.payload;
+      const author = this.context.payload.pull_request.user.login;
+      const sender = this.context.payload.sender.login;
 
       return (
-        sender.login.toLowerCase() === owner &&
-        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase())
+        sender.toLowerCase() !== author.toLowerCase() &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.toLowerCase())
       ); // user isn't the author, but is always allowed
     }
 
