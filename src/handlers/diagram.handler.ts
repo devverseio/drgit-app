@@ -6,13 +6,13 @@ import { Handler } from '~common/interfaces';
 import { Config, FileContent } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
-import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { diagramCommentTemplate, diagramPromptTemplate, diagramSystemTemplate } from '~templates';
 import { DiagramSkipConditions } from '~utils';
 
 export class DiagramHandler implements Handler<'pull_request'> {
   constructor(
-    private readonly openAiService: OpenAiService,
+    private readonly aiService: AiService,
     private readonly cacheService: CacheService,
     private readonly queueService: QueueService
   ) {}
@@ -62,7 +62,7 @@ export class DiagramHandler implements Handler<'pull_request'> {
       const result = await this.queueService.schedule(() =>
         generateText({
           topP: aiConfig.topP.diagram,
-          model: this.openAiService.getModel(aiConfig.model.diagram, apiKey),
+          model: this.aiService.getModel(aiConfig.model.diagram, apiKey),
           system: TemplateService.render(diagramSystemTemplate),
           prompt: TemplateService.render(diagramPromptTemplate, { context: JSON.stringify(fileContents) })
         })

@@ -4,7 +4,7 @@ import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
 import { ChatHandler, DiagramHandler, ReviewHandler, SummaryHandler, WalkthroughHandler } from '~handlers';
 import { systemLogger } from '~loggers';
-import { AppService, CacheService, ConfigService, ErrorService, OpenAiService, QueueService } from '~services';
+import { AiService, AppService, CacheService, ConfigService, ErrorService, QueueService } from '~services';
 import { ContributorHandler } from './contributor.handler';
 import { installationHandler } from './installation.handler';
 import { PushHandler } from './push.handler';
@@ -24,7 +24,7 @@ export class AppHandler {
   private readonly services: {
     appService: AppService;
     configService: ConfigService;
-    openAiService: OpenAiService;
+    aiService: AiService;
     queueService: QueueService;
     cacheService: CacheService;
   };
@@ -43,7 +43,7 @@ export class AppHandler {
     // Service initialization
     this.services = {
       appService: AppService.getInstance(),
-      openAiService: OpenAiService.getInstance(),
+      aiService: AiService.getInstance(),
       queueService: QueueService.getInstance(),
       cacheService: CacheService.getInstance(),
       configService: new ConfigService(CacheService.getInstance(), QueueService.getInstance())
@@ -51,28 +51,24 @@ export class AppHandler {
 
     // Handler initialization
     this.handlers = {
-      reviewHandler: new ReviewHandler(
-        this.services.openAiService,
-        this.services.queueService,
-        this.services.cacheService
-      ),
+      reviewHandler: new ReviewHandler(this.services.aiService, this.services.queueService, this.services.cacheService),
       walkthroughHandler: new WalkthroughHandler(
-        this.services.openAiService,
+        this.services.aiService,
         this.services.queueService,
         this.services.cacheService
       ),
       summaryHandler: new SummaryHandler(
-        this.services.openAiService,
+        this.services.aiService,
         this.services.queueService,
         this.services.cacheService
       ),
       diagramHandler: new DiagramHandler(
-        this.services.openAiService,
+        this.services.aiService,
         this.services.cacheService,
         this.services.queueService
       ),
       chatHandler: new ChatHandler(
-        this.services.openAiService,
+        this.services.aiService,
         this.services.appService,
         this.services.queueService,
         this.services.cacheService

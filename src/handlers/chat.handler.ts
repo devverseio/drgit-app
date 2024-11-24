@@ -20,7 +20,7 @@ import {
   isIssueComment,
   isPullRequestComment
 } from '~helpers';
-import { AppService, CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { AiService, AppService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
 
@@ -28,7 +28,7 @@ type CommentEvent = 'issue_comment' | 'discussion_comment' | 'pull_request_revie
 
 export class ChatHandler implements Handler<CommentEvent> {
   constructor(
-    private readonly openAiService: OpenAiService,
+    private readonly aiService: AiService,
     private readonly appService: AppService,
     private readonly queueService: QueueService,
     private readonly cacheService: CacheService
@@ -91,7 +91,7 @@ export class ChatHandler implements Handler<CommentEvent> {
           tone: toneDetails[config.chat.tone],
           language: config.language
         }),
-        model: this.openAiService.getModel(
+        model: this.aiService.getModel(
           isInlineComment(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
           apiKey
         ),

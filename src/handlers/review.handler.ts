@@ -7,13 +7,13 @@ import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types
 import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
 import { cleanDiffString } from '~helpers';
-import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
 
 export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
-    private readonly openAiService: OpenAiService,
+    private readonly aiService: AiService,
     private readonly queueService: QueueService,
     private readonly cacheService: CacheService
   ) {}
@@ -155,7 +155,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: this.openAiService.getModel(aiConfig.model.incrementalReview, apiKey),
+          model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
           system,
           prompt

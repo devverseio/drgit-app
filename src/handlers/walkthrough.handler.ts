@@ -9,7 +9,7 @@ import { Config, FileContent, FileContext } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
-import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import {
   walkthroughCommentTemplate,
   walkthroughCreatePromptTemplate,
@@ -20,7 +20,7 @@ import { WalkthroughSkipConditions } from '~utils';
 
 export class WalkthroughHandler implements Handler<'pull_request'> {
   constructor(
-    private readonly openAiService: OpenAiService,
+    private readonly aiService: AiService,
     private readonly queueService: QueueService,
     private readonly cacheService: CacheService
   ) {}
@@ -88,7 +88,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
                 const result = await this.queueService.schedule(() =>
                   generateObject<FileContext>({
                     topP: aiConfig.topP.walkthrough,
-                    model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
+                    model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey),
                     system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                     prompt: `create a proper and clean context using these:\nFilename: ${file.name}\nPath: ${file.path}\nContent: ${file.content}`,
                     schema: z.object({
@@ -124,7 +124,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
       const result = await this.queueService.schedule(() =>
         generateText({
           topP: aiConfig.topP.walkthrough,
-          model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
+          model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey),
           system: TemplateService.render(walkthroughSystemTemplate, {
             tone: toneDetails[config.walkthrough.tone],
             language: config.language

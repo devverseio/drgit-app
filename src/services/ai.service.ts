@@ -4,19 +4,19 @@ import { envs } from '~common/consts';
 import { SupportedModel } from '~common/enums';
 import { hashSha256 } from '~helpers';
 
-export class OpenAiService {
-  private static instance: OpenAiService;
+export class AiService {
+  private static instance: AiService;
   private provider: OpenAIProvider;
 
   private constructor() {
     this.provider = createOpenAI({ apiKey: envs.openAiKey, compatibility: 'strict' });
   }
 
-  public static getInstance(): OpenAiService {
-    if (!OpenAiService.instance) {
-      OpenAiService.instance = new OpenAiService();
+  public static getInstance(): AiService {
+    if (!AiService.instance) {
+      AiService.instance = new AiService();
     }
-    return OpenAiService.instance;
+    return AiService.instance;
   }
 
   public getModel(model: SupportedModel, apiKey: string): LanguageModelV1 {
