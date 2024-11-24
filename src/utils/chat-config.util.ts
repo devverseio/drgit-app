@@ -10,7 +10,7 @@ import {
   isPullRequestComment
 } from '~helpers';
 
-type EventfulContext = Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
+export type EventfulContext = Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
 
 export class ChatConfig {
   static getChatAuto(
