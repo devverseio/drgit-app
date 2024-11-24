@@ -44,12 +44,12 @@ export class GitHubService {
   }
 
   static listFiles(context: Context): Promise<RestEndpointMethodTypes['pulls']['listFiles']['response']> {
-    const { owner, repo, issue_number } = context.issue();
+    const { owner, repo, pull_number } = context.pullRequest();
 
     return context.octokit.pulls.listFiles({
       owner,
       repo,
-      pull_number: issue_number
+      pull_number
     });
   }
 
@@ -102,14 +102,14 @@ export class GitHubService {
   }
 
   static async getPullRequestFilesContent(context: Context<'pull_request'>): Promise<FileContent[]> {
-    const { owner, repo, issue_number } = context.issue();
+    const { owner, repo, pull_number } = context.pullRequest();
     const { sha } = context.payload.pull_request.head;
 
     return this.safeRequest(context, 'get pull request files content', async () => {
       const files = await context.octokit.pulls.listFiles({
         owner,
         repo,
-        pull_number: issue_number
+        pull_number
       });
 
       const filePromises = files.data.map(async (file) => {
@@ -183,13 +183,13 @@ export class GitHubService {
     const {
       payload: { pull_request }
     } = context;
-    const { issue_number, owner, repo } = context.issue();
+    const { pull_number, owner, repo } = context.pullRequest();
 
     return this.safeRequest(context, 'create inline review comment', () =>
       context.octokit.pulls.createReviewComment({
         owner,
         repo,
-        pull_number: issue_number,
+        pull_number,
         body,
         path,
         position,
@@ -205,13 +205,13 @@ export class GitHubService {
     const {
       payload: { comment }
     } = context;
-    const { issue_number, owner, repo } = context.issue();
+    const { pull_number, owner, repo } = context.pullRequest();
 
     return this.safeRequest(context, 'create pull request review comment', () =>
       context.octokit.pulls.createReplyForReviewComment({
         owner,
         repo,
-        pull_number: issue_number,
+        pull_number,
         comment_id: comment.id,
         body
       })
