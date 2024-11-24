@@ -1,26 +1,34 @@
 import { encoding_for_model as encodeForModel, TiktokenModel } from 'tiktoken';
+import { Severity } from '~common/enums';
 import { FileContent } from '~common/types';
+import { SystemError } from '~errors';
 
-export const calculateTokens = (fileContents: FileContent[], modelName: TiktokenModel): number => {
-  const encoding = encodeForModel(modelName);
+export const calculateTokens = (fileContents: FileContent[], model: TiktokenModel): number => {
+  const encoding = encodeForModel(model);
 
-  const tokens = fileContents.reduce<number>((acc, file) => {
-    const tokens = encoding.encode(file.content);
-    return acc + tokens.length;
-  }, 0);
+  try {
+    const tokens = fileContents.reduce<number>((acc, file) => encoding.encode(file.content).length + acc, 0);
 
-  // Clean up encoding resources
-  encoding.free();
-
-  return tokens;
+    return tokens;
+  } catch (error) {
+    throw new SystemError('Failed to calculate tokens', Severity.ERROR, error);
+  } finally {
+    // Clean up encoding resources
+    encoding.free();
+  }
 };
 
-export const calculateContentTokens = (content: string, modelName: TiktokenModel): number => {
-  const encoding = encodeForModel(modelName);
-  const tokens = encoding.encode(content);
+export const calculateContentTokens = (content: string, model: TiktokenModel): number => {
+  const encoding = encodeForModel(model);
 
-  // Clean up encoding resources
-  encoding.free();
+  try {
+    const tokens = encoding.encode(content);
 
-  return tokens.length;
+    return tokens.length;
+  } catch (error) {
+    throw new SystemError('Failed to calculate tokens', Severity.ERROR, error);
+  } finally {
+    // Clean up encoding resources
+    encoding.free();
+  }
 };

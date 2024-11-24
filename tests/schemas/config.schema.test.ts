@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig as validConfig } from '../../src/common/consts';
-import { SupportedModel } from '../../src/common/enums';
 import { Config } from '../../src/common/types';
 import { configSchema } from '../../src/schemas';
 
@@ -39,7 +38,6 @@ describe('configSchema', () => {
 
   it('should handle missing optional fields inside objects gracefully', () => {
     const configWithoutOptionalFields: Partial<Config> = {
-      model: SupportedModel.GPT_4_O_MINI,
       language: 'English (United States)'
     };
 
@@ -71,9 +69,11 @@ describe('configSchema', () => {
       review: {
         ...validConfig.review,
         'stop-on': {
-          closed: 'true',
-          locked: false,
-          merged: true
+          'pull-requests': {
+            closed: 'true',
+            locked: false,
+            merged: true
+          }
         }
       }
     };
@@ -89,8 +89,10 @@ describe('configSchema', () => {
       review: {
         ...validConfig.review,
         allow: {
-          always: ['@lorem'],
-          never: ['@ipsum']
+          'pull-requests': {
+            always: ['@lorem'],
+            never: ['@ipsum']
+          }
         }
       }
     };

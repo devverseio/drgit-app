@@ -1,79 +1,57 @@
 import { generateText } from 'ai';
 import { Context } from 'probot';
-import { profileDescription, toneDescription } from '~common/consts';
-import { SupportedModel } from '~common/enums';
-import { CombinedLineGroup, Config, DiffLine, DiffPosition, TemplateReplacement } from '~common/types';
+import { profileDetails, toneDetails } from '~common/consts';
+import { Severity } from '~common/enums';
+import { Handler } from '~common/interfaces';
+import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
 import { aiConfig } from '~configs';
-import { DiffError, GenerateReportError } from '~errors';
-import { cleanDiffString, getPullRequestFilesContent } from '~helpers';
-import { CommentService, ConfigService, OpenAiService, TemplateService } from '~services';
-import {
-  errorOccurredCommentTemplate,
-  reviewPromptTemplate,
-  reviewSystemTemplate,
-  richErrorOccurredCommentTemplate
-} from '~templates';
-import { RateLimitedQueue } from '~utils';
+import { SystemError } from '~errors';
+import { cleanDiffString } from '~helpers';
+import { CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
+import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
+import { ReviewSkipConditions } from '~utils';
 
-export class ReviewHandler {
-  private context!: Context<'pull_request'>;
-  private config!: Config;
-  private queue: RateLimitedQueue;
-
+export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
-    private commentService: CommentService,
-    private configService: ConfigService,
-    private templateService: TemplateService,
-    private openAiService: OpenAiService
-  ) {
-    this.queue = new RateLimitedQueue();
-  }
+    private readonly openAiService: OpenAiService,
+    private readonly queueService: QueueService,
+    private readonly cacheService: CacheService
+  ) {}
 
-  async handle(context: Context<'pull_request'>): Promise<void> {
-    this.context = context;
+  async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
+    const shouldSkip = await new ReviewSkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
 
-    try {
-      this.config = await this.configService.getConfig(this.context);
-
-      if (this.shouldSkip()) {
-        return;
-      }
-
-      const fileContents = await getPullRequestFilesContent(this.context);
-      const diffPositions = await this.getDiffPositions();
-
-      await Promise.all(
-        fileContents.flatMap(async (file) => {
-          const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
-
-          if (combinedDiff) {
-            return Promise.all(
-              combinedDiff.map(async (diff) => {
-                const result = await this.generateReport(file.content, diff.content, this.config.model);
-
-                return this.commentService.createReviewComment(this.context, result, file.name, diff.endDiffPosition);
-              })
-            );
-          }
-
-          return [];
-        })
-      );
-    } catch (error) {
-      this.handleError(error);
+    if (shouldSkip) {
+      return;
     }
+
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
+    const diffPositions = await this.getDiffPositions(context);
+
+    await Promise.all(
+      fileContents.flatMap((file) => {
+        const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
+
+        if (combinedDiff) {
+          return Promise.all(
+            combinedDiff.map(async (diff) => {
+              const result = await this.generateReport(apiKey, config, file.content, diff.content);
+
+              return this.queueService.schedule(() =>
+                GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition)
+              );
+            })
+          );
+        }
+
+        return [];
+      })
+    );
   }
 
-  private async getDiffPositions(): Promise<DiffPosition[]> {
-    const { owner, repo } = this.context.repo();
-    const pullRequestNumber = this.context.payload.pull_request.number;
-
+  private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
     try {
-      const files = await this.context.octokit.pulls.listFiles({
-        owner,
-        repo,
-        pull_number: pullRequestNumber
-      });
+      const files = await this.queueService.schedule(() => GitHubService.listFiles(context));
 
       const diffPositions = files.data
         .flatMap((file) => {
@@ -103,8 +81,8 @@ export class ReviewHandler {
         .filter(Boolean);
 
       return diffPositions;
-    } catch {
-      throw new DiffError('Error fetching diff positions');
+    } catch (error) {
+      throw new SystemError('Error fetching diff positions', Severity.ERROR, error);
     }
   }
 
@@ -163,114 +141,30 @@ export class ReviewHandler {
     return result;
   }
 
-  private shouldSkip(): boolean {
-    return (
-      !this.config.review.enabled ||
-      this.shouldSkipForLabels() ||
-      this.shouldSkipForTitles() ||
-      this.shouldSkipForBranches() ||
-      this.shouldSkipForClosedPullRequests() ||
-      this.shouldSkipForLockedPullRequests() ||
-      this.shouldSkipForMergedPullRequests() ||
-      this.shouldSkipUser()
-    );
-  }
-
-  private shouldSkipForClosedPullRequests(): boolean {
-    const { state } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on'].closed && state === 'closed';
-  }
-
-  private shouldSkipForLockedPullRequests(): boolean {
-    const { locked } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on'].locked && locked;
-  }
-
-  private shouldSkipForMergedPullRequests(): boolean {
-    const { merged } = this.context.payload.pull_request;
-
-    return this.config.review['stop-on'].merged && !!merged;
-  }
-
-  private shouldSkipForLabels(): boolean {
-    const { labels } = this.context.payload.pull_request;
-
-    return this.config.review.ignore.label.some((ignored) => labels.some((label) => label.name.includes(ignored)));
-  }
-
-  private shouldSkipForTitles(): boolean {
-    const { title } = this.context.payload.pull_request;
-
-    return this.config.review.ignore.title.some((ignored) => title.includes(ignored));
-  }
-
-  private shouldSkipForBranches(): boolean {
-    const { ref } = this.context.payload.pull_request.head;
-
-    return this.config.review.ignore.branch.some((ignored) => ref.includes(ignored));
-  }
-
-  private shouldSkipUser(): boolean {
-    const { user } = this.context.payload.pull_request;
-    const { always, never } = this.config.review.allow;
-
-    // Allow everyone if both lists are empty
-    if (!always.length && !never.length) {
-      return false;
-    }
-
-    const username = user.login.toLowerCase();
-    const isExcepted = never.some((n) => n.toLowerCase() === username);
-    const isAllowed = always.some((n) => n.toLowerCase() === username);
-
-    // Skip if user is excepted or not explicitly allowed
-    return isExcepted || !isAllowed;
-  }
-
-  private async generateReport(content: string, diff: string, model: SupportedModel): Promise<string> {
-    const prompt = this.templateService.render(reviewPromptTemplate, {
+  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<string> {
+    const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
     });
-    const system = this.templateService.render(reviewSystemTemplate, {
-      tone: toneDescription[this.config.review.tone],
-      language: this.config.language,
-      profile: profileDescription[this.config.review.tools.profile]
+    const system = TemplateService.render(reviewSystemTemplate, {
+      tone: toneDetails[config.review.tone],
+      language: config.language,
+      profile: profileDetails[config.review.tools.profile]
     });
 
-    return this.queue.schedule(async () => {
+    return this.queueService.schedule(async () => {
       try {
         const result = await generateText({
-          model: this.openAiService.getModel(model),
-          topP: aiConfig.reviewTopP,
+          model: this.openAiService.getModel(aiConfig.model.incrementalReview, apiKey),
+          topP: aiConfig.topP.review,
           system,
           prompt
         });
 
         return result.text;
-      } catch (error: unknown) {
-        throw new GenerateReportError(
-          `Error generating review: ${error instanceof Error ? error.message : 'An unknown error occurred'}`
-        );
+      } catch (error) {
+        throw new SystemError('Failed to generate review', Severity.ERROR, error);
       }
     });
-  }
-
-  private async handleError(error: unknown): Promise<void> {
-    if (error instanceof Error) {
-      const replacement: TemplateReplacement = {
-        name: error.name,
-        message: error.message,
-        stack: error.stack || 'No stack trace available'
-      };
-      await this.commentService.createComment(
-        this.context,
-        this.templateService.render(richErrorOccurredCommentTemplate, replacement)
-      );
-    } else {
-      await this.commentService.createComment(this.context, this.templateService.render(errorOccurredCommentTemplate));
-    }
   }
 }

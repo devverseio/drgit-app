@@ -3,6 +3,7 @@ import commonjs from '@rollup/plugin-commonjs';
 import resolve from '@rollup/plugin-node-resolve';
 import { readFileSync } from 'fs';
 import path from 'path';
+import copy from 'rollup-plugin-copy';
 import del from 'rollup-plugin-delete';
 import { string } from 'rollup-plugin-string';
 import { terser } from 'rollup-plugin-terser';
@@ -40,6 +41,11 @@ export default {
       format: {
         comments: false
       }
+    }),
+    copy({
+      targets: [
+        { src: 'src/views/**/*', dest: 'dist' }],
+      flatten: false
     }),
     visualizer({
       open: false,

@@ -1,6 +1,8 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
-import { InternalError } from '~errors';
+import { Severity } from '~common/enums';
+import { SystemError } from '~errors';
+import { GitHubService } from './github.service';
 
 export class AppService {
   private static instance: AppService;
@@ -19,36 +21,24 @@ export class AppService {
   async init(context: Context): Promise<void> {
     if (!this.appData) {
       try {
-        const { data } = await context.octokit.apps.getAuthenticated();
+        const { data } = await GitHubService.getAuthenticated(context);
 
         this.appData = data;
-      } catch {
-        throw new InternalError('Initialization of app data failed.');
+      } catch (error) {
+        throw new SystemError('Failed to get authenticated app data', Severity.ERROR, error);
       }
     }
   }
 
+  private ensureInitialized(): void {
+    if (!this.appData) {
+      throw new SystemError('AppService not initialized. Call init() first.');
+    }
+  }
+
   getAppSlug(): string | undefined {
-    if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
-    }
+    this.ensureInitialized();
 
-    return this.appData.slug;
-  }
-
-  getBotSlug(): string {
-    if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
-    }
-
-    return `${this.appData.slug}[bot]`;
-  }
-
-  getAppNodeId(): string {
-    if (!this.appData) {
-      throw new InternalError('AppService not initialized. Call init() first.');
-    }
-
-    return this.appData.node_id;
+    return this.appData!.slug;
   }
 }

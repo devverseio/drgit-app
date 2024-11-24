@@ -3,5 +3,6 @@ module.exports = {
     'eslint --cache',
     'prettier --check'
   ],
-  '*.{md}': ['prettier --write']
+  '*.{md}': ['prettier --check'],
+  '*.{hbs,handlebars}': ['ember-template-lint']
 };

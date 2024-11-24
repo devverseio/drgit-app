@@ -9,6 +9,7 @@ import yamlParser from 'yaml-eslint-parser';
 
 export default [
   {
+    // Common configuration for all file types
     files: ['**/*.{js,ts,json,yml,yaml}'],
     languageOptions: {
       ecmaVersion: 'latest',
@@ -25,6 +26,7 @@ export default [
     }
   },
   {
+    // JSON specific configuration
     files: ['**/*.json'],
     languageOptions: {
       parser: jsonParser
@@ -34,6 +36,7 @@ export default [
     }
   },
   {
+    // TypeScript specific configuration
     files: ['**/*.ts'],
     languageOptions: {
       parser: typescriptParser
@@ -65,20 +68,25 @@ export default [
     }
   },
   {
-    files: [
-      '**/*.{yml,yaml}'
-    ],
+    // YAML specific configuration
+    files: ['**/*.{yml,yaml}'],
     languageOptions: {
-      parser: yamlParser // Use yaml-eslint-parser for YAML files
+      parser: yamlParser
     },
     plugins: {
       yaml: yamlPlugin
     }
   },
   {
-    files: ['**/*.js']
+    // JavaScript specific configuration
+    files: ['**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module'
+    }
   },
   {
+    // Ignore certain directories
     ignores: ['node_modules', 'dist', 'src/templates']
   }
 ];

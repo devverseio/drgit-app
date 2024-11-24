@@ -1,42 +1,145 @@
-import { Profile, SupportedModel, Tone } from '~common/enums';
+import { Profile, Severity, Tone } from '~common/enums';
 import { Config } from '~common/types';
 
 export const defaultConfig: Config = {
-  model: SupportedModel.GPT_4_O_MINI,
   review: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] },
-    'stop-on': { closed: true, locked: false, merged: true },
+    ignore: { 'pull-requests': { labels: [], titles: [], branches: [] } },
+    'stop-on': { 'pull-requests': { closed: true, locked: false, merged: true, draft: true } },
     tone: Tone.INFORMAL,
     tools: {
       profile: Profile.ASSERTIVE
     },
     allow: {
-      always: [],
-      never: []
+      'pull-requests': { always: [], never: [], 'contributors-only': false }
     }
   },
   summary: {
     enabled: true,
-    ignore: { label: [], title: [], branch: [] },
-    'stop-on': { closed: true, locked: false, merged: true },
+    ignore: {
+      'pull-requests': {
+        labels: [],
+        titles: [],
+        branches: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
     tone: Tone.INFORMAL,
     allow: {
-      always: [],
-      never: []
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
+      }
+    }
+  },
+  diagram: {
+    enabled: true,
+    ignore: {
+      'pull-requests': {
+        labels: [],
+        titles: [],
+        branches: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
+    tone: Tone.INFORMAL,
+    allow: {
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
+      }
+    }
+  },
+  walkthrough: {
+    enabled: true,
+    ignore: {
+      'pull-requests': {
+        labels: [],
+        titles: [],
+        branches: []
+      }
+    },
+    'stop-on': {
+      'pull-requests': {
+        closed: true,
+        locked: false,
+        merged: true,
+        draft: true
+      }
+    },
+    tone: Tone.INFORMAL,
+    allow: {
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
+      }
     }
   },
   chat: {
-    enabled: true,
-    ignore: { label: [], title: [], branch: [] },
-    'stop-on': { closed: true, locked: false, merged: true },
-    auto: true,
+    enabled: { 'pull-requests': true, discussions: true, issues: true },
+    ignore: {
+      'pull-requests': { labels: [], titles: [], branches: [] },
+      discussions: { titles: [], categories: [] },
+      issues: { labels: [], titles: [] }
+    },
+    'stop-on': {
+      'pull-requests': { closed: true, locked: false, merged: true, draft: true },
+      discussions: { closed: true, locked: false },
+      issues: { closed: true, locked: false, draft: true }
+    },
+    auto: {
+      'pull-requests': true,
+      discussions: true,
+      issues: true
+    },
     tone: Tone.INFORMAL,
     allow: {
-      always: [],
-      never: []
+      'pull-requests': {
+        always: [],
+        never: [],
+        'contributors-only': false
+      },
+      discussions: {
+        always: [],
+        never: [],
+        'contributors-only': false
+      },
+      issues: {
+        always: [],
+        never: [],
+        'contributors-only': false
+      }
+    }
+  },
+  debug: {
+    enabled: false,
+    integrations: {
+      email: {
+        enabled: false,
+        severities: [Severity.ERROR],
+        owners: []
+      }
     }
   },
   language: 'English (United States)',
-  'early-access': false
+  'early-access': {
+    enabled: false
+  }
 };
