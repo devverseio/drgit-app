@@ -3,6 +3,7 @@ export const appConfig = {
   configFileNames: ['.drgit.yml', '.drgit.yaml'],
   metadata: {
     walkthrough: '<!-- drgit, comment-type:walkthrough -->',
-    diagram: '<!-- drgit, comment-type:diagram -->'
+    diagram: '<!-- drgit, comment-type:diagram -->',
+    summary: '<!-- drgit, comment-type:summary -->'
   }
 };
