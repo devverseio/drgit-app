@@ -11,7 +11,15 @@ import { toneDetails } from '~common/consts';
 import { Handler } from '~common/interfaces';
 import { Config } from '~common/types';
 import { aiConfig } from '~configs';
-import { isDiscussion, isDiscussionComment, isPullRequestReviewComment } from '~helpers';
+import { SystemError } from '~errors';
+import {
+  isDiscussion,
+  isDiscussionComment,
+  isInlineComment,
+  isIssue,
+  isIssueComment,
+  isPullRequestComment
+} from '~helpers';
 import { AppService, CacheService, GitHubService, OpenAiService, QueueService, TemplateService } from '~services';
 import { chatCommentTemplate, chatPromptTemplate, chatSystemTemplate } from '~templates';
 import { ChatSkipConditions } from '~utils';
@@ -84,7 +92,7 @@ export class ChatHandler implements Handler<CommentEvent> {
           language: config.language
         }),
         model: this.openAiService.getModel(
-          isPullRequestReviewComment(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
+          isInlineComment(context.payload) ? aiConfig.model.inlineComment : aiConfig.model.comment,
           apiKey
         ),
         prompt: TemplateService.render(chatPromptTemplate, { username: comment.user.login, body: contextBody })
@@ -101,16 +109,18 @@ export class ChatHandler implements Handler<CommentEvent> {
   private async createComment(context: Context<CommentEvent>, replyContent: string): Promise<void> {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createDiscussionComment(context, replyContent));
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createPullRequestReviewComment(context, replyContent));
-    } else {
+    } else if (isIssue(context.payload) || isIssueComment(context.payload) || isPullRequestComment(context.payload)) {
       await this.queueService.schedule(() => GitHubService.createIssueComment(context, replyContent));
+    } else {
+      throw new SystemError('Unhandled case');
     }
   }
 
   private async getContextBody(context: Context<CommentEvent>): Promise<string | null> {
     return this.queueService.schedule(async () => {
-      if (isPullRequestReviewComment(context.payload) && context.payload.comment.in_reply_to_id) {
+      if (isInlineComment(context.payload) && context.payload.comment.in_reply_to_id) {
         const reviewComment = await GitHubService.getReviewComment(context, context.payload.comment.in_reply_to_id);
 
         return reviewComment.data.body;

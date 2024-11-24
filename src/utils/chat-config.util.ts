@@ -1,6 +1,14 @@
 import { Context } from 'probot';
 import { Config } from '~common/types';
-import { isDiscussion, isDiscussionComment, isPullRequestReviewComment } from '~helpers';
+import { SystemError } from '~errors';
+import {
+  isDiscussion,
+  isDiscussionComment,
+  isInlineComment,
+  isIssue,
+  isIssueComment,
+  isPullRequestComment
+} from '~helpers';
 
 type EventfulContext = Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment'>;
 
@@ -11,10 +19,12 @@ export class ChatConfig {
   ): Config['chat']['auto']['discussions' | 'issues' | 'pull-requests'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat['auto'].discussions;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat['auto']['pull-requests'];
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
+      return config.chat['auto'].issues;
     } else {
-      return context.payload.issue.pull_request ? config.chat['auto']['pull-requests'] : config.chat['auto'].issues;
+      throw new SystemError('Unhandled case');
     }
   }
 
@@ -28,12 +38,12 @@ export class ChatConfig {
   ): Config['chat']['stop-on']['discussions' | 'issues' | 'pull-requests']['locked'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat['stop-on'].discussions.locked;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat['stop-on']['pull-requests'].locked;
+    } else if (isIssueComment(context.payload) || isIssue(context.payload)) {
+      return config.chat['stop-on'].issues.locked;
     } else {
-      return (
-        context.payload.issue.pull_request ? config.chat['stop-on']['pull-requests'] : config.chat['stop-on'].issues
-      ).locked;
+      throw new SystemError('Unhandled case');
     }
   }
 
@@ -43,12 +53,12 @@ export class ChatConfig {
   ): Config['chat']['stop-on']['discussions' | 'issues' | 'pull-requests']['closed'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat['stop-on'].discussions.closed;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat['stop-on']['pull-requests'].closed;
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
+      return config.chat['stop-on'].issues.locked;
     } else {
-      return (
-        context.payload.issue.pull_request ? config.chat['stop-on']['pull-requests'] : config.chat['stop-on'].issues
-      ).closed;
+      throw new SystemError('Unhandled case');
     }
   }
 
@@ -58,10 +68,12 @@ export class ChatConfig {
   ): Config['chat']['allow']['discussions' | 'issues' | 'pull-requests'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat.allow.discussions;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat.allow['pull-requests'];
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
+      return config.chat.allow.issues;
     } else {
-      return context.payload.issue.pull_request ? config.chat.allow['pull-requests'] : config.chat.allow.issues;
+      throw new SystemError('Unhandled case');
     }
   }
 
@@ -71,28 +83,31 @@ export class ChatConfig {
   ): Config['chat']['ignore']['discussions' | 'issues' | 'pull-requests']['titles'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat.ignore.discussions.titles;
-    }
-
-    if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat.ignore['pull-requests'].titles;
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
+      return config.chat.ignore.issues.titles;
+    } else {
+      throw new SystemError('Unhandled case');
     }
-
-    return config.chat.ignore.issues.titles;
   }
 
   static getChatIgnoreBranch(
     context: EventfulContext,
     config: Config
   ): Config['chat']['ignore']['pull-requests']['branches'] {
-    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
+    if (
+      isDiscussionComment(context.payload) ||
+      isDiscussion(context.payload) ||
+      isIssue(context.payload) ||
+      isIssueComment(context.payload)
+    ) {
       return [];
-    }
-
-    if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat.ignore['pull-requests'].branches;
+    } else {
+      throw new SystemError('Unhandled case');
     }
-
-    return context.payload.issue.pull_request ? config.chat.ignore['pull-requests'].branches : [];
   }
 
   static getChatIgnoreLabel(
@@ -101,14 +116,13 @@ export class ChatConfig {
   ): Config['chat']['ignore']['pull-requests' | 'issues']['labels'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return [];
-    }
-
-    if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat.ignore['pull-requests'].labels;
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
+      return config.chat.ignore.issues.labels;
+    } else {
+      throw new SystemError('Unhandled case');
     }
-
-    return (context.payload.issue.pull_request ? config.chat.ignore['pull-requests'] : config.chat.ignore.issues)
-      .labels;
   }
 
   static getChatStopOnDraft(
@@ -117,12 +131,12 @@ export class ChatConfig {
   ): Config['chat']['stop-on']['pull-requests' | 'issues']['draft'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return false;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat['stop-on']['pull-requests'].draft;
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
+      return config.chat['stop-on'].issues.draft;
     } else {
-      const { issue } = context.payload;
-
-      return (issue.pull_request ? config.chat['stop-on']['pull-requests'] : config.chat['stop-on'].issues).draft;
+      throw new SystemError('Unhandled case');
     }
   }
 
@@ -130,18 +144,17 @@ export class ChatConfig {
     context: EventfulContext,
     config: Config
   ): Config['chat']['stop-on']['pull-requests']['merged'] {
-    if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
+    if (
+      isDiscussionComment(context.payload) ||
+      isDiscussion(context.payload) ||
+      isIssue(context.payload) ||
+      isIssueComment(context.payload)
+    ) {
       return false;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat['stop-on']['pull-requests'].merged;
     } else {
-      const { issue } = context.payload;
-
-      if (issue.pull_request) {
-        return config.chat['stop-on']['pull-requests'].merged;
-      }
-
-      return false;
+      throw new SystemError('Unhandled case');
     }
   }
 
@@ -151,16 +164,12 @@ export class ChatConfig {
   ): Config['chat']['enabled']['discussions' | 'issues' | 'pull-requests'] {
     if (isDiscussionComment(context.payload) || isDiscussion(context.payload)) {
       return config.chat.enabled.discussions;
-    } else if (isPullRequestReviewComment(context.payload)) {
+    } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat.enabled['pull-requests'];
-    } else {
-      const { issue } = context.payload;
-
-      if (issue.pull_request) {
-        return config.chat.enabled['pull-requests'];
-      }
-
+    } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
       return config.chat.enabled.issues;
+    } else {
+      throw new SystemError('Unhandled case');
     }
   }
 }

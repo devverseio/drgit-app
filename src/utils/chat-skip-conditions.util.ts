@@ -1,15 +1,16 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import {
-  Discussion,
-  DiscussionCommentCreatedEvent,
-  Issue,
-  IssueComment,
-  Label,
-  PullRequestReviewComment
-} from '@octokit/webhooks-types';
+import { Label } from '@octokit/webhooks-types';
 import { Context } from 'probot';
 import { Config } from '~common/types';
-import { isDiscussion, isDiscussionComment, isPullRequestComment, isPullRequestReviewComment } from '~helpers';
+import { SystemError } from '~errors';
+import {
+  isDiscussion,
+  isDiscussionComment,
+  isInlineComment,
+  isIssue,
+  isIssueComment,
+  isPullRequestComment
+} from '~helpers';
 import { AppService, CacheService, GitHubService, QueueService } from '~services';
 import { ChatConfig } from './chat-config.util';
 
@@ -58,11 +59,11 @@ export class ChatSkipConditions {
         return true;
       }
 
-      const { sender } = this.context.payload;
+      const sender = this.context.payload.sender.login;
 
       return (
-        !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.login.toLowerCase()) &&
-        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
+        !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.toLowerCase()) &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.toLowerCase()) // user isn't a contributor, but is always allowed
       );
     }
 
@@ -73,19 +74,20 @@ export class ChatSkipConditions {
     const { 'authors-only': authorsOnly, always } = ChatConfig.getChatAllow(this.context, this.config);
 
     if (authorsOnly) {
-      let owner;
-      if (isPullRequestReviewComment(this.context.payload) || isPullRequestComment(this.context.payload)) {
-        owner = this.context.pullRequest();
+      let author: string;
+      if (isInlineComment(this.context.payload) || isPullRequestComment(this.context.payload)) {
+        author = this.context.pullRequest().owner;
+      } else if (isIssueComment(this.context.payload) || isIssue(this.context.payload)) {
+        author = this.context.issue().owner;
+      } else if (isDiscussion(this.context.payload) || isDiscussionComment(this.context.payload)) {
+        author = this.context.payload.discussion.user.login;
       } else {
-        owner = this.context.issue();
+        throw new SystemError('Unhandled case');
       }
 
-      const { sender } = this.context.payload;
+      const sender = this.context.payload.sender.login.toLowerCase();
 
-      return (
-        sender.login.toLowerCase() === owner &&
-        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase())
-      ); // user isn't the author, but is always allowed
+      return sender === author.toLowerCase() && !always.some((allowedUser) => allowedUser.toLowerCase() === sender); // user isn't the author, but is always allowed
     }
 
     return false;
@@ -100,31 +102,33 @@ export class ChatSkipConditions {
   }
 
   private isAutoReplied(): boolean {
-    let comment:
-      | IssueComment
-      | PullRequestReviewComment
-      | DiscussionCommentCreatedEvent['comment']
-      | Discussion
-      | Issue;
-    if ('comment' in this.context.payload) {
-      comment = this.context.payload.comment;
-    } else if ('discussion' in this.context.payload) {
-      comment = this.context.payload.discussion;
+    let commentBody: string;
+    if (
+      isInlineComment(this.context.payload) ||
+      isPullRequestComment(this.context.payload) ||
+      isIssueComment(this.context.payload) ||
+      isDiscussionComment(this.context.payload)
+    ) {
+      commentBody = this.context.payload.comment.body;
+    } else if (isIssue(this.context.payload)) {
+      commentBody = this.context.payload.issue.body ?? '';
+    } else if (isDiscussion(this.context.payload)) {
+      commentBody = this.context.payload.discussion.body ?? '';
     } else {
-      comment = this.context.payload.issue;
+      throw new SystemError('Unhandled case');
     }
 
     const slug = this.appService.getAppSlug();
 
-    return ChatConfig.getChatAuto(this.context, this.config) || (!!comment.body && comment.body.includes(`@${slug}`));
+    return ChatConfig.getChatAuto(this.context, this.config) || commentBody.includes(`@${slug}`);
   }
 
   private isCategoryIgnored(): boolean {
-    if (isDiscussionComment(this.context.payload)) {
-      const { category } = this.context.payload.discussion;
+    if (isDiscussion(this.context.payload) || isDiscussionComment(this.context.payload)) {
+      const categorySlug = this.context.payload.discussion.category.slug.toLowerCase();
 
       return ChatConfig.getChatIgnoreCategory(this.config).some((ignored) =>
-        category.slug.toLowerCase().includes(ignored.toLowerCase())
+        categorySlug.includes(ignored.toLowerCase())
       );
     }
 
@@ -132,10 +136,10 @@ export class ChatSkipConditions {
   }
 
   private isTitleIgnored(): boolean {
-    const title = this.getTitle();
+    const title = this.getTitle().toLowerCase();
 
     return ChatConfig.getChatIgnoreTitle(this.context, this.config).some((ignored) =>
-      title.toLowerCase().includes(ignored.toLowerCase())
+      title.includes(ignored.toLowerCase())
     );
   }
 
@@ -152,28 +156,29 @@ export class ChatSkipConditions {
   }
 
   private isUserIgnored(): boolean {
-    let comment:
-      | IssueComment
-      | PullRequestReviewComment
-      | DiscussionCommentCreatedEvent['comment']
-      | Discussion
-      | Issue;
-    if ('comment' in this.context.payload) {
-      comment = this.context.payload.comment;
-    } else if ('discussion' in this.context.payload) {
-      comment = this.context.payload.discussion;
+    let author: string;
+    if (
+      isInlineComment(this.context.payload) ||
+      isPullRequestComment(this.context.payload) ||
+      isDiscussionComment(this.context.payload) ||
+      isIssueComment(this.context.payload)
+    ) {
+      author = this.context.payload.comment.user.login.toLowerCase();
+    } else if (isIssue(this.context.payload)) {
+      author = this.context.payload.issue.user.login.toLowerCase();
+    } else if (isDiscussion(this.context.payload)) {
+      author = this.context.payload.discussion.user.login.toLowerCase();
     } else {
-      comment = this.context.payload.issue;
+      throw new SystemError('Unhandled case');
     }
 
-    const user = comment.user.login.toLowerCase();
     const { always, never } = ChatConfig.getChatAllow(this.context, this.config);
 
-    if (!!always.length && always.includes(user)) {
+    if (!!always.length && always.includes(author)) {
       return false;
     }
 
-    return never.includes(user);
+    return never.includes(author);
   }
 
   private isLabelIgnored(): boolean {
@@ -206,57 +211,79 @@ export class ChatSkipConditions {
   }
 
   private getTitle(): string {
-    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
+    if (isInlineComment(this.context.payload)) {
+      return this.context.payload.pull_request.title;
+    } else if (
+      isPullRequestComment(this.context.payload) ||
+      isIssueComment(this.context.payload) ||
+      isIssue(this.context.payload)
+    ) {
+      this.context.payload.issue.title;
+    } else if (isDiscussion(this.context.payload) || isDiscussionComment(this.context.payload)) {
       return this.context.payload.discussion.title;
     }
 
-    if (isPullRequestReviewComment(this.context.payload)) {
-      return this.context.payload.pull_request.title;
-    }
-
-    return this.context.payload.issue.title;
+    throw new SystemError('Unhandled case');
   }
 
   private getLocked(): boolean {
-    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
-      return this.context.payload.discussion.locked;
-    }
-
-    if (isPullRequestReviewComment(this.context.payload)) {
+    if (isInlineComment(this.context.payload)) {
       return this.context.payload.pull_request.locked;
+    } else if (
+      isIssueComment(this.context.payload) ||
+      isIssue(this.context.payload) ||
+      isPullRequestComment(this.context.payload)
+    ) {
+      return !!this.context.payload.issue.locked;
+    } else if (isDiscussion(this.context.payload) || isDiscussionComment(this.context.payload)) {
+      return this.context.payload.discussion.locked;
+    } else {
+      throw new SystemError('Unhandled case');
     }
-
-    return !!this.context.payload.issue.locked;
   }
 
   private getClosed(): boolean {
-    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
-      return this.context.payload.discussion.state !== 'open';
-    }
-
-    if (isPullRequestReviewComment(this.context.payload)) {
+    if (isInlineComment(this.context.payload)) {
       return this.context.payload.pull_request.state === 'closed';
+    } else if (
+      isIssueComment(this.context.payload) ||
+      isIssue(this.context.payload) ||
+      isPullRequestComment(this.context.payload)
+    ) {
+      return this.context.payload.issue.state === 'closed';
+    } else if (isDiscussion(this.context.payload) || isDiscussionComment(this.context.payload)) {
+      return this.context.payload.discussion.state !== 'open';
+    } else {
+      throw new SystemError('Unhandled case');
     }
-
-    return this.context.payload.issue.state === 'closed';
   }
 
   private getLabels(): Label[] {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return [];
-    } else if (isPullRequestReviewComment(this.context.payload)) {
+    } else if (isInlineComment(this.context.payload)) {
       return this.context.payload.pull_request.labels;
-    } else {
+    } else if (
+      isPullRequestComment(this.context.payload) ||
+      isIssue(this.context.payload) ||
+      isIssueComment(this.context.payload)
+    ) {
       return this.context.payload.issue.labels ?? [];
+    } else {
+      throw new SystemError('Unhandled case');
     }
   }
 
   private async getBranchName(): Promise<string | null> {
-    if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
+    if (
+      isDiscussionComment(this.context.payload) ||
+      isDiscussion(this.context.payload) ||
+      isIssue(this.context.payload)
+    ) {
       return null;
-    } else if (isPullRequestReviewComment(this.context.payload)) {
+    } else if (isInlineComment(this.context.payload)) {
       return this.context.payload.pull_request.head.ref;
-    } else {
+    } else if (isPullRequestComment(this.context.payload) || isIssueComment(this.context.payload)) {
       const { issue } = this.context.payload;
 
       if (!issue.pull_request?.url) {
@@ -271,25 +298,37 @@ export class ChatSkipConditions {
       );
 
       return pullRequest.data.head.ref;
+    } else {
+      throw new SystemError('Unhandled case');
     }
   }
 
   private getDraft(): boolean {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
-    } else if (isPullRequestReviewComment(this.context.payload)) {
+    } else if (isInlineComment(this.context.payload)) {
       return !!this.context.payload.pull_request.draft;
-    } else {
+    } else if (
+      isPullRequestComment(this.context.payload) ||
+      isIssue(this.context.payload) ||
+      isIssueComment(this.context.payload)
+    ) {
       return !!this.context.payload.issue.draft;
+    } else {
+      throw new SystemError('Unhandled case');
     }
   }
 
   private async getMerged(): Promise<boolean> {
     if (isDiscussionComment(this.context.payload) || isDiscussion(this.context.payload)) {
       return false;
-    } else if (isPullRequestReviewComment(this.context.payload)) {
+    } else if (isInlineComment(this.context.payload)) {
       return !!this.context.payload.pull_request.merged_at;
-    } else {
+    } else if (
+      isPullRequestComment(this.context.payload) ||
+      isIssue(this.context.payload) ||
+      isIssueComment(this.context.payload)
+    ) {
       const { issue } = this.context.payload;
 
       if (!issue.pull_request?.url) {
@@ -304,6 +343,8 @@ export class ChatSkipConditions {
       );
 
       return pullRequest.data.merged;
+    } else {
+      throw new SystemError('Unhandled case');
     }
   }
 }
