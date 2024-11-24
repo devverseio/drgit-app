@@ -30,7 +30,8 @@ export class ChatSkipConditions {
       this.isBranchIgnored(),
       this.isDraft(),
       this.isMerged(),
-      this.isContributorOnly()
+      this.isContributorOnly(),
+      this.isAuthorOnly()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
@@ -54,6 +55,22 @@ export class ChatSkipConditions {
         !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.login.toLowerCase()) &&
         !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
+    }
+
+    return false;
+  }
+
+  private isAuthorOnly(): boolean {
+    const { 'authors-only': authorsOnly, always } = ChatConfig.getChatAllow(this.context, this.config);
+
+    if (authorsOnly) {
+      const { owner } = this.context.issue();
+      const { sender } = this.context.payload;
+
+      return (
+        sender.login.toLowerCase() === owner &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase())
+      ); // user isn't the author, but is always allowed
     }
 
     return false;

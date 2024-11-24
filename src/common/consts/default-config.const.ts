@@ -11,7 +11,7 @@ export const defaultConfig: Config = {
       profile: Profile.ASSERTIVE
     },
     allow: {
-      'pull-requests': { always: [], never: [], 'contributors-only': false }
+      'pull-requests': { always: [], never: [], 'contributors-only': false, 'authors-only': false }
     }
   },
   summary: {
@@ -36,7 +36,8 @@ export const defaultConfig: Config = {
       'pull-requests': {
         always: [],
         never: [],
-        'contributors-only': false
+        'contributors-only': false,
+        'authors-only': false
       }
     }
   },
@@ -62,7 +63,8 @@ export const defaultConfig: Config = {
       'pull-requests': {
         always: [],
         never: [],
-        'contributors-only': false
+        'contributors-only': false,
+        'authors-only': false
       }
     }
   },
@@ -88,7 +90,8 @@ export const defaultConfig: Config = {
       'pull-requests': {
         always: [],
         never: [],
-        'contributors-only': false
+        'contributors-only': false,
+        'authors-only': false
       }
     }
   },
@@ -114,17 +117,20 @@ export const defaultConfig: Config = {
       'pull-requests': {
         always: [],
         never: [],
-        'contributors-only': false
+        'contributors-only': false,
+        'authors-only': false
       },
       discussions: {
         always: [],
         never: [],
-        'contributors-only': false
+        'contributors-only': false,
+        'authors-only': false
       },
       issues: {
         always: [],
         never: [],
-        'contributors-only': false
+        'contributors-only': false,
+        'authors-only': false
       }
     }
   },

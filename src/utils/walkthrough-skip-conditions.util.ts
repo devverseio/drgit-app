@@ -22,7 +22,8 @@ export class WalkthroughSkipConditions {
       this.isLocked(),
       this.isMerged(),
       this.isUserIgnored(),
-      this.isContributorOnly()
+      this.isContributorOnly(),
+      this.isAuthorOnly()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
@@ -46,6 +47,22 @@ export class WalkthroughSkipConditions {
         !contributors.some((contributor) => contributor?.login?.toLowerCase() === sender.login.toLowerCase()) &&
         !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase()) // user isn't a contributor, but is always allowed
       );
+    }
+
+    return false;
+  }
+
+  private isAuthorOnly(): boolean {
+    const { 'authors-only': authorsOnly, always } = this.config.walkthrough.allow['pull-requests'];
+
+    if (authorsOnly) {
+      const { owner } = this.context.issue();
+      const { sender } = this.context.payload;
+
+      return (
+        sender.login.toLowerCase() === owner &&
+        !always.some((allowedUser) => allowedUser.toLowerCase() === sender.login.toLowerCase())
+      ); // user isn't the author, but is always allowed
     }
 
     return false;
