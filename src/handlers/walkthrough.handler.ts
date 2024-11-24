@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { Config, FileContent, WalkthroughFileContext } from '~common/types';
+import { Config, FileContent, FileContext } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
@@ -71,7 +71,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     return comments.find((comment) => comment.body?.includes(appConfig.metadata.walkthrough));
   }
 
-  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<WalkthroughFileContext[]> {
+  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<FileContext[]> {
     try {
       const filesContexts = Promise.all(
         fileContents
@@ -86,7 +86,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
             return this.queueService.schedule(async () => {
               try {
                 const result = await this.queueService.schedule(() =>
-                  generateObject<WalkthroughFileContext>({
+                  generateObject<FileContext>({
                     topP: aiConfig.topP.walkthrough,
                     model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
                     system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
@@ -116,7 +116,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
   private async generateWalkthrough(
     apiKey: string,
     config: Config,
-    walkthroughContexts: WalkthroughFileContext[],
+    walkthroughContexts: FileContext[],
     existingCommentBody: string | undefined
   ): Promise<string> {
     try {
@@ -147,7 +147,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     }
   }
 
-  private makeSkippedLargeFileContext(fileContent: FileContent): WalkthroughFileContext {
+  private makeSkippedLargeFileContext(fileContent: FileContent): FileContext {
     const { name, path } = fileContent;
 
     return {

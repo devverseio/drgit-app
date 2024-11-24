@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { Config, FileContent, SummaryFileContext, WalkthroughFileContext } from '~common/types';
+import { Config, FileContent, FileContext } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
 import { calculateContentTokens, isTextContent } from '~helpers';
@@ -55,7 +55,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
       );
     } else {
       const commentBody = TemplateService.render(summaryCommentTemplate, {
-        walkthrough: summary,
+        summary: summary,
         commentType: appConfig.metadata.summary
       });
 
@@ -68,16 +68,16 @@ export class SummaryHandler implements Handler<'pull_request'> {
   ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data'][number] | undefined> {
     const comments = await this.queueService.schedule(() => GitHubService.paginateListComments(context));
 
-    return comments.find((comment) => comment.body?.includes(appConfig.metadata.walkthrough));
+    return comments.find((comment) => comment.body?.includes(appConfig.metadata.summary));
   }
 
-  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<WalkthroughFileContext[]> {
+  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<FileContext[]> {
     try {
       const filesContexts = Promise.all(
         fileContents
           .filter((file) => isTextContent(file.content))
           .map(async (file) => {
-            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model.walkthrough);
+            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model.summary);
 
             if (contentTpm > aiConfig.maxTpm) {
               return this.makeSkippedLargeFileContext(file);
@@ -86,9 +86,9 @@ export class SummaryHandler implements Handler<'pull_request'> {
             return this.queueService.schedule(async () => {
               try {
                 const result = await this.queueService.schedule(() =>
-                  generateObject<WalkthroughFileContext>({
-                    topP: aiConfig.topP.walkthrough,
-                    model: this.openAiService.getModel(aiConfig.model.walkthrough, apiKey),
+                  generateObject<FileContext>({
+                    topP: aiConfig.topP.summary,
+                    model: this.openAiService.getModel(aiConfig.model.summary, apiKey),
                     system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
                     prompt: `create a proper and clean context using these:\nFilename: ${file.name}\nPath: ${file.path}\nContent: ${file.content}`,
                     schema: z.object({
@@ -116,7 +116,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
   private async generateSummary(
     apiKey: string,
     config: Config,
-    summaryContexts: SummaryFileContext[],
+    summaryContexts: FileContext[],
     existingCommentBody: string | undefined
   ): Promise<string> {
     try {
@@ -147,7 +147,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
     }
   }
 
-  private makeSkippedLargeFileContext(fileContent: FileContent): SummaryFileContext {
+  private makeSkippedLargeFileContext(fileContent: FileContent): FileContext {
     const { name, path } = fileContent;
 
     return {

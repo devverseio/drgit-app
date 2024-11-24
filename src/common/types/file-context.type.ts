@@ -1,4 +1,4 @@
-export type WalkthroughFileContext = {
+export type FileContext = {
   name: string;
   path: string;
   context: string;
