@@ -8,7 +8,7 @@ export default defineConfig({
     globals: true,
     coverage: {
       include: ['src/'],
-      exclude: ['src/templates/', 'src/views/', 'src/common/', 'src/events/payloads/', 'types'],
+      exclude: ['src/templates/', 'src/views/', 'src/common/', 'src/events/payloads/', 'src/**/index.ts'],
       reporter: ['html', 'lcov'],
       reportsDirectory: './coverage',
       thresholds: {
