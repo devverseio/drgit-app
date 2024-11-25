@@ -8,7 +8,9 @@ import { AppService, CacheService, QueueService } from '../../src/services';
 import { ChatSkipConditions } from '../../src/utils';
 
 const createMockServices = (
-  context: Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment' | 'issues' | 'discussion'>,
+  context: DeepPartial<
+    Context<'issue_comment' | 'discussion_comment' | 'pull_request_review_comment' | 'issues' | 'discussion'>
+  >,
   config: Config,
   apiKey: string
 ): ChatSkipConditions => {
@@ -163,7 +165,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isAuthorOnly();
+    const result = chatSkipConditions['isAuthorOnly']();
 
     expect(result).toBe(true);
   });
@@ -186,7 +188,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isTitleIgnored();
+    const result = chatSkipConditions['isTitleIgnored']();
 
     expect(result).toBe(true);
   });
@@ -214,7 +216,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isCategoryIgnored();
+    const result = chatSkipConditions['isCategoryIgnored']();
 
     expect(result).toBe(true);
   });
@@ -262,7 +264,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = await chatSkipConditions.isContributorOnly();
+    const result = await chatSkipConditions['isContributorOnly']();
 
     expect(result).toBe(false);
   });
@@ -287,7 +289,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isAutoReplied();
+    const result = chatSkipConditions['isAutoReplied']();
 
     expect(result).toBe(true);
   });
@@ -316,7 +318,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isDisabled();
+    const result = chatSkipConditions['isDisabled']();
 
     expect(result).toBe(true);
   });
@@ -340,7 +342,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = await chatSkipConditions.isBranchIgnored();
+    const result = await chatSkipConditions['isBranchIgnored']();
 
     expect(result).toBe(false);
   });
@@ -369,7 +371,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = await chatSkipConditions.isLocked();
+    const result = await chatSkipConditions['isLocked']();
 
     expect(result).toBe(true);
   });
@@ -389,7 +391,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const branchName = await chatSkipConditions.getBranchName();
+    const branchName = await chatSkipConditions['getBranchName']();
 
     expect(branchName).toBeNull();
   });
@@ -503,7 +505,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isUserIgnored();
+    const result = chatSkipConditions['isUserIgnored']();
 
     expect(result).toBe(false);
   });
@@ -536,7 +538,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isAutoReplied();
+    const result = chatSkipConditions['isAutoReplied']();
 
     expect(result).toBe(false);
   });
@@ -570,7 +572,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = await chatSkipConditions.isLabelIgnored();
+    const result = await chatSkipConditions['isLabelIgnored']();
 
     expect(result).toBe(true);
   });
@@ -599,7 +601,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isBot();
+    const result = chatSkipConditions['isBot']();
 
     expect(result).toBe(true);
   });
@@ -632,7 +634,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = await chatSkipConditions.getMerged();
+    const result = await chatSkipConditions['getMerged']();
 
     expect(result).toBe(false);
   });
@@ -661,7 +663,7 @@ describe('ChatSkipConditions', () => {
 
     const chatSkipConditions = createMockServices(context, config, 'apiKey');
 
-    const result = chatSkipConditions.isDraft();
+    const result = chatSkipConditions['isDraft']();
 
     expect(result).toBe(true);
   });
