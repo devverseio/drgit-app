@@ -12,7 +12,7 @@ export default defineConfig({
       reporter: ['html', 'lcov'],
       reportsDirectory: './coverage',
       thresholds: {
-        autoUpdate: true,
+        autoUpdate: !process.env.CI,
         statements: 45.88,
         branches: 75.91,
         functions: 54.23,
