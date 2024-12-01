@@ -7,3 +7,4 @@ export * from './diff-position.type';
 export * from './file-content.type';
 export * from './file-context.type';
 export * from './template-replacement.type';
+export * from './walkthrough.type';

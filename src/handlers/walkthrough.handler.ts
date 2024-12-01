@@ -1,21 +1,15 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
-import { generateObject, generateText } from 'ai';
+import { generateObject } from 'ai';
 import { Context } from 'probot';
 import { z } from 'zod';
 import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { Config, FileContent, FileContext } from '~common/types';
+import { Config, FileContent, Walkthrough } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
-import { calculateContentTokens, isTextContent } from '~helpers';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
-import {
-  walkthroughCommentTemplate,
-  walkthroughCreatePromptTemplate,
-  walkthroughSystemTemplate,
-  walkthroughUpdatePromptTemplate
-} from '~templates';
+import { walkthroughCommentTemplate, walkthroughCreatePromptTemplate, walkthroughSystemTemplate } from '~templates';
 import { WalkthroughSkipConditions } from '~utils';
 
 export class WalkthroughHandler implements Handler<'pull_request'> {
@@ -33,14 +27,9 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     }
 
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
-    const fileContexts = await this.generateFileContexts(apiKey, fileContents);
+    const walkthroughData = await this.generateWalkthrough(apiKey, config, fileContents);
     const existingComment = await this.findExistingComment(context);
-    const walkthrough = await this.generateWalkthrough(
-      apiKey,
-      config,
-      fileContexts,
-      existingComment?.body?.split('<!-- heading title walkthrough -->')[1] // FIX: This is a temporary fix
-    );
+    const changesTable = this.generateMarkdownTable(walkthroughData.changes);
 
     if (existingComment?.id) {
       await this.queueService.schedule(() =>
@@ -48,14 +37,16 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
           context,
           existingComment.id,
           TemplateService.render(walkthroughCommentTemplate, {
-            walkthrough,
+            walkthrough: walkthroughData.walkthrough,
+            changesTable,
             commentType: appConfig.metadata.walkthrough
           })
         )
       );
     } else {
       const commentBody = TemplateService.render(walkthroughCommentTemplate, {
-        walkthrough,
+        walkthrough: walkthroughData.walkthrough,
+        changesTable,
         commentType: appConfig.metadata.walkthrough
       });
 
@@ -71,89 +62,52 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     return comments.find((comment) => comment.body?.includes(appConfig.metadata.walkthrough));
   }
 
-  private async generateFileContexts(apiKey: string, fileContents: FileContent[]): Promise<FileContext[]> {
-    try {
-      const filesContexts = Promise.all(
-        fileContents
-          .filter((file) => isTextContent(file.content))
-          .map(async (file) => {
-            const contentTpm = calculateContentTokens(file.content ?? '', aiConfig.model.walkthrough);
+  private generateMarkdownTable(changes: Walkthrough['changes']): string {
+    let markdownTable = `| Filename          | Change Description |\n`;
+    markdownTable += `|-------------------|--------------------|\n`;
 
-            if (contentTpm > aiConfig.maxTpm) {
-              return this.makeSkippedLargeFileContext(file);
-            }
+    changes.forEach(({ filename, change }) => {
+      markdownTable += `| ${filename} | ${change} |\n`;
+    });
 
-            return this.queueService.schedule(async () => {
-              try {
-                const result = await this.queueService.schedule(() =>
-                  generateObject<FileContext>({
-                    topP: aiConfig.topP.walkthrough,
-                    model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey),
-                    system: `This is a Context Generator AI system which reads the content of the file and generates the context for the given file.`,
-                    prompt: `create a proper and clean context using these:\nFilename: ${file.name}\nPath: ${file.path}\nContent: ${file.content}`,
-                    schema: z.object({
-                      name: z.string().describe('The name of the file'),
-                      path: z.string().describe('The path of the file'),
-                      context: z.string().describe('The context of the file')
-                    })
-                  })
-                );
-                return result.object;
-              } catch {
-                // TODO I expect we don't need this line
-                return this.makeSkippedLargeFileContext(file);
-              }
-            });
-          })
-      );
-
-      return filesContexts;
-    } catch (error) {
-      throw new SystemError('Failed to generate walkthrough', Severity.ERROR, error);
-    }
+    return markdownTable;
   }
 
-  private async generateWalkthrough(
-    apiKey: string,
-    config: Config,
-    walkthroughContexts: FileContext[],
-    existingCommentBody: string | undefined
-  ): Promise<string> {
+  private async generateWalkthrough(apiKey: string, config: Config, fileContents: FileContent[]): Promise<Walkthrough> {
     try {
-      const filesContext = walkthroughContexts.map((file) => file.path + ': ' + file.context).join('\n');
       const result = await this.queueService.schedule(() =>
-        generateText({
+        generateObject<Walkthrough>({
           topP: aiConfig.topP.walkthrough,
-          model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey),
+          model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey, true),
           system: TemplateService.render(walkthroughSystemTemplate, {
             tone: toneDetails[config.walkthrough.tone],
             language: config.language
           }),
-          prompt: existingCommentBody
-            ? TemplateService.render(walkthroughUpdatePromptTemplate, {
-                existingWalkthrough: existingCommentBody,
-                filesContext
+          prompt: TemplateService.render(walkthroughCreatePromptTemplate, {
+            filesContext: JSON.stringify(fileContents)
+          }),
+          schema: z.object({
+            walkthrough: z
+              .string()
+              .describe('A detailed walkthrough summarizing the changes and their impact across the files.'),
+            changes: z.array(
+              z.object({
+                filename: z
+                  .string()
+                  .describe('The name of the file that was changed, e.g., main.js, user.controller.js'),
+                change: z
+                  .string()
+                  .describe(
+                    "A description of the changes made in the file, e.g., 'added a new function to handle user authentication'."
+                  )
               })
-            : TemplateService.render(walkthroughCreatePromptTemplate, {
-                filesContext
-              })
+            )
+          })
         })
       );
-
-      return result.text;
-    } catch {
-      // TODO I expect we should throw an exception here
-      return 'No walkthrough available';
+      return result.object;
+    } catch (error) {
+      throw new SystemError('Failed to generate walkthrough', Severity.ERROR, error);
     }
-  }
-
-  private makeSkippedLargeFileContext(fileContent: FileContent): FileContext {
-    const { name, path } = fileContent;
-
-    return {
-      name,
-      path,
-      context: "Skipped due to the API's rate limitation."
-    };
   }
 }
