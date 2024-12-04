@@ -4,7 +4,7 @@ import { Context } from 'probot';
 import { z } from 'zod';
 import { toneDetails } from '~common/consts';
 import { Handler } from '~common/interfaces';
-import { Config, FileContent, Summary } from '~common/types';
+import { Config, SummaryObject } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { summaryCommentTemplate, summaryCreatePromptTemplate, summarySystemTemplate } from '~templates';
@@ -24,9 +24,8 @@ export class SummaryHandler implements Handler<'pull_request'> {
       return;
     }
 
-    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
-    const summaryData = await this.generateFileContexts(apiKey, config, fileContents);
-    const markdown = this.generateMarkdown(summaryData);
+    const summaryObject = await this.generateFileContexts(apiKey, config);
+    const summary = this.generateMarkdown(summaryObject.data);
     const existingComment = await this.findExistingComment(context);
 
     if (existingComment?.id) {
@@ -35,14 +34,14 @@ export class SummaryHandler implements Handler<'pull_request'> {
           context,
           existingComment.id,
           TemplateService.render(summaryCommentTemplate, {
-            summary: markdown,
+            summary,
             commentType: appConfig.metadata.summary
           })
         )
       );
     } else {
       const commentBody = TemplateService.render(summaryCommentTemplate, {
-        summary: markdown,
+        summary,
         commentType: appConfig.metadata.summary
       });
 
@@ -58,68 +57,50 @@ export class SummaryHandler implements Handler<'pull_request'> {
     return comments.find((comment) => comment.body?.includes(appConfig.metadata.summary));
   }
 
-  private generateMarkdown(data: Summary[]): string {
-    const groupedData = data.reduce((acc: { [key: string]: string[] }, item) => {
-      if (!acc[item.type]) {
-        acc[item.type] = [];
-      }
+  private generateMarkdown(data: SummaryObject['data']): string {
+    const groupedData = data.reduce((acc: Record<string, string[]>, item) => {
+      acc[item.type] = acc[item.type] || [];
       acc[item.type].push(item.description);
+
       return acc;
     }, {});
 
-    let markdown = '';
+    return Object.entries(groupedData)
+      .map(([type, descriptions]) => {
+        const description = descriptions.map((description) => `  - ${description}`).join('\n');
 
-    for (const [type, descriptions] of Object.entries(groupedData)) {
-      markdown += `- **${type}**\n`;
-      descriptions.forEach((description) => {
-        markdown += `  - ${description}\n`;
-      });
-    }
-
-    return markdown;
+        return `- **${type}**\n${description}`;
+      })
+      .join('\n');
   }
 
-  private async generateFileContexts(apiKey: string, config: Config, fileContents: FileContent[]): Promise<Summary[]> {
-    try {
-      const result = await this.queueService.schedule(() =>
-        generateObject({
-          topP: aiConfig.topP.summary,
-          model: this.aiService.getModel(aiConfig.model.summary, apiKey),
-          system: TemplateService.render(summarySystemTemplate, {
-            tone: toneDetails[config.summary.tone],
-            language: config.language
-          }),
-          prompt: TemplateService.render(summaryCreatePromptTemplate, {
-            tone: toneDetails[config.summary.tone],
-            language: config.language
-          }),
-          schema: z.object({
-            data: z.array(
-              z.object({
-                type: z
-                  .string()
-                  .describe(
-                    'The type of change made across the files, such as fix, refactor, feature, chore, test, documentation, etc.'
-                  ),
-                description: z.string().describe('A summary description of the changes made for this type')
-              })
-            )
-          })
+  private async generateFileContexts(apiKey: string, config: Config): Promise<SummaryObject> {
+    const result = await this.queueService.schedule(() =>
+      generateObject<SummaryObject>({
+        topP: aiConfig.topP.summary,
+        model: this.aiService.getModel(aiConfig.model.summary, apiKey, true),
+        system: TemplateService.render(summarySystemTemplate, {
+          tone: toneDetails[config.summary.tone],
+          language: config.language
+        }),
+        prompt: TemplateService.render(summaryCreatePromptTemplate, {
+          tone: toneDetails[config.summary.tone],
+          language: config.language
+        }),
+        schema: z.object({
+          data: z.array(
+            z.object({
+              type: z
+                .string()
+                .describe(
+                  'The type of change made across the files, such as fix, refactor, feature, chore, test, documentation, etc.'
+                ),
+              description: z.string().describe('A summary description of the changes made for this type')
+            })
+          )
         })
-      );
-      return result.object.data;
-    } catch {
-      // FIX: use mail service to send error message to the developer
-      return fileContents.map((fileContent) => this.makeSkippedLargeFileContext(fileContent));
-    }
-  }
-
-  private makeSkippedLargeFileContext(fileContent: FileContent): Summary {
-    const { name, path } = fileContent;
-
-    return {
-      type: 'skipped',
-      description: `The file ${name} at ${path} is too large to process.`
-    };
+      })
+    );
+    return result.object;
   }
 }

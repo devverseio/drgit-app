@@ -6,5 +6,5 @@ export * from './diff-line.type';
 export * from './diff-position.type';
 export * from './file-content.type';
 export * from './file-context.type';
-export * from './summary.type';
+export * from './summary-object.type';
 export * from './template-replacement.type';
