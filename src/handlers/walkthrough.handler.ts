@@ -27,7 +27,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     }
 
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
-    const walkthroughObject = await this.generateWalkthrough(apiKey, config, fileContents);
+    const walkthroughObject = await this.generateWalkthroughObject(apiKey, config, fileContents);
     const existingComment = await this.findExistingComment(context);
     const changes = this.generateMarkdown(walkthroughObject.changes);
 
@@ -69,11 +69,13 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     return header + rows;
   }
 
-  private async generateWalkthrough(
+  private async generateWalkthroughObject(
     apiKey: string,
     config: Config,
     fileContents: FileContent[]
   ): Promise<WalkthroughObject> {
+    const filesContext = JSON.stringify(fileContents);
+
     try {
       const result = await this.queueService.schedule(() =>
         generateObject<WalkthroughObject>({
@@ -84,7 +86,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
             language: config.language
           }),
           prompt: TemplateService.render(walkthroughPromptTemplate, {
-            filesContext: JSON.stringify(fileContents)
+            filesContext
           }),
           schema: walkthroughObjectSchema
         })
@@ -92,7 +94,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
 
       return result.object;
     } catch (error) {
-      throw new SystemError('Failed to generate walkthrough', Severity.ERROR, error);
+      throw new SystemError('Failed to generate walkthrough object', Severity.ERROR, error);
     }
   }
 }
