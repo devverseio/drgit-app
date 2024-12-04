@@ -1,6 +1,7 @@
 # Walkthrough by Dr. Git
 <!-- heading title walkthrough -->
-{{walkthrough}}
-{{changesTable}}
+{{description}}
+
+{{changes}}
 
 {{commentType}}

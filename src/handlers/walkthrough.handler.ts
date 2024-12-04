@@ -1,13 +1,13 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
-import { z } from 'zod';
 import { toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { Config, FileContent, Walkthrough } from '~common/types';
+import { Config, FileContent, WalkthroughObject } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
+import { walkthroughObjectSchema } from '~schemas';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { walkthroughCommentTemplate, walkthroughCreatePromptTemplate, walkthroughSystemTemplate } from '~templates';
 import { WalkthroughSkipConditions } from '~utils';
@@ -27,9 +27,9 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     }
 
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
-    const walkthroughData = await this.generateWalkthrough(apiKey, config, fileContents);
+    const walkthroughObject = await this.generateWalkthrough(apiKey, config, fileContents);
     const existingComment = await this.findExistingComment(context);
-    const changesTable = this.generateMarkdownTable(walkthroughData.changes);
+    const changes = this.generateMarkdown(walkthroughObject.changes);
 
     if (existingComment?.id) {
       await this.queueService.schedule(() =>
@@ -37,16 +37,16 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
           context,
           existingComment.id,
           TemplateService.render(walkthroughCommentTemplate, {
-            walkthrough: walkthroughData.walkthrough,
-            changesTable,
+            description: walkthroughObject.description,
+            changes,
             commentType: appConfig.metadata.walkthrough
           })
         )
       );
     } else {
       const commentBody = TemplateService.render(walkthroughCommentTemplate, {
-        walkthrough: walkthroughData.walkthrough,
-        changesTable,
+        description: walkthroughObject.description,
+        changes,
         commentType: appConfig.metadata.walkthrough
       });
 
@@ -62,21 +62,21 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     return comments.find((comment) => comment.body?.includes(appConfig.metadata.walkthrough));
   }
 
-  private generateMarkdownTable(changes: Walkthrough['changes']): string {
-    let markdownTable = `| Filename          | Change Description |\n`;
-    markdownTable += `|-------------------|--------------------|\n`;
+  private generateMarkdown(changes: WalkthroughObject['changes']): string {
+    const header = `| Filename          | Change Description |\n|-------------------|--------------------|\n`;
+    const rows = changes.map(({ filename, change }) => `| ${filename} | ${change} |`).join('\n');
 
-    changes.forEach(({ filename, change }) => {
-      markdownTable += `| ${filename} | ${change} |\n`;
-    });
-
-    return markdownTable;
+    return header + rows;
   }
 
-  private async generateWalkthrough(apiKey: string, config: Config, fileContents: FileContent[]): Promise<Walkthrough> {
+  private async generateWalkthrough(
+    apiKey: string,
+    config: Config,
+    fileContents: FileContent[]
+  ): Promise<WalkthroughObject> {
     try {
       const result = await this.queueService.schedule(() =>
-        generateObject<Walkthrough>({
+        generateObject<WalkthroughObject>({
           topP: aiConfig.topP.walkthrough,
           model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey, true),
           system: TemplateService.render(walkthroughSystemTemplate, {
@@ -86,25 +86,10 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
           prompt: TemplateService.render(walkthroughCreatePromptTemplate, {
             filesContext: JSON.stringify(fileContents)
           }),
-          schema: z.object({
-            walkthrough: z
-              .string()
-              .describe('A detailed walkthrough summarizing the changes and their impact across the files.'),
-            changes: z.array(
-              z.object({
-                filename: z
-                  .string()
-                  .describe('The name of the file that was changed, e.g., main.js, user.controller.js'),
-                change: z
-                  .string()
-                  .describe(
-                    "A description of the changes made in the file, e.g., 'added a new function to handle user authentication'."
-                  )
-              })
-            )
-          })
+          schema: walkthroughObjectSchema
         })
       );
+
       return result.object;
     } catch (error) {
       throw new SystemError('Failed to generate walkthrough', Severity.ERROR, error);
