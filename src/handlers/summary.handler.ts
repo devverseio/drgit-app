@@ -1,13 +1,13 @@
 import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject } from 'ai';
 import { Context } from 'probot';
-import { z } from 'zod';
 import { toneDetails } from '~common/consts';
 import { Handler } from '~common/interfaces';
-import { Config, SummaryObject } from '~common/types';
+import { Config, FileContent, SummaryObject } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
+import { summaryObjectSchema } from '~schemas';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
-import { summaryCommentTemplate, summaryCreatePromptTemplate, summarySystemTemplate } from '~templates';
+import { summaryCommentTemplate, summaryPromptTemplate, summarySystemTemplate } from '~templates';
 import { SummarySkipConditions } from '~utils';
 
 export class SummaryHandler implements Handler<'pull_request'> {
@@ -24,7 +24,8 @@ export class SummaryHandler implements Handler<'pull_request'> {
       return;
     }
 
-    const summaryObject = await this.generateFileContexts(apiKey, config);
+    const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
+    const summaryObject = await this.generateFileContexts(apiKey, config, fileContents);
     const summary = this.generateMarkdown(summaryObject.data);
     const existingComment = await this.findExistingComment(context);
 
@@ -74,7 +75,13 @@ export class SummaryHandler implements Handler<'pull_request'> {
       .join('\n');
   }
 
-  private async generateFileContexts(apiKey: string, config: Config): Promise<SummaryObject> {
+  private async generateFileContexts(
+    apiKey: string,
+    config: Config,
+    fileContents: FileContent[]
+  ): Promise<SummaryObject> {
+    const filesContext = fileContents.map((file) => file.path + ': ' + file.content).join('\n');
+
     const result = await this.queueService.schedule(() =>
       generateObject<SummaryObject>({
         topP: aiConfig.topP.summary,
@@ -83,24 +90,15 @@ export class SummaryHandler implements Handler<'pull_request'> {
           tone: toneDetails[config.summary.tone],
           language: config.language
         }),
-        prompt: TemplateService.render(summaryCreatePromptTemplate, {
+        prompt: TemplateService.render(summaryPromptTemplate, {
           tone: toneDetails[config.summary.tone],
-          language: config.language
+          language: config.language,
+          filesContext
         }),
-        schema: z.object({
-          data: z.array(
-            z.object({
-              type: z
-                .string()
-                .describe(
-                  'The type of change made across the files, such as fix, refactor, feature, chore, test, documentation, etc.'
-                ),
-              description: z.string().describe('A summary description of the changes made for this type')
-            })
-          )
-        })
+        schema: summaryObjectSchema
       })
     );
+
     return result.object;
   }
 }

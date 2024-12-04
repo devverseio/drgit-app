@@ -9,7 +9,7 @@ import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
 import { walkthroughObjectSchema } from '~schemas';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
-import { walkthroughCommentTemplate, walkthroughCreatePromptTemplate, walkthroughSystemTemplate } from '~templates';
+import { walkthroughCommentTemplate, walkthroughPromptTemplate, walkthroughSystemTemplate } from '~templates';
 import { WalkthroughSkipConditions } from '~utils';
 
 export class WalkthroughHandler implements Handler<'pull_request'> {
@@ -83,7 +83,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
             tone: toneDetails[config.walkthrough.tone],
             language: config.language
           }),
-          prompt: TemplateService.render(walkthroughCreatePromptTemplate, {
+          prompt: TemplateService.render(walkthroughPromptTemplate, {
             filesContext: JSON.stringify(fileContents)
           }),
           schema: walkthroughObjectSchema
