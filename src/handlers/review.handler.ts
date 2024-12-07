@@ -1,14 +1,15 @@
-import { generateText } from 'ai';
+import { generateObject } from 'ai';
 import { Context } from 'probot';
+import { z } from 'zod';
 import { profileDetails, toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { CombinedLineGroup, Config, DiffLine, DiffPosition } from '~common/types';
+import { CombinedLineGroup, Config, DiffLine, DiffPosition, ReviewType } from '~common/types';
 import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
 import { cleanDiffString } from '~helpers';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
-import { reviewPromptTemplate, reviewSystemTemplate } from '~templates';
+import { reviewCommentTemplate, reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
 
 export class ReviewHandler implements Handler<'pull_request'> {
@@ -37,8 +38,17 @@ export class ReviewHandler implements Handler<'pull_request'> {
             combinedDiff.map(async (diff) => {
               const result = await this.generateReport(apiKey, config, file.content, diff.content);
 
+              if (!result.shouldReview) {
+                return null;
+              }
+
+              const comment = TemplateService.render(reviewCommentTemplate, {
+                review: result.review,
+                commitableSuggesstion: result.commitableSuggesstion
+              });
+
               return this.queueService.schedule(() =>
-                GitHubService.createInlineReviewComment(context, result, file.name, diff.endDiffPosition)
+                GitHubService.createInlineReviewComment(context, comment, file.name, diff.endDiffPosition)
               );
             })
           );
@@ -141,7 +151,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     return result;
   }
 
-  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<string> {
+  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<ReviewType> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
@@ -154,14 +164,28 @@ export class ReviewHandler implements Handler<'pull_request'> {
 
     return this.queueService.schedule(async () => {
       try {
-        const result = await generateText({
+        const result = await generateObject<ReviewType>({
           model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
           system,
-          prompt
+          prompt,
+          schema: z.object({
+            shouldReview: z.boolean().describe('Whether the review should be done or not'),
+            review: z.string().describe('The review generated if shouldReview is true'),
+            commitableSuggesstion: z.string().describe(`The commitable suggestion generated if shouldReview is true.
+               make sure to use suggesstion block like this:
+                \`\`\`suggestion
+                <...>
+                <...>
+                <...>
+                <...>
+                \`\`\`
+              `)
+          })
         });
+        console.log(result.object);
 
-        return result.text;
+        return result.object;
       } catch (error) {
         throw new SystemError('Failed to generate review', Severity.ERROR, error);
       }
