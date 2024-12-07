@@ -7,4 +7,6 @@ export * from './diff-position.type';
 export * from './file-content.type';
 export * from './file-context.type';
 export * from './review.type';
+export * from './summary-object.type';
 export * from './template-replacement.type';
+export * from './walkthrough-object.type';

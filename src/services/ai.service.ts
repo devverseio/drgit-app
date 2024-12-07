@@ -19,10 +19,11 @@ export class AiService {
     return AiService.instance;
   }
 
-  public getModel(model: SupportedModel, apiKey: string): LanguageModelV1 {
+  public getModel(model: SupportedModel, apiKey: string, structuredOutputs: boolean = false): LanguageModelV1 {
     return this.provider(model, {
       logprobs: false,
-      user: hashSha256(apiKey)
+      user: hashSha256(apiKey),
+      structuredOutputs
     });
   }
 

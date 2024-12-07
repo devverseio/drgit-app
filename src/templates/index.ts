@@ -6,10 +6,8 @@ export { default as walkthroughCommentTemplate } from './comments/walkthrough.co
 export { default as chatPromptTemplate } from './prompts/chat.prompt.template.md';
 export { default as diagramPromptTemplate } from './prompts/diagram.prompt.template.md';
 export { default as reviewPromptTemplate } from './prompts/review.prompt.template.md';
-export { default as summaryCreatePromptTemplate } from './prompts/summary-create.prompt.template.md';
-export { default as summaryUpdatePromptTemplate } from './prompts/summary-update.prompt.template.md';
-export { default as walkthroughCreatePromptTemplate } from './prompts/walkthrough-create.prompt.template.md';
-export { default as walkthroughUpdatePromptTemplate } from './prompts/walkthrough-update.prompt.template.md';
+export { default as summaryPromptTemplate } from './prompts/summary.prompt.template.md';
+export { default as walkthroughPromptTemplate } from './prompts/walkthrough.prompt.template.md';
 export { default as chatSystemTemplate } from './systems/chat.system.template.md';
 export { default as diagramSystemTemplate } from './systems/diagram.system.template.md';
 export { default as reviewSystemTemplate } from './systems/review.system.template.md';
