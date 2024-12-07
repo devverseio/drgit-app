@@ -183,7 +183,6 @@ export class ReviewHandler implements Handler<'pull_request'> {
               `)
           })
         });
-        console.log(result.object);
 
         return result.object;
       } catch (error) {
