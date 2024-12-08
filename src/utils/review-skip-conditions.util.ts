@@ -37,9 +37,9 @@ export class ReviewSkipConditions {
       const commitSha = this.context.payload.after;
       const commit = await GitHubService.getCommit(commitSha, this.context);
       const { message } = commit.data.commit;
-      const slug = this.appService.getAppSlug();
-      const id = this.appService.getId();
-      const coAuthoredMessage = `${slug}[bot] <${id}+${slug}[bot]@users.noreply.github.com>`;
+      const login = this.appService.getLogin();
+      const email = this.appService.getEmail();
+      const coAuthoredMessage = `${login} <${email}>`;
 
       return message.toLowerCase().includes(coAuthoredMessage.toLowerCase());
     }

@@ -7,6 +7,7 @@ import { GitHubService } from './github.service';
 export class AppService {
   private static instance: AppService;
   private appData?: RestEndpointMethodTypes['apps']['getAuthenticated']['response']['data'];
+  private user?: RestEndpointMethodTypes['users']['getByUsername']['response']['data'];
 
   private constructor() {}
 
@@ -19,11 +20,13 @@ export class AppService {
   }
 
   async init(context: Context): Promise<void> {
-    if (!this.appData) {
+    if (!this.appData || !this.user) {
       try {
         const { data } = await GitHubService.getAuthenticated(context);
 
         this.appData = data;
+
+        this.user = await GitHubService.getByUsername(this.appData!.slug + '[bot]', context);
       } catch (error) {
         throw new SystemError('Failed to get authenticated app data', Severity.ERROR, error);
       }
@@ -42,9 +45,15 @@ export class AppService {
     return this.appData!.slug;
   }
 
-  getId(): number | undefined {
+  getLogin(): string {
     this.ensureInitialized();
 
-    return this.appData!.id;
+    return this.user!.login;
+  }
+
+  getEmail(): string {
+    this.ensureInitialized();
+
+    return `${this.user!.id}+${this.user!.login}@users.noreply.github.com`;
   }
 }

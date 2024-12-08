@@ -70,6 +70,17 @@ export class GitHubService {
     return context.octokit.apps.getAuthenticated();
   }
 
+  static getByUsername = async (
+    username: string,
+    context: Context
+  ): Promise<RestEndpointMethodTypes['users']['getByUsername']['response']['data']> => {
+    const { data } = await context.octokit.users.getByUsername({
+      username
+    });
+
+    return data;
+  };
+
   static paginateListComments(
     context: Context
   ): Promise<RestEndpointMethodTypes['issues']['listComments']['response']['data']> {
