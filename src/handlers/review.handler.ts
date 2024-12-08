@@ -180,15 +180,15 @@ export class ReviewHandler implements Handler<'pull_request'> {
       profile: profileDetails[config.review.tools.profile]
     });
 
-    const systemWithPathInstructions = `${system}\n\n You have to review according to the Path-Based Instructions:\n${instruction}.`;
+    const promptWithPathInstructions = `${prompt}\n\n Also strictly consider the following instructions and use them in your review.\nInstructions:\n${instruction}`;
 
     return this.queueService.schedule(async () => {
       try {
         const result = await generateObject<ReviewObject>({
           model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
-          system: !!instruction ? systemWithPathInstructions : system,
-          prompt,
+          system,
+          prompt: !!instruction ? promptWithPathInstructions : prompt,
           schema: reviewObjectSchema
         });
 
