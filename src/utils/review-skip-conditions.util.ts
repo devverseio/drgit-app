@@ -2,13 +2,14 @@ import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { Context } from 'probot';
 import { Config } from '~common/types';
 import { getUserContributorsCacheKey } from '~helpers';
-import { CacheService } from '~services';
+import { AppService, CacheService, GitHubService } from '~services';
 
 export class ReviewSkipConditions {
   constructor(
     private readonly context: Context<'pull_request'>,
     private readonly config: Config,
     private readonly cacheService: CacheService,
+    private readonly appService: AppService,
     private readonly apiKey: string
   ) {}
 
@@ -24,10 +25,26 @@ export class ReviewSkipConditions {
       this.isMerged(),
       this.isUserIgnored(),
       this.isContributorOnly(),
-      this.isAuthorOnly()
+      this.isAuthorOnly(),
+      this.isCoAuthoredWithBot()
     ];
 
     return (await Promise.all(skipChecks)).some(Boolean);
+  }
+
+  private async isCoAuthoredWithBot(): Promise<boolean> {
+    if (this.context.payload.action === 'synchronize') {
+      const commitSha = this.context.payload.after;
+      const commit = await GitHubService.getCommit(commitSha, this.context);
+      const { message } = commit.data.commit;
+      const login = this.appService.getLogin();
+      const email = this.appService.getEmail();
+      const coAuthoredMessage = `${login} <${email}>`;
+
+      return message.toLowerCase().includes(coAuthoredMessage.toLowerCase());
+    }
+
+    return false;
   }
 
   private async isContributorOnly(): Promise<boolean> {

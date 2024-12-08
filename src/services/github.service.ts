@@ -27,6 +27,19 @@ export class GitHubService {
     }
   }
 
+  static getCommit = (
+    commitSha: string,
+    context: Context
+  ): Promise<RestEndpointMethodTypes['repos']['getCommit']['response']> => {
+    const { owner, repo } = context.repo();
+
+    return context.octokit.repos.getCommit({
+      owner,
+      repo,
+      ref: commitSha
+    });
+  };
+
   static getGitHubRepoVariable(
     variableName: string,
     context: Context
@@ -56,6 +69,17 @@ export class GitHubService {
   static getAuthenticated(context: Context): Promise<RestEndpointMethodTypes['apps']['getAuthenticated']['response']> {
     return context.octokit.apps.getAuthenticated();
   }
+
+  static getByUsername = async (
+    username: string,
+    context: Context
+  ): Promise<RestEndpointMethodTypes['users']['getByUsername']['response']['data']> => {
+    const { data } = await context.octokit.users.getByUsername({
+      username
+    });
+
+    return data;
+  };
 
   static paginateListComments(
     context: Context

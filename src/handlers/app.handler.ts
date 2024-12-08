@@ -51,7 +51,12 @@ export class AppHandler {
 
     // Handler initialization
     this.handlers = {
-      reviewHandler: new ReviewHandler(this.services.aiService, this.services.queueService, this.services.cacheService),
+      reviewHandler: new ReviewHandler(
+        this.services.aiService,
+        this.services.queueService,
+        this.services.cacheService,
+        this.services.appService
+      ),
       walkthroughHandler: new WalkthroughHandler(
         this.services.aiService,
         this.services.queueService,
@@ -97,6 +102,7 @@ export class AppHandler {
       apiKey = await this.services.configService.getApiKey(context);
       config = await this.services.configService.getConfig(context, apiKey);
 
+      await this.services.appService.init(context);
       await callback(apiKey, config);
     } catch (error) {
       if ('repository' in context.payload) {
@@ -124,7 +130,6 @@ export class AppHandler {
   ): Promise<void> {
     await this.safeEventHandler(context, async (apiKey, config) => {
       await this.handlers.contributorHandler.safeCacheContributors(context, apiKey);
-      await this.services.appService.init(context);
       await this.handlers.chatHandler.handle(context, apiKey, config);
     });
   }
