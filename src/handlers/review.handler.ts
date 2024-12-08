@@ -168,7 +168,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     return this.queueService.schedule(async () => {
       try {
         const result = await generateObject<ReviewObject>({
-          model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey, true),
+          model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
           system,
           prompt,

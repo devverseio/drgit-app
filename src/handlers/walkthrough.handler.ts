@@ -80,7 +80,7 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
       const result = await this.queueService.schedule(() =>
         generateObject<WalkthroughObject>({
           topP: aiConfig.topP.walkthrough,
-          model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey, true),
+          model: this.aiService.getModel(aiConfig.model.walkthrough, apiKey),
           system: TemplateService.render(walkthroughSystemTemplate, {
             tone: toneDetails[config.walkthrough.tone],
             language: config.language
