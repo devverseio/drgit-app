@@ -1,13 +1,13 @@
 import { generateObject } from 'ai';
 import { Context } from 'probot';
-import { z } from 'zod';
 import { profileDetails, toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { CombinedLineGroup, Config, DiffLine, DiffPosition, ReviewType } from '~common/types';
+import { CombinedLineGroup, Config, DiffLine, DiffPosition, ReviewObject } from '~common/types';
 import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
 import { cleanDiffString } from '~helpers';
+import { reviewObjectSchema } from '~schemas';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { reviewCommentTemplate, reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
@@ -31,27 +31,30 @@ export class ReviewHandler implements Handler<'pull_request'> {
 
     await Promise.all(
       fileContents.flatMap((file) => {
-        const combinedDiff = diffPositions.find((diffFile) => diffFile?.path === file.name)?.positions;
+        const combinedDiff = diffPositions.find((diffFile) => diffFile.path === file.name)?.positions;
 
         if (combinedDiff) {
-          return Promise.all(
-            combinedDiff.map(async (diff) => {
-              const result = await this.generateReport(apiKey, config, file.content, diff.content);
+          return combinedDiff.map(async (diff) => {
+            const { commitableSuggestion, review, shouldReview } = await this.generateReport(
+              apiKey,
+              config,
+              file.content,
+              diff.content
+            );
 
-              if (!result.shouldReview) {
-                return null;
-              }
+            if (!shouldReview) {
+              return null;
+            }
 
-              const comment = TemplateService.render(reviewCommentTemplate, {
-                review: result.review,
-                commitableSuggesstion: result.commitableSuggesstion
-              });
+            const comment = TemplateService.render(reviewCommentTemplate, {
+              review,
+              commitableSuggestion
+            });
 
-              return this.queueService.schedule(() =>
-                GitHubService.createInlineReviewComment(context, comment, file.name, diff.endDiffPosition)
-              );
-            })
-          );
+            return this.queueService.schedule(() =>
+              GitHubService.createInlineReviewComment(context, comment, file.name, diff.endDiffPosition)
+            );
+          });
         }
 
         return [];
@@ -151,7 +154,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     return result;
   }
 
-  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<ReviewType> {
+  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<ReviewObject> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
@@ -164,24 +167,12 @@ export class ReviewHandler implements Handler<'pull_request'> {
 
     return this.queueService.schedule(async () => {
       try {
-        const result = await generateObject<ReviewType>({
-          model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
+        const result = await generateObject<ReviewObject>({
+          model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey, true),
           topP: aiConfig.topP.review,
           system,
           prompt,
-          schema: z.object({
-            shouldReview: z.boolean().describe('Whether the review should be done or not'),
-            review: z.string().describe('The review generated if shouldReview is true'),
-            commitableSuggesstion: z.string().describe(`The commitable suggestion generated if shouldReview is true.
-               make sure to use suggesstion block like this:
-                \`\`\`suggestion
-                <...>
-                <...>
-                <...>
-                <...>
-                \`\`\`
-              `)
-          })
+          schema: reviewObjectSchema
         });
 
         return result.object;

@@ -2,4 +2,4 @@
 
 {{review}}
 
-{{commitableSuggestions}}
+{{commitableSuggestion}}
