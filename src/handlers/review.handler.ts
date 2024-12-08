@@ -1,4 +1,5 @@
 import { generateObject } from 'ai';
+import { minimatch } from 'minimatch';
 import { Context } from 'probot';
 import { profileDetails, toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
@@ -25,6 +26,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     if (shouldSkip) {
       return;
     }
+    const pathBasedInstructions = config.review['path-based-instructions'];
 
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
     const diffPositions = await this.getDiffPositions(context);
@@ -35,11 +37,18 @@ export class ReviewHandler implements Handler<'pull_request'> {
 
         if (combinedDiff) {
           return combinedDiff.map(async (diff) => {
+            const instruction = pathBasedInstructions.find((instruction) => {
+              const pattern = instruction.path;
+
+              return minimatch(file.name, pattern);
+            });
+
             const { commitableSuggestion, review, shouldReview } = await this.generateReport(
               apiKey,
               config,
               file.content,
-              diff.content
+              diff.content,
+              instruction?.instructions
             );
 
             if (!shouldReview) {
@@ -154,7 +163,13 @@ export class ReviewHandler implements Handler<'pull_request'> {
     return result;
   }
 
-  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<ReviewObject> {
+  private async generateReport(
+    apiKey: string,
+    config: Config,
+    content: string,
+    diff: string,
+    instruction: string | undefined
+  ): Promise<ReviewObject> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
       diff: cleanDiffString(diff)
@@ -165,24 +180,14 @@ export class ReviewHandler implements Handler<'pull_request'> {
       profile: profileDetails[config.review.tools.profile]
     });
 
-    const pathBasedInstructions = config.review['path-based-instructions'];
-
-    const formattedInstructions =
-      pathBasedInstructions
-        ?.map(
-          (instruction) =>
-            `For files matching "${instruction.path}", follow these guidelines:\n${instruction.instructions}`
-        )
-        .join('\n\n') || '';
-
-    const systemWithPathInstructions = `${system}\n\nPath-Based Instructions:\n${formattedInstructions}`;
+    const systemWithPathInstructions = `${system}\n\n You have to review according to the Path-Based Instructions:\n${instruction}.`;
 
     return this.queueService.schedule(async () => {
       try {
         const result = await generateObject<ReviewObject>({
           model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
-          system: systemWithPathInstructions,
+          system: !!instruction ? systemWithPathInstructions : system,
           prompt,
           schema: reviewObjectSchema
         });

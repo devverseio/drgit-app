@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
 export const reviewObjectSchema = z.object({
-  shouldReview: z.boolean().describe('Whether the review should be done or not'),
-  review: z.string().describe('The review generated if shouldReview is true'),
-  commitableSuggestion: z.string()
-    .describe(`The commitable suggestion generated if shouldReview is true. Make sure to use suggestion block like this:
-                \`\`\`suggestion
-                <...>
-                <...>
-                <...>
-                <...>
-                \`\`\`
-              `)
+  shouldReview: z.boolean().describe('Indicates whether a review is required.'),
+  review: z
+    .string()
+    .describe('The review text, provided if `shouldReview` is true. do not write any suggestions in the review text.'),
+  commitableSuggestion: z.string().describe(
+    `A commitable suggestion provided if \`shouldReview\` is true. Format the suggestion using a block like:
+    \`\`\`suggestion
+    <Your suggested changes>
+    \`\`\`
+    `
+  )
 });
