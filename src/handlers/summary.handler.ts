@@ -88,7 +88,7 @@ export class SummaryHandler implements Handler<'pull_request'> {
       const result = await this.queueService.schedule(() =>
         generateObject<SummaryObject>({
           topP: aiConfig.topP.summary,
-          model: this.aiService.getModel(aiConfig.model.summary, apiKey, true),
+          model: this.aiService.getModel(aiConfig.model.summary, apiKey),
           system: TemplateService.render(summarySystemTemplate, {
             tone: toneDetails[config.summary.tone],
             language: config.language
