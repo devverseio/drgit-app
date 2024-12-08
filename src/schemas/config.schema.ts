@@ -93,7 +93,15 @@ const reviewSchema = z.object({
         allow: allowanceSchema.omit({ discussions: true, issues: true }),
         'stop-on': stopOnSchema.omit({ discussions: true, issues: true }),
         ignore: ignoreSchema.omit({ discussions: true, issues: true }),
-        tools: profileSchema
+        tools: profileSchema,
+        'path-based-instructions': z
+          .array(
+            z.object({
+              path: z.string(),
+              instructions: z.string()
+            })
+          )
+          .optional()
       })
     )
     .partial()

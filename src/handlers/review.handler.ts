@@ -165,12 +165,24 @@ export class ReviewHandler implements Handler<'pull_request'> {
       profile: profileDetails[config.review.tools.profile]
     });
 
+    const pathBasedInstructions = config.review['path-based-instructions'];
+
+    const formattedInstructions =
+      pathBasedInstructions
+        ?.map(
+          (instruction) =>
+            `For files matching "${instruction.path}", follow these guidelines:\n${instruction.instructions}`
+        )
+        .join('\n\n') || '';
+
+    const systemWithPathInstructions = `${system}\n\nPath-Based Instructions:\n${formattedInstructions}`;
+
     return this.queueService.schedule(async () => {
       try {
         const result = await generateObject<ReviewObject>({
           model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
-          system,
+          system: systemWithPathInstructions,
           prompt,
           schema: reviewObjectSchema
         });
