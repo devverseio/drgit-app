@@ -27,6 +27,19 @@ export class GitHubService {
     }
   }
 
+  static getCommit = (
+    commitSha: string,
+    context: Context
+  ): Promise<RestEndpointMethodTypes['repos']['getCommit']['response']> => {
+    const { owner, repo } = context.repo();
+
+    return context.octokit.repos.getCommit({
+      owner,
+      repo,
+      ref: commitSha
+    });
+  };
+
   static getGitHubRepoVariable(
     variableName: string,
     context: Context

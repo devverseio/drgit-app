@@ -51,7 +51,12 @@ export class AppHandler {
 
     // Handler initialization
     this.handlers = {
-      reviewHandler: new ReviewHandler(this.services.aiService, this.services.queueService, this.services.cacheService),
+      reviewHandler: new ReviewHandler(
+        this.services.aiService,
+        this.services.queueService,
+        this.services.cacheService,
+        this.services.appService
+      ),
       walkthroughHandler: new WalkthroughHandler(
         this.services.aiService,
         this.services.queueService,

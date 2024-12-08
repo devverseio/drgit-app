@@ -41,4 +41,10 @@ export class AppService {
 
     return this.appData!.slug;
   }
+
+  getId(): number | undefined {
+    this.ensureInitialized();
+
+    return this.appData!.id;
+  }
 }
