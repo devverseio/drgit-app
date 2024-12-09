@@ -13,7 +13,7 @@ export const defaultConfig: Config = {
     allow: {
       'pull-requests': { always: [], never: [], 'contributors-only': false, 'authors-only': false }
     },
-    'path-based-instructions': []
+    'path-instructions': []
   },
   summary: {
     enabled: true,
