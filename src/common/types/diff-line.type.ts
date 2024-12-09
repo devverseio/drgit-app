@@ -1,4 +1,6 @@
 export type DiffLine = {
-  line: number;
-  content: string;
+  start: number;
+  end: number;
+  addition: string;
+  deletion: string;
 };

@@ -1,16 +1,17 @@
+import { RestEndpointMethodTypes } from '@octokit/plugin-rest-endpoint-methods';
 import { generateObject } from 'ai';
+import { minimatch } from 'minimatch';
 import { Context } from 'probot';
 import { profileDetails, toneDetails } from '~common/consts';
 import { Severity } from '~common/enums';
 import { Handler } from '~common/interfaces';
-import { CombinedLineGroup, Config, DiffLine, DiffPosition, ReviewObject } from '~common/types';
+import { Config, Diff, ReviewObject } from '~common/types';
 import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
-import { cleanDiffString } from '~helpers';
 import { reviewObjectSchema } from '~schemas';
 import { AiService, AppService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { reviewCommentTemplate, reviewPromptTemplate, reviewSystemTemplate } from '~templates';
-import { ReviewSkipConditions } from '~utils';
+import { extractDiffsFromPatch as extractDiffLineFromPatch, ReviewSkipConditions } from '~utils';
 
 export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
@@ -33,20 +34,29 @@ export class ReviewHandler implements Handler<'pull_request'> {
       return;
     }
 
+    const pathBasedInstructions = config.review['path-instructions'];
+
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
-    const diffPositions = await this.getDiffPositions(context);
+    const files = await this.queueService.schedule(() => GitHubService.listFiles(context));
+    const diffs = await this.findDiffs(files);
 
     await Promise.all(
       fileContents.flatMap((file) => {
-        const combinedDiff = diffPositions.find((diffFile) => diffFile.path === file.name)?.positions;
+        const diffLines = diffs.find((diff) => diff.path === file.name)?.lines;
 
-        if (combinedDiff) {
-          return combinedDiff.map(async (diff) => {
+        if (diffLines) {
+          return diffLines.map(async (diffLine) => {
+            const instruction = pathBasedInstructions.find((instruction) => {
+              const pattern = instruction.path;
+
+              return minimatch(file.name, pattern);
+            });
+
             const { commitableSuggestion, review, shouldReview } = await this.generateReport(
               apiKey,
               config,
-              file.content,
-              diff.content
+              diffLine.addition,
+              instruction?.instruction
             );
 
             if (!shouldReview) {
@@ -59,7 +69,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
             });
 
             return this.queueService.schedule(() =>
-              GitHubService.createInlineReviewComment(context, comment, file.name, diff.endDiffPosition)
+              GitHubService.createInlineReviewComment(context, comment, file.name, diffLine.start, diffLine.end)
             );
           });
         }
@@ -69,102 +79,31 @@ export class ReviewHandler implements Handler<'pull_request'> {
     );
   }
 
-  private async getDiffPositions(context: Context<'pull_request'>): Promise<DiffPosition[]> {
+  private async findDiffs(files: RestEndpointMethodTypes['pulls']['listFiles']['response']['data']): Promise<Diff[]> {
     try {
-      const files = await this.queueService.schedule(() => GitHubService.listFiles(context));
+      return files.flatMap<Diff>((file) => {
+        if (file.patch) {
+          const diffLine = extractDiffLineFromPatch(file.patch);
 
-      const diffPositions = files.data
-        .flatMap((file) => {
-          if (!file.patch) {
-            return [];
-          }
-
-          const positions = file.patch.split('\n').flatMap<DiffLine>((line, index) => {
-            if (line.startsWith('+') && !line.startsWith('+++')) {
-              return {
-                path: file.filename,
-                line: index + 1,
-                content: line.slice(1)
-              };
-            }
-
-            return [];
-          });
-
-          const combinedPositions = this.combineConsecutiveLines(positions);
-
-          return {
-            path: file.filename,
-            positions: combinedPositions
-          };
-        })
-        .filter(Boolean);
-
-      return diffPositions;
-    } catch (error) {
-      throw new SystemError('Error fetching diff positions', Severity.ERROR, error);
-    }
-  }
-
-  private combineConsecutiveLines(data: DiffLine[]): CombinedLineGroup[] {
-    if (!data.length) {
-      return [];
-    }
-
-    let result: CombinedLineGroup[] = [];
-    let combinedLineGroup: CombinedLineGroup = {
-      startDiffPosition: data[0].line,
-      endDiffPosition: data[0].line,
-      content: ''
-    };
-
-    for (let index = 0; index < data.length; index++) {
-      const currentLine = data[index];
-
-      // Initialize the content of the first line with a code block
-      if (index === 0) {
-        combinedLineGroup.content += `\`\`\`\`\ndiff\n`;
-      }
-
-      if (index > 0) {
-        const prevLine = data[index - 1];
-
-        if (currentLine.line === prevLine.line + 1) {
-          combinedLineGroup.endDiffPosition = currentLine.line;
-          combinedLineGroup.content += `\n${currentLine.content}`;
-        } else {
-          // Close the previous code block
-          combinedLineGroup.content += '\n```\n';
-          result.push(combinedLineGroup);
-
-          // Start a new group
-          combinedLineGroup = {
-            startDiffPosition: currentLine.line,
-            endDiffPosition: currentLine.line,
-            content: ''
-          };
-
-          // Start a new code block for the new line
-          combinedLineGroup.content += `\`\`\`diff\n${currentLine.content}`;
+          return { path: file.filename, lines: diffLine };
         }
-      } else {
-        // If it's the first line, add its content directly
-        combinedLineGroup.content += currentLine.content;
-      }
+
+        // If the patch field is undefined, it typically indicates that there are no changes to the file
+        return [];
+      });
+    } catch (error) {
+      throw new SystemError('Failed to fetch diff positions', Severity.ERROR, error);
     }
-
-    // Close the last code block and push the final group
-    combinedLineGroup.content += `\\n\`\`\\n`;
-
-    result.push(combinedLineGroup);
-
-    return result;
   }
 
-  private async generateReport(apiKey: string, config: Config, content: string, diff: string): Promise<ReviewObject> {
+  private async generateReport(
+    apiKey: string,
+    config: Config,
+    diff: string,
+    instruction: string | undefined
+  ): Promise<ReviewObject> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
-      content,
-      diff: cleanDiffString(diff)
+      diff
     });
     const system = TemplateService.render(reviewSystemTemplate, {
       tone: toneDetails[config.review.tone],
@@ -172,13 +111,15 @@ export class ReviewHandler implements Handler<'pull_request'> {
       profile: profileDetails[config.review.tools.profile]
     });
 
+    const promptWithPathInstructions = `${prompt}\n\n Also strictly consider the following instructions and use them in your review.\nInstructions:\n${instruction}`;
+
     return this.queueService.schedule(async () => {
       try {
         const result = await generateObject<ReviewObject>({
           model: this.aiService.getModel(aiConfig.model.incrementalReview, apiKey),
           topP: aiConfig.topP.review,
           system,
-          prompt,
+          prompt: !!instruction ? promptWithPathInstructions : prompt,
           schema: reviewObjectSchema
         });
 

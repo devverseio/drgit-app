@@ -1,15 +1,25 @@
 import { z } from 'zod';
 
 export const reviewObjectSchema = z.object({
-  shouldReview: z.boolean().describe('Whether the review should be done or not'),
-  review: z.string().describe('The review generated if shouldReview is true'),
-  commitableSuggestion: z.string()
-    .describe(`The commitable suggestion generated if shouldReview is true. Make sure to use suggestion block like this:
-                \`\`\`suggestion
-                <...>
-                <...>
-                <...>
-                <...>
-                \`\`\`
-              `)
+  shouldReview: z
+    .boolean()
+    .describe(
+      'Indicates whether a review is required. If true, the AI should analyze the provided diff context and generate appropriate responses.'
+    ),
+  review: z
+    .string()
+    .describe(
+      'The review text provided if `shouldReview` is true. Do not write any suggestions in the review text. Make sure that response is in proper markdown format and use bullet points for clarity.'
+    ),
+  commitableSuggestion: z.string().describe(
+    `A commit-ready suggestion provided if \`shouldReview\` is true and an actionable fix is identified. The suggestion must:
+      - Exclude diff markers (e.g., \`+\` or \`-\` characters).
+      - Directly reflect the updated code in its applicable format.
+      - Present the suggestion in a code block using the following format:
+        \`\`\`suggestion
+        <Updated code here>
+        \`\`\`
+      - If no changes are required, this field should be left empty.
+      - Ensure the suggestion maintains backward compatibility and avoids introducing breaking changes.`
+  )
 });

@@ -86,6 +86,15 @@ const debugSchema = z
   })
   .partial();
 
+const pathInstructionsSchema = z
+  .array(
+    z.object({
+      path: z.string(),
+      instruction: z.string()
+    })
+  )
+  .optional();
+
 const reviewSchema = z.object({
   review: baseFeatureSchema
     .merge(
@@ -93,7 +102,8 @@ const reviewSchema = z.object({
         allow: allowanceSchema.omit({ discussions: true, issues: true }),
         'stop-on': stopOnSchema.omit({ discussions: true, issues: true }),
         ignore: ignoreSchema.omit({ discussions: true, issues: true }),
-        tools: profileSchema
+        tools: profileSchema,
+        'path-instructions': pathInstructionsSchema
       })
     )
     .partial()
