@@ -9,7 +9,7 @@ import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
 import { cleanDiffString } from '~helpers';
 import { reviewObjectSchema } from '~schemas';
-import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
+import { AiService, AppService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { reviewCommentTemplate, reviewPromptTemplate, reviewSystemTemplate } from '~templates';
 import { ReviewSkipConditions } from '~utils';
 
@@ -17,11 +17,18 @@ export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
     private readonly aiService: AiService,
     private readonly queueService: QueueService,
-    private readonly cacheService: CacheService
+    private readonly cacheService: CacheService,
+    private readonly appService: AppService
   ) {}
 
   async handle(context: Context<'pull_request'>, apiKey: string, config: Config): Promise<void> {
-    const shouldSkip = await new ReviewSkipConditions(context, config, this.cacheService, apiKey).shouldSkip();
+    const shouldSkip = await new ReviewSkipConditions(
+      context,
+      config,
+      this.cacheService,
+      this.appService,
+      apiKey
+    ).shouldSkip();
 
     if (shouldSkip) {
       return;
