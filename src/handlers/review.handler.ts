@@ -33,6 +33,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
     if (shouldSkip) {
       return;
     }
+
     const pathBasedInstructions = config.review['path-instructions'];
 
     const fileContents = await this.queueService.schedule(() => GitHubService.getPullRequestFilesContent(context));
