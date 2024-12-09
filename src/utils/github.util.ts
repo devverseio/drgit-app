@@ -2,31 +2,37 @@ import { DiffLine } from '~common/types';
 
 const hunkRegex = /@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@([\s\S]*?)(?=@@|$)/g;
 
-export const extractDiffFromPatch = (patch: string): DiffLine[] => {
-  const positions: DiffLine[] = [];
+export const extractDiffsFromPatch = (patch: string): DiffLine[] => {
+  const diffLines = [];
 
   let match;
   while ((match = hunkRegex.exec(patch)) !== null) {
-    const start = parseInt(match[1], 10);
+    const allCleanedLines = match[3].split('\n').flatMap((line) => (!!line.trim() ? line.trim() : []));
+    const firstAdditionIndex = allCleanedLines.findIndex((line) => line.startsWith('+'));
+    const totalLinesBeforeFirstAddition = allCleanedLines.filter(
+      (line, lineIndex) => /^[^-+]/.test(line) && lineIndex < firstAdditionIndex
+    ).length;
+    const firstDeletionIndex = allCleanedLines.findIndex((line) => line.startsWith('-'));
+    const totalLinesAfterLastAddition = allCleanedLines.filter(
+      (line, lineIndex) => /^[^-+]/.test(line) && lineIndex < firstDeletionIndex
+    ).length;
+
+    const start = parseInt(match[1], 10) + totalLinesBeforeFirstAddition;
     const lineCount = match[2] ? parseInt(match[2], 10) : 1;
-    const end = start + lineCount - 1;
+    const end = start - totalLinesBeforeFirstAddition + lineCount - 1 - totalLinesAfterLastAddition;
 
-    // Extracting the addition diff content from the matched group
-    const addition = match[3]
-      .split('\n')
-      .filter((line) => line.startsWith('+') && !line.startsWith('+++')) // Only added lines
-      .map((line) => line.slice(1)) // Remove the '+' sign
-      .join('\n'); // Join lines back to a single string
+    const addition = allCleanedLines
+      .filter((line) => !line.startsWith('-'))
+      .map((line) => (line.startsWith('+') ? line.slice(1) : line))
+      .join('\n');
 
-    // Extracting the deletion diff content from the matched group
-    const deletion = match[3]
-      .split('\n')
-      .filter((line) => line.startsWith('-') && !line.startsWith('---')) // Only deleted lines
-      .map((line) => line.slice(1)) // Remove the '-' sign
-      .join('\n'); // Join lines back to a single string
+    const deletion = allCleanedLines
+      .filter((line) => !line.startsWith('+'))
+      .map((line) => (line.startsWith('-') ? line.slice(1) : line))
+      .join('\n');
 
-    positions.push({ start, end, addition, deletion });
+    diffLines.push({ start, end, addition, deletion });
   }
 
-  return positions;
+  return diffLines;
 };

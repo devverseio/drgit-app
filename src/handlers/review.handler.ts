@@ -8,11 +8,10 @@ import { Handler } from '~common/interfaces';
 import { Config, Diff, ReviewObject } from '~common/types';
 import { aiConfig } from '~configs';
 import { SystemError } from '~errors';
-import { cleanDiffString } from '~helpers';
 import { reviewObjectSchema } from '~schemas';
 import { AiService, AppService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { reviewCommentTemplate, reviewPromptTemplate, reviewSystemTemplate } from '~templates';
-import { extractDiffFromPatch as extractDiffLineFromPatch, ReviewSkipConditions } from '~utils';
+import { extractDiffsFromPatch as extractDiffLineFromPatch, ReviewSkipConditions } from '~utils';
 
 export class ReviewHandler implements Handler<'pull_request'> {
   constructor(
@@ -107,7 +106,7 @@ export class ReviewHandler implements Handler<'pull_request'> {
   ): Promise<ReviewObject> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
       content,
-      diff: cleanDiffString(diff)
+      diff
     });
     const system = TemplateService.render(reviewSystemTemplate, {
       tone: toneDetails[config.review.tone],
