@@ -56,14 +56,16 @@ export class GitHubService {
     );
   }
 
-  static listFiles(context: Context): Promise<RestEndpointMethodTypes['pulls']['listFiles']['response']> {
+  static async listFiles(context: Context): Promise<RestEndpointMethodTypes['pulls']['listFiles']['response']['data']> {
     const { owner, repo, pull_number } = context.pullRequest();
 
-    return context.octokit.pulls.listFiles({
+    const { data } = await context.octokit.pulls.listFiles({
       owner,
       repo,
       pull_number
     });
+
+    return data;
   }
 
   static getAuthenticated(context: Context): Promise<RestEndpointMethodTypes['apps']['getAuthenticated']['response']> {
@@ -202,7 +204,8 @@ export class GitHubService {
     context: Context<'pull_request'>,
     body: string,
     path: string,
-    position: number
+    startLine: number,
+    endLine: number
   ): Promise<RestEndpointMethodTypes['pulls']['createReviewComment']['response']> {
     const {
       payload: { pull_request }
@@ -216,7 +219,8 @@ export class GitHubService {
         pull_number,
         body,
         path,
-        position,
+        start_line: startLine,
+        line: endLine,
         commit_id: pull_request.head.sha
       })
     );
