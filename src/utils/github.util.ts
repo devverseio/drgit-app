@@ -22,13 +22,13 @@ export const extractDiffsFromPatch = (patch: string): DiffLine[] => {
     const end = start - totalLinesBeforeFirstAddition + lineCount - 1 - totalLinesAfterLastAddition;
 
     const addition = allCleanedLines
-      .filter((line) => !line.startsWith('-'))
-      .map((line) => (line.startsWith('+') ? line.slice(1) : line))
+      .filter((line) => line.startsWith('+'))
+      .map((line) => line.slice(1))
       .join('\n');
 
     const deletion = allCleanedLines
-      .filter((line) => !line.startsWith('+'))
-      .map((line) => (line.startsWith('-') ? line.slice(1) : line))
+      .filter((line) => line.startsWith('-'))
+      .map((line) => line.slice(1))
       .join('\n');
 
     diffLines.push({ start, end, addition, deletion });

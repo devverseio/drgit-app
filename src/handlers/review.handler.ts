@@ -51,11 +51,9 @@ export class ReviewHandler implements Handler<'pull_request'> {
               return minimatch(file.name, pattern);
             });
 
-            // TODO Maybe we should make review comments on deletions too, deletions don't support suggestions
             const { commitableSuggestion, review, shouldReview } = await this.generateReport(
               apiKey,
               config,
-              file.content,
               diffLine.addition,
               instruction?.instructions
             );
@@ -100,12 +98,10 @@ export class ReviewHandler implements Handler<'pull_request'> {
   private async generateReport(
     apiKey: string,
     config: Config,
-    content: string,
     diff: string,
     instruction: string | undefined
   ): Promise<ReviewObject> {
     const prompt = TemplateService.render(reviewPromptTemplate, {
-      content,
       diff
     });
     const system = TemplateService.render(reviewSystemTemplate, {
