@@ -220,6 +220,7 @@ export class GitHubService {
         body,
         path,
         start_line: startLine,
+        side: 'RIGHT',
         line: endLine,
         commit_id: pull_request.head.sha
       })
