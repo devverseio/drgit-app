@@ -9,7 +9,7 @@ export const reviewObjectSchema = z.object({
   review: z
     .string()
     .describe(
-      'The review text provided if `shouldReview` is true. This should highlight observations, issues, or improvements in the code without suggesting specific code changes. Use proper markdown and bullet points for clarity.'
+      'The review text provided if `shouldReview` is true. Do not write any suggestions in the review text. Make sure that response is in proper markdown format and use bullet points for clarity.'
     ),
   commitableSuggestion: z.string().describe(
     `A commit-ready suggestion provided if \`shouldReview\` is true and an actionable fix is identified. The suggestion must:
