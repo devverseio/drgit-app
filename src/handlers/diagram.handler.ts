@@ -6,6 +6,7 @@ import { Handler } from '~common/interfaces';
 import { Config, FileContent } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
+import { addMetadataToComment } from '~helpers';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { diagramCommentTemplate, diagramPromptTemplate, diagramSystemTemplate } from '~templates';
 import { DiagramSkipConditions } from '~utils';
@@ -29,21 +30,21 @@ export class DiagramHandler implements Handler<'pull_request'> {
     const existingComment = await this.findExistingComment(context);
 
     if (existingComment?.id) {
-      await this.queueService.schedule(() =>
-        GitHubService.updateComment(
-          context,
-          existingComment.id,
-          TemplateService.render(diagramCommentTemplate, {
-            diagram,
-            commentType: appConfig.metadata.diagram
-          })
-        )
+      const commentBody = addMetadataToComment(
+        TemplateService.render(diagramCommentTemplate, {
+          diagram
+        }),
+        appConfig.metadata.diagram
       );
+
+      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, commentBody));
     } else {
-      const commentBody = TemplateService.render(diagramCommentTemplate, {
-        diagram,
-        commentType: appConfig.metadata.diagram
-      });
+      const commentBody = addMetadataToComment(
+        TemplateService.render(diagramCommentTemplate, {
+          diagram
+        }),
+        appConfig.metadata.diagram
+      );
 
       await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
     }

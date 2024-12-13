@@ -7,6 +7,7 @@ import { Handler } from '~common/interfaces';
 import { Config, FileContent, SummaryObject } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
+import { addMetadataToComment } from '~helpers';
 import { summaryObjectSchema } from '~schemas';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { summaryCommentTemplate, summaryPromptTemplate, summarySystemTemplate } from '~templates';
@@ -32,21 +33,21 @@ export class SummaryHandler implements Handler<'pull_request'> {
     const existingComment = await this.findExistingComment(context);
 
     if (existingComment?.id) {
-      await this.queueService.schedule(() =>
-        GitHubService.updateComment(
-          context,
-          existingComment.id,
-          TemplateService.render(summaryCommentTemplate, {
-            summary,
-            commentType: appConfig.metadata.summary
-          })
-        )
+      const commentBody = addMetadataToComment(
+        TemplateService.render(summaryCommentTemplate, {
+          summary
+        }),
+        appConfig.metadata.summary
       );
+
+      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, commentBody));
     } else {
-      const commentBody = TemplateService.render(summaryCommentTemplate, {
-        summary,
-        commentType: appConfig.metadata.summary
-      });
+      const commentBody = addMetadataToComment(
+        TemplateService.render(summaryCommentTemplate, {
+          summary
+        }),
+        appConfig.metadata.summary
+      );
 
       await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
     }

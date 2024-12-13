@@ -7,6 +7,7 @@ import { Handler } from '~common/interfaces';
 import { Config, FileContent, WalkthroughObject } from '~common/types';
 import { aiConfig, appConfig } from '~configs';
 import { SystemError } from '~errors';
+import { addMetadataToComment } from '~helpers';
 import { walkthroughObjectSchema } from '~schemas';
 import { AiService, CacheService, GitHubService, QueueService, TemplateService } from '~services';
 import { walkthroughCommentTemplate, walkthroughPromptTemplate, walkthroughSystemTemplate } from '~templates';
@@ -32,23 +33,23 @@ export class WalkthroughHandler implements Handler<'pull_request'> {
     const changes = this.generateMarkdown(walkthroughObject.changes);
 
     if (existingComment?.id) {
-      await this.queueService.schedule(() =>
-        GitHubService.updateComment(
-          context,
-          existingComment.id,
-          TemplateService.render(walkthroughCommentTemplate, {
-            description: walkthroughObject.description,
-            changes,
-            commentType: appConfig.metadata.walkthrough
-          })
-        )
+      const commentBody = addMetadataToComment(
+        TemplateService.render(walkthroughCommentTemplate, {
+          description: walkthroughObject.description,
+          changes
+        }),
+        appConfig.metadata.walkthrough
       );
+
+      await this.queueService.schedule(() => GitHubService.updateComment(context, existingComment.id, commentBody));
     } else {
-      const commentBody = TemplateService.render(walkthroughCommentTemplate, {
-        description: walkthroughObject.description,
-        changes,
-        commentType: appConfig.metadata.walkthrough
-      });
+      const commentBody = addMetadataToComment(
+        TemplateService.render(walkthroughCommentTemplate, {
+          description: walkthroughObject.description,
+          changes
+        }),
+        appConfig.metadata.walkthrough
+      );
 
       await this.queueService.schedule(() => GitHubService.createComment(context, commentBody));
     }
