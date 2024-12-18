@@ -54,7 +54,6 @@ export default {
       gzipSize: true,
       brotliSize: true
     })
-
   ],
   external: Object.keys(packageJson.dependencies),
   onwarn(warning, warn) {

@@ -152,7 +152,6 @@ export class AppHandler {
         'pull_request.opened',
         'pull_request.synchronize',
         'pull_request.reopened' // FIX This should be removed for production
-
       ],
       this.handlePullRequestEvents.bind(this)
     );
@@ -164,7 +163,6 @@ export class AppHandler {
         'discussion_comment.created',
         'discussion.created',
         'issues.opened'
-
       ],
       this.handleCommentEvents.bind(this)
     );

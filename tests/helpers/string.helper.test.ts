@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDiffString, decodeBase64ToText, isTextContent } from '../../src/helpers';
+import { decodeBase64ToText, isTextContent } from '../../src/helpers';
 
 describe('Helper Functions', () => {
   describe('decodeBase64ToText', () => {
@@ -56,34 +56,6 @@ describe('Helper Functions', () => {
       const result = isTextContent(content);
 
       expect(result).toBe(true);
-    });
-  });
-
-  describe('cleanDiffString', () => {
-    it('should remove leading single quote', () => {
-      const diffString = "'Hello";
-      const result = cleanDiffString(diffString);
-
-      expect(result).toBe('Hello');
-    });
-
-    it('should remove ending plus sign', () => {
-      const diffString = 'world+';
-      const result = cleanDiffString(diffString);
-
-      expect(result).toBe('world');
-    });
-
-    it('should return a trimmed version of the string', () => {
-      const diffString = '  Hello world  ';
-      const result = cleanDiffString(diffString);
-
-      expect(result).toBe('Hello world');
-    });
-
-    it('should return an empty string if input only contains symbols to be removed', () => {
-      expect(cleanDiffString("'")).toBe('');
-      expect(cleanDiffString('+')).toBe('');
     });
   });
 });
