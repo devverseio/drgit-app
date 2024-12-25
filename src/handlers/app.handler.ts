@@ -2,7 +2,14 @@ import { Context, Probot } from 'probot';
 import { envs } from '~common/consts';
 import { Config } from '~common/types';
 import { UserErrorListener } from '~events';
-import { ChatHandler, DiagramHandler, ReviewHandler, SummaryHandler, WalkthroughHandler } from '~handlers';
+import {
+  ChatCommandHandler,
+  ChatHandler,
+  DiagramHandler,
+  ReviewHandler,
+  SummaryHandler,
+  WalkthroughHandler
+} from '~handlers';
 import { systemLogger } from '~loggers';
 import { AiService, AppService, CacheService, ConfigService, ErrorService, QueueService } from '~services';
 import { ContributorHandler } from './contributor.handler';
@@ -37,6 +44,7 @@ export class AppHandler {
     pushHandler: PushHandler;
     diagramHandler: DiagramHandler;
     installationHandler: installationHandler;
+    chatCommandHandler: ChatCommandHandler;
   };
 
   constructor() {
@@ -74,6 +82,11 @@ export class AppHandler {
       ),
       chatHandler: new ChatHandler(
         this.services.aiService,
+        this.services.appService,
+        this.services.queueService,
+        this.services.cacheService
+      ),
+      chatCommandHandler: new ChatCommandHandler(
         this.services.appService,
         this.services.queueService,
         this.services.cacheService
@@ -134,6 +147,17 @@ export class AppHandler {
     });
   }
 
+  private async handleCommandEvents(context: Context<'pull_request_review_comment' | 'pull_request'>): Promise<void> {
+    await this.safeEventHandler(context, async (apiKey, config) => {
+      await this.handlers.contributorHandler.safeCacheContributors(context, apiKey);
+      const chatX = await this.handlers.chatCommandHandler.handle(context, apiKey, config);
+
+      if (chatX.reviewTriggered) {
+        await this.handlers.reviewHandler.handle(context, apiKey, config);
+      }
+    });
+  }
+
   private async handleMemberEvents(context: Context<'member'>): Promise<void> {
     await this.safeEventHandler(context, (apiKey) => this.handlers.contributorHandler.handle(context, apiKey));
   }
@@ -165,6 +189,14 @@ export class AppHandler {
         'issues.opened'
       ],
       this.handleCommentEvents.bind(this)
+    );
+
+    app.on(
+      [
+        'pull_request_review_comment.created',
+        'pull_request'
+      ],
+      this.handleCommandEvents.bind(this)
     );
 
     app.on(
