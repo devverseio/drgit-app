@@ -17,10 +17,8 @@ default_events:
   - discussion
 
 default_permissions:
-  actions: read
   metadata: read
   actions_variables: read
-  environments: read
   pull_requests: write
   discussions: write
   issues: write
