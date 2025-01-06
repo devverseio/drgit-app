@@ -22,7 +22,6 @@ default_permissions:
   pull_requests: write
   discussions: write
   issues: write
-  members: read
   contents: read
 
 version: 'v1'
