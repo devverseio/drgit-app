@@ -1,4 +1,5 @@
 export * from './app.handler';
+export * from './chat-commands.handler';
 export * from './chat.handler';
 export * from './contributor.handler';
 export * from './diagram.handler';
