@@ -1,37 +1,42 @@
 import { DiffLine } from '~common/types';
 
-const hunkRegex = /@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@([\s\S]*?)(?=@@|$)/g;
-
 export const extractDiffsFromPatch = (patch: string): DiffLine[] => {
-  const diffLines = [];
+  const diffLines: DiffLine[] = [];
+  const hunkRegex = /@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@([\s\S]*?)(?=@@|$)/g;
 
   let match;
   while ((match = hunkRegex.exec(patch)) !== null) {
-    const allCleanedLines = match[3].split('\n').flatMap((line) => (!!line.trim() ? line.trim() : []));
-    const firstAdditionIndex = allCleanedLines.findIndex((line) => line.startsWith('+'));
-    const totalLinesBeforeFirstAddition = allCleanedLines.filter(
-      (line, lineIndex) => /^[^-+]/.test(line) && lineIndex < firstAdditionIndex
-    ).length;
-    const firstDeletionIndex = allCleanedLines.findIndex((line) => line.startsWith('-'));
-    const totalLinesAfterLastAddition = allCleanedLines.filter(
-      (line, lineIndex) => /^[^-+]/.test(line) && lineIndex < firstDeletionIndex
-    ).length;
+    let lineNum = parseInt(match[1], 10);
+    let startLine: number | null = null;
+    let endLine: number | null = null;
+    const addedLines: string[] = [];
+    const deletedLines: string[] = [];
 
-    const start = parseInt(match[1], 10) + totalLinesBeforeFirstAddition;
-    const lineCount = match[2] ? parseInt(match[2], 10) : 1;
-    const end = start - totalLinesBeforeFirstAddition + lineCount - 1 - totalLinesAfterLastAddition;
+    const lines = match[2].split('\n');
 
-    const addition = allCleanedLines
-      .filter((line) => line.startsWith('+'))
-      .map((line) => line.slice(1))
-      .join('\n');
+    for (const line of lines) {
+      if (line.startsWith('+')) {
+        if (startLine === null) startLine = lineNum;
+        endLine = lineNum;
+        addedLines.push(line.slice(1));
+        lineNum++;
+      } else if (line.startsWith('-')) {
+        deletedLines.push(line.slice(1));
+        // Deleted lines do not advance the new-file line counter
+      } else if (line.trim() !== '') {
+        // Context line — counts in both old and new file
+        lineNum++;
+      }
+    }
 
-    const deletion = allCleanedLines
-      .filter((line) => line.startsWith('-'))
-      .map((line) => line.slice(1))
-      .join('\n');
-
-    diffLines.push({ start, end, addition, deletion });
+    if (startLine !== null && endLine !== null) {
+      diffLines.push({
+        start: startLine,
+        end: endLine,
+        addition: addedLines.join('\n'),
+        deletion: deletedLines.join('\n')
+      });
+    }
   }
 
   return diffLines;

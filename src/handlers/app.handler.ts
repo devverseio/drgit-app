@@ -88,7 +88,7 @@ export class AppHandler {
     new UserErrorListener().listen();
 
     if (envs.isDevelopment) {
-      await this.services.cacheService.flush();
+      await this.services.cacheService.flushByPattern('user/*');
 
       systemLogger.info('Cache has been flushed');
     }
@@ -103,6 +103,7 @@ export class AppHandler {
       config = await this.services.configService.getConfig(context, apiKey);
 
       await this.services.appService.init(context);
+      if (!apiKey || !config) return;
       await callback(apiKey, config);
     } catch (error) {
       if ('repository' in context.payload) {
