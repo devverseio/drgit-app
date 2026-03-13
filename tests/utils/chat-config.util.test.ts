@@ -259,7 +259,7 @@ describe('ChatConfig', () => {
         },
         'stop-on': {
           discussions: { locked: true, closed: false },
-          issues: { locked: false, draft: true },
+          issues: { locked: false, draft: true, closed: true },
           'pull-requests': { locked: false, draft: false, merged: true, closed: false }
         },
         allow: {
@@ -290,7 +290,7 @@ describe('ChatConfig', () => {
 
     expect(ChatConfig.getChatStopOnClosed(contextDiscussion, config)).toBe(false);
     expect(ChatConfig.getChatStopOnClosed(contextInlineComment, config)).toBe(false);
-    expect(ChatConfig.getChatStopOnClosed(contextIssue, config)).toBe(false);
+    expect(ChatConfig.getChatStopOnClosed(contextIssue, config)).toBe(true); // fixed: reads .closed not .locked
 
     expect(ChatConfig.getChatAllow(contextDiscussion, config)).toBe(true);
     expect(ChatConfig.getChatAllow(contextInlineComment, config)).toBe(true);

@@ -103,6 +103,18 @@ export class CacheService<Key extends string = CacheKey> {
     });
   }
 
+  async flushByPattern(pattern: string): Promise<number> {
+    return this.wrapError('flush cache by pattern', undefined, async () => {
+      const keys = await this.client.keys(pattern);
+
+      if (keys.length === 0) {
+        return 0;
+      }
+
+      return this.client.del(...keys);
+    });
+  }
+
   async close(): Promise<boolean> {
     return this.wrapError('close connection', undefined, async () => {
       const result = await this.client.quit();

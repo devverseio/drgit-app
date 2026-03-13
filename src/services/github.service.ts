@@ -138,7 +138,7 @@ export class GitHubService {
         pull_number
       });
 
-      const filePromises = files.data.map(async (file) => {
+      const filePromises = files.data.map(async (file: RestEndpointMethodTypes['pulls']['listFiles']['response']['data'][number]) => {
         const content = await context.octokit.repos.getContent({
           owner,
           repo,

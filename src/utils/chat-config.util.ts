@@ -56,7 +56,7 @@ export class ChatConfig {
     } else if (isInlineComment(context.payload) || isPullRequestComment(context.payload)) {
       return config.chat['stop-on']['pull-requests'].closed;
     } else if (isIssue(context.payload) || isIssueComment(context.payload)) {
-      return config.chat['stop-on'].issues.locked;
+      return config.chat['stop-on'].issues.closed;
     } else {
       throw new SystemError('Unhandled case');
     }
